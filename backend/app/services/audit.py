@@ -1,0 +1,67 @@
+"""Automated audit logging and read-only audit log querying service."""
+
+from collections.abc import Sequence
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.enums import AuditAction
+from app.models import AuditLog
+from app.repositories.audit import AuditRepository
+
+
+class AuditService:
+    """Service handling read-only audit log querying and internal event tracking."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        """
+        Initialize AuditService.
+
+        Args:
+            session: Active database session.
+        """
+        self.session = session
+        self.audit = AuditRepository(session)
+
+    async def log_event(
+        self,
+        user_id: int | None,
+        table_name: str | None,
+        record_id: int | None,
+        action: AuditAction,
+        ip: str | None = None,
+    ) -> AuditLog:
+        """
+        Internal helper to record an audited security or data action.
+
+        Args:
+            user_id: User identifier initiating the action.
+            table_name: Affected database table name.
+            record_id: Target record ID.
+            action: Audited action enum.
+            ip: Client IP address.
+
+        Returns:
+            Recorded AuditLog model entity.
+        """
+        log_item = AuditLog(
+            user_id=user_id,
+            table_name=table_name,
+            record_id=record_id,
+            action=action,
+            ip=ip,
+        )
+        await self.audit.add(log_item)
+        await self.audit.save()
+        return await self.audit.refresh(log_item)
+
+    async def list_audit_logs(self, limit: int = 100) -> Sequence[AuditLog]:
+        """
+        Read-only access to audit logs for administrators.
+
+        Args:
+            limit: Maximum log records to return.
+
+        Returns:
+            Sequence of AuditLog records.
+        """
+        return await self.audit.list_logs(limit)

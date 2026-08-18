@@ -1,0 +1,379 @@
+"""SQLAlchemy persistence models for SmartMaintenance aligned with PostgreSQL schema."""
+
+from datetime import date, datetime
+
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy import (
+    Enum as SqlEnum,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.enums import (
+    AuditAction,
+    CalendarStatus,
+    Criticality,
+    EquipmentStatus,
+    IncidentStatus,
+    Priority,
+    SignatureType,
+    Urgency,
+    WorkOrderStatus,
+)
+
+DATABASE_SCHEMA = "smartmaintenance"
+metadata = MetaData(schema=DATABASE_SCHEMA)
+
+
+class Base(DeclarativeBase):
+    """Base class for all database tables."""
+
+    metadata = metadata
+
+
+class TimestampedModel:
+    """Reusable creation timestamp."""
+
+    created_at: Mapped[datetime] = mapped_column(
+        "fecha_creacion", DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Company(Base, TimestampedModel):
+    """Tenant organization representation."""
+
+    __tablename__ = "empresas"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column("nombre", String(150))
+    nit: Mapped[str | None] = mapped_column(String(30))
+    address: Mapped[str | None] = mapped_column("direccion", Text())
+    phone: Mapped[str | None] = mapped_column("telefono", String(30))
+    email: Mapped[str | None] = mapped_column("correo", String(120))
+    logo: Mapped[str | None] = mapped_column(Text())
+    owner_id: Mapped[int | None] = mapped_column(
+        "propietario_id",
+        ForeignKey("usuarios.id", use_alter=True, name="fk_empresa_propietario"),
+    )
+    active: Mapped[bool] = mapped_column("activo", Boolean, default=True)
+
+
+class User(Base, TimestampedModel):
+    """Authenticated tenant user."""
+
+    __tablename__ = "usuarios"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    first_name: Mapped[str] = mapped_column("nombres", String(100))
+    last_name: Mapped[str | None] = mapped_column("apellidos", String(100))
+    email: Mapped[str] = mapped_column("correo", String(150), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column("password_hash", Text())
+    phone: Mapped[str | None] = mapped_column("telefono", String(30))
+    is_owner: Mapped[bool] = mapped_column("es_propietario", Boolean, default=False)
+    active: Mapped[bool] = mapped_column("activo", Boolean, default=True)
+    last_login: Mapped[datetime | None] = mapped_column("ultimo_acceso", DateTime(timezone=True))
+
+
+class Role(Base, TimestampedModel):
+    """System or tenant-custom role."""
+
+    __tablename__ = "roles"
+    __table_args__ = (UniqueConstraint("empresa_id", "codigo"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    code: Mapped[str] = mapped_column("codigo", String(50))
+    name: Mapped[str] = mapped_column("nombre", String(100))
+    description: Mapped[str | None] = mapped_column("descripcion", Text())
+    system: Mapped[bool] = mapped_column("es_sistema", Boolean, default=False)
+    active: Mapped[bool] = mapped_column("activo", Boolean, default=True)
+
+
+class Module(Base):
+    """System functional module for granular RBAC."""
+
+    __tablename__ = "modulos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column("codigo", String(50), unique=True)
+    name: Mapped[str] = mapped_column("nombre", String(100))
+
+
+class Permission(Base):
+    """Permission entry mapped to a module."""
+
+    __tablename__ = "permisos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    module_id: Mapped[int] = mapped_column("modulo_id", ForeignKey("modulos.id"))
+    code: Mapped[str] = mapped_column("codigo", String(100), unique=True)
+    read: Mapped[bool] = mapped_column("lectura", Boolean, default=False)
+    write: Mapped[bool] = mapped_column("escritura", Boolean, default=False)
+    delete: Mapped[bool] = mapped_column("eliminar", Boolean, default=False)
+    approve: Mapped[bool] = mapped_column("aprobar", Boolean, default=False)
+
+
+class RolePermission(Base):
+    """Association between roles and permissions."""
+
+    __tablename__ = "roles_permisos"
+    __table_args__ = (UniqueConstraint("rol_id", "permiso_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    role_id: Mapped[int] = mapped_column("rol_id", ForeignKey("roles.id", ondelete="CASCADE"))
+    permission_id: Mapped[int] = mapped_column(
+        "permiso_id", ForeignKey("permisos.id", ondelete="CASCADE")
+    )
+
+
+class UserRole(Base):
+    """Assignment of a role to a user."""
+
+    __tablename__ = "usuarios_roles"
+    __table_args__ = (UniqueConstraint("usuario_id", "rol_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        "usuario_id", ForeignKey("usuarios.id", ondelete="CASCADE")
+    )
+    role_id: Mapped[int] = mapped_column("rol_id", ForeignKey("roles.id", ondelete="CASCADE"))
+
+
+class Category(Base):
+    """Equipment category owned by a company."""
+
+    __tablename__ = "categorias_equipos"
+    __table_args__ = (UniqueConstraint("empresa_id", "codigo"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    code: Mapped[str] = mapped_column("codigo", String(50))
+    name: Mapped[str] = mapped_column("nombre", String(100))
+    description: Mapped[str | None] = mapped_column("descripcion", Text())
+
+
+class Equipment(Base, TimestampedModel):
+    """Physical equipment asset."""
+
+    __tablename__ = "equipos"
+    __table_args__ = (UniqueConstraint("empresa_id", "codigo"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    category_id: Mapped[int | None] = mapped_column(
+        "categoria_id", ForeignKey("categorias_equipos.id")
+    )
+    code: Mapped[str] = mapped_column("codigo", String(50))
+    name: Mapped[str] = mapped_column("nombre", String(150))
+    brand: Mapped[str | None] = mapped_column("marca", String(100))
+    model: Mapped[str | None] = mapped_column("modelo", String(100))
+    serial_number: Mapped[str | None] = mapped_column("numero_serie", String(100))
+    location: Mapped[str | None] = mapped_column("ubicacion", String(150))
+    acquisition_date: Mapped[date | None] = mapped_column("fecha_adquisicion", Date())
+    status: Mapped[EquipmentStatus] = mapped_column(
+        "estado",
+        SqlEnum(EquipmentStatus, name="estado_equipo", schema=DATABASE_SCHEMA),
+        default=EquipmentStatus.ACTIVE,
+    )
+    criticality: Mapped[Criticality] = mapped_column(
+        "criticidad",
+        SqlEnum(Criticality, name="criticidad_tipo", schema=DATABASE_SCHEMA),
+        default=Criticality.MEDIUM,
+    )
+
+
+class TechnicalSpec(Base):
+    """Technical datasheets for equipment."""
+
+    __tablename__ = "fichas_tecnicas"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    equipment_id: Mapped[int] = mapped_column(
+        "equipo_id", ForeignKey("equipos.id", ondelete="CASCADE")
+    )
+    manufacturer: Mapped[str | None] = mapped_column("fabricante", String(150))
+    power: Mapped[str | None] = mapped_column("potencia", String(50))
+    voltage: Mapped[str | None] = mapped_column("voltaje", String(50))
+    current: Mapped[str | None] = mapped_column("corriente", String(50))
+    capacity: Mapped[str | None] = mapped_column("capacidad", String(50))
+    weight: Mapped[str | None] = mapped_column("peso", String(50))
+    manual_url: Mapped[str | None] = mapped_column("manual_url", Text())
+    notes: Mapped[str | None] = mapped_column("observaciones", Text())
+
+
+class MaintenanceType(Base):
+    """Maintenance classification catalog."""
+
+    __tablename__ = "tipos_mantenimiento"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column("codigo", String(50), unique=True)
+    name: Mapped[str | None] = mapped_column("nombre", String(100))
+
+
+class MaintenancePlan(Base):
+    """Recurring maintenance strategy for an asset."""
+
+    __tablename__ = "planes_mantenimiento"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    equipment_id: Mapped[int] = mapped_column("equipo_id", ForeignKey("equipos.id"))
+    maintenance_type_id: Mapped[int] = mapped_column(
+        "tipo_mantenimiento_id", ForeignKey("tipos_mantenimiento.id")
+    )
+    frequency_days: Mapped[int | None] = mapped_column("frecuencia_dias", Integer())
+    description: Mapped[str | None] = mapped_column("descripcion", Text())
+    active: Mapped[bool] = mapped_column("activo", Boolean, default=True)
+
+
+class MaintenanceCalendar(Base):
+    """Scheduled occurrence of a maintenance plan."""
+
+    __tablename__ = "calendario_mantenimientos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(
+        "plan_id", ForeignKey("planes_mantenimiento.id", ondelete="CASCADE")
+    )
+    scheduled_date: Mapped[date] = mapped_column("fecha_programada", Date())
+    status: Mapped[CalendarStatus] = mapped_column(
+        "estado",
+        SqlEnum(CalendarStatus, name="estado_calendario", schema=DATABASE_SCHEMA),
+        default=CalendarStatus.PENDING,
+    )
+
+
+class WorkOrder(Base, TimestampedModel):
+    """Maintenance execution task."""
+
+    __tablename__ = "ordenes_trabajo"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    equipment_id: Mapped[int] = mapped_column("equipo_id", ForeignKey("equipos.id"))
+    maintenance_type_id: Mapped[int | None] = mapped_column(
+        "tipo_mantenimiento_id", ForeignKey("tipos_mantenimiento.id")
+    )
+    technician_id: Mapped[int | None] = mapped_column("tecnico_id", ForeignKey("usuarios.id"))
+    requester_id: Mapped[int | None] = mapped_column("solicitante_id", ForeignKey("usuarios.id"))
+    priority: Mapped[Priority] = mapped_column(
+        "prioridad",
+        SqlEnum(Priority, name="prioridad_tipo", schema=DATABASE_SCHEMA),
+        default=Priority.MEDIUM,
+    )
+    status: Mapped[WorkOrderStatus] = mapped_column(
+        "estado",
+        SqlEnum(WorkOrderStatus, name="estado_orden_trabajo", schema=DATABASE_SCHEMA),
+        default=WorkOrderStatus.OPEN,
+    )
+    description: Mapped[str | None] = mapped_column("descripcion", Text())
+    notes: Mapped[str | None] = mapped_column("observaciones", Text())
+    scheduled_date: Mapped[datetime | None] = mapped_column(
+        "fecha_programada", DateTime(timezone=True)
+    )
+    start_date: Mapped[datetime | None] = mapped_column("fecha_inicio", DateTime(timezone=True))
+    completion_date: Mapped[datetime | None] = mapped_column(
+        "fecha_cierre", DateTime(timezone=True)
+    )
+
+
+class WorkOrderActivity(Base):
+    """Step or checklist item within a work order."""
+
+    __tablename__ = "orden_actividades"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        "orden_id", ForeignKey("ordenes_trabajo.id", ondelete="CASCADE")
+    )
+    description: Mapped[str] = mapped_column("descripcion", Text())
+    completed: Mapped[bool] = mapped_column("completada", Boolean, default=False)
+    date: Mapped[datetime | None] = mapped_column("fecha", DateTime(timezone=True))
+
+
+class Evidence(Base):
+    """Photographic or document evidence attached to work orders."""
+
+    __tablename__ = "evidencias"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        "orden_id", ForeignKey("ordenes_trabajo.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[int] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
+    file_path: Mapped[str] = mapped_column("archivo", Text())
+    description: Mapped[str | None] = mapped_column("descripcion", Text())
+    uploaded_at: Mapped[datetime] = mapped_column(
+        "fecha_subida", DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class DigitalSignature(Base):
+    """Signatures captured upon completion or review of work orders."""
+
+    __tablename__ = "firmas_digitales"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        "orden_id", ForeignKey("ordenes_trabajo.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[int] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
+    type: Mapped[SignatureType] = mapped_column(
+        "tipo", SqlEnum(SignatureType, name="tipo_firma", schema=DATABASE_SCHEMA)
+    )
+    signature: Mapped[str] = mapped_column("firma", Text())
+    signed_at: Mapped[datetime] = mapped_column(
+        "fecha_firma", DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Incident(Base):
+    """Anomalies or operational incidents reported for equipment."""
+
+    __tablename__ = "incidencias"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    equipment_id: Mapped[int] = mapped_column("equipo_id", ForeignKey("equipos.id"))
+    reporter_id: Mapped[int | None] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
+    urgency: Mapped[Urgency] = mapped_column(
+        "urgencia",
+        SqlEnum(Urgency, name="urgencia_tipo", schema=DATABASE_SCHEMA),
+        default=Urgency.MEDIUM,
+    )
+    status: Mapped[IncidentStatus] = mapped_column(
+        "estado",
+        SqlEnum(IncidentStatus, name="estado_incidencia", schema=DATABASE_SCHEMA),
+        default=IncidentStatus.OPEN,
+    )
+    description: Mapped[str | None] = mapped_column("descripcion", Text())
+    photo: Mapped[str | None] = mapped_column("foto", Text())
+    reported_at: Mapped[datetime] = mapped_column(
+        "fecha_reporte", DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Report(Base):
+    """Generated maintenance activity reports."""
+
+    __tablename__ = "reportes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
+    type: Mapped[str | None] = mapped_column("tipo", String(50))
+    start_date: Mapped[date | None] = mapped_column("fecha_inicio", Date())
+    end_date: Mapped[date | None] = mapped_column("fecha_fin", Date())
+    file_path: Mapped[str | None] = mapped_column("archivo", Text())
+    generated_at: Mapped[datetime] = mapped_column(
+        "fecha_generacion", DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class AuditLog(Base):
+    """Audited user actions in the application."""
+
+    __tablename__ = "auditoria"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
+    table_name: Mapped[str | None] = mapped_column("tabla", String(100))
+    record_id: Mapped[int | None] = mapped_column("registro_id", Integer())
+    action: Mapped[AuditAction | None] = mapped_column(
+        "accion", SqlEnum(AuditAction, name="accion_auditoria", schema=DATABASE_SCHEMA)
+    )
+    ip: Mapped[str | None] = mapped_column(String(50))
+    created_at: Mapped[datetime] = mapped_column(
+        "fecha", DateTime(timezone=True), server_default=func.now()
+    )

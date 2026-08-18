@@ -1,0 +1,173 @@
+"""Equipment and technical datasheet routes."""
+
+from collections.abc import Sequence
+
+from fastapi import APIRouter, status
+
+from app.core.dependencies import CurrentUser, SessionDep
+from app.schemas import (
+    EquipmentCreate,
+    EquipmentHistoryRead,
+    EquipmentRead,
+    EquipmentUpdate,
+    TechnicalSpecCreate,
+    TechnicalSpecRead,
+    TechnicalSpecUpdate,
+)
+from app.services.equipment import EquipmentService
+
+router = APIRouter(prefix="/equipment", tags=["Equipment"])
+
+
+@router.post("", response_model=EquipmentRead, status_code=status.HTTP_201_CREATED)
+async def create_equipment(
+    payload: EquipmentCreate, actor: CurrentUser, session: SessionDep
+) -> EquipmentRead:
+    """
+    Create tenant equipment asset.
+
+    Args:
+        payload: Equipment payload.
+        actor: Authenticated actor.
+        session: Database session.
+
+    Returns:
+        EquipmentRead schema.
+    """
+    return await EquipmentService(session).create(payload, actor)
+
+
+@router.get("", response_model=list[EquipmentRead])
+async def list_equipment(
+    actor: CurrentUser, session: SessionDep
+) -> Sequence[EquipmentRead]:
+    """
+    List tenant equipment assets.
+
+    Args:
+        actor: Authenticated actor.
+        session: Database session.
+
+    Returns:
+        List of EquipmentRead schemas.
+    """
+    return await EquipmentService(session).list(actor)
+
+
+@router.get("/{equipment_id}", response_model=EquipmentRead)
+async def get_equipment(
+    equipment_id: int, actor: CurrentUser, session: SessionDep
+) -> EquipmentRead:
+    """
+    Get equipment asset by ID.
+
+    Args:
+        equipment_id: Target equipment ID.
+        actor: Authenticated actor.
+        session: Database session.
+
+    Returns:
+        EquipmentRead schema.
+    """
+    return await EquipmentService(session).get(equipment_id, actor)
+
+
+@router.patch("/{equipment_id}", response_model=EquipmentRead)
+async def update_equipment(
+    equipment_id: int,
+    payload: EquipmentUpdate,
+    actor: CurrentUser,
+    session: SessionDep,
+) -> EquipmentRead:
+    """
+    Update equipment details, operational status or criticality.
+
+    Args:
+        equipment_id: Target equipment ID.
+        payload: Update payload.
+        actor: Authenticated actor.
+        session: Database session.
+
+    Returns:
+        Updated EquipmentRead schema.
+    """
+    return await EquipmentService(session).update(equipment_id, payload, actor)
+
+
+@router.delete("/{equipment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_equipment(
+    equipment_id: int, actor: CurrentUser, session: SessionDep
+) -> None:
+    """
+    Delete equipment asset.
+
+    Args:
+        equipment_id: Target equipment ID.
+        actor: Authenticated actor.
+        session: Database session.
+    """
+    await EquipmentService(session).delete(equipment_id, actor)
+
+
+# --- Technical Specs (Fichas Técnicas) ---
+
+
+@router.get("/{equipment_id}/spec", response_model=TechnicalSpecRead)
+async def get_equipment_spec(
+    equipment_id: int, actor: CurrentUser, session: SessionDep
+) -> TechnicalSpecRead:
+    """
+    Get technical datasheet for equipment asset.
+
+    Args:
+        equipment_id: Target equipment ID.
+        actor: Authenticated actor.
+        session: Database session.
+
+    Returns:
+        TechnicalSpecRead schema.
+    """
+    return await EquipmentService(session).get_spec(equipment_id, actor)
+
+
+@router.put("/{equipment_id}/spec", response_model=TechnicalSpecRead)
+async def update_equipment_spec(
+    equipment_id: int,
+    payload: TechnicalSpecCreate | TechnicalSpecUpdate,
+    actor: CurrentUser,
+    session: SessionDep,
+) -> TechnicalSpecRead:
+    """
+    Create or update technical datasheet for equipment asset.
+
+    Args:
+        equipment_id: Target equipment ID.
+        payload: Datasheet fields payload.
+        actor: Authenticated actor.
+        session: Database session.
+
+    Returns:
+        Updated TechnicalSpecRead schema.
+    """
+    return await EquipmentService(session).create_or_update_spec(
+        equipment_id, payload, actor
+    )
+
+
+@router.get("/{equipment_id}/history", response_model=EquipmentHistoryRead)
+async def get_equipment_history(
+    equipment_id: int, actor: CurrentUser, session: SessionDep
+) -> EquipmentHistoryRead:
+    """
+    Get consolidated historical interventions and status record for an equipment asset.
+
+    Args:
+        equipment_id: Target equipment ID.
+        actor: Authenticated actor.
+        session: Database session.
+
+    Returns:
+        EquipmentHistoryRead schema.
+    """
+    return await EquipmentService(session).get_history(equipment_id, actor)
+

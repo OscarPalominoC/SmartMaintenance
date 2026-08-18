@@ -1,0 +1,433 @@
+{
+  "nav": {
+    "dashboard": "Panel",
+    "equipment": "Equipos",
+    "calendar": "Calendario",
+    "workOrders": "Órdenes de Trabajo",
+    "technicians": "Técnicos",
+    "inventory": "Alertas y Notificaciones",
+    "reports": "Reportes",
+    "settings": "Configuración",
+    "helpCenter": "Centro de Ayuda",
+    "signOut": "Cerrar Sesión",
+    "newWorkOrder": "Nueva Orden de Trabajo"
+  },
+  "auth": {
+    "login": {
+      "title": "SmartMaintenance",
+      "subtitle": "Bienvenido de nuevo. Por favor ingrese sus datos.",
+      "emailLabel": "Correo Electrónico",
+      "emailPlaceholder": "operador@planta.com",
+      "passwordLabel": "Contraseña",
+      "passwordPlaceholder": "••••••••",
+      "rememberMe": "Recuérdame",
+      "forgotPassword": "¿Olvidaste tu contraseña?",
+      "submit": "Iniciar sesión",
+      "noAccount": "¿No tienes cuenta?",
+      "requestAccess": "Solicitar Acceso",
+      "hero": {
+        "title": "Confiabilidad Industrial.\nExperiencia SaaS Moderna.",
+        "subtitle": "Optimiza las operaciones de tu planta, monitorea el estado de los equipos en tiempo real y reduce el tiempo de inactividad con SmartMaintenance Lite.",
+        "uptime": "Disponibilidad",
+        "alerts": "Alertas",
+        "alertsValue": "2 Activas",
+        "footer": "© 2026 SmartMaintenance Lite.",
+        "privacy": "Política de Privacidad",
+        "support": "Soporte"
+      }
+    },
+    "register": {
+      "title": "Crear una Cuenta",
+      "subtitle": "Únete a miles de equipos industriales que optimizan su mantenimiento.",
+      "companyLabel": "Nombre de la Empresa",
+      "companyPlaceholder": "Acme Corp",
+      "fullNameLabel": "Nombre Completo",
+      "fullNamePlaceholder": "Juan Pérez",
+      "emailLabel": "Correo Corporativo",
+      "emailPlaceholder": "juan@acmecorp.com",
+      "passwordLabel": "Contraseña",
+      "passwordPlaceholder": "••••••••",
+      "passwordHint": "Mínimo 8 caracteres.",
+      "termsText": "Acepto los",
+      "termsLink": "Términos de Servicio",
+      "andText": "y la",
+      "privacyLink": "Política de Privacidad",
+      "submit": "Crear Cuenta",
+      "haveAccount": "¿Ya tienes una cuenta?",
+      "loginLink": "Inicia sesión aquí",
+      "hero": {
+        "title": "Confiabilidad Industrial.",
+        "subtitle": "Optimiza tus operaciones, gestiona órdenes de trabajo y mantén tus equipos funcionando al máximo rendimiento.",
+        "badge": "SEGURIDAD EMPRESARIAL",
+        "badgeSub": "Cumplimiento SOC2 Tipo II"
+      }
+    }
+  },
+  "dashboard": {
+    "title": "Panel de Control",
+    "greeting": "Buenos días, Administrador. Este es el resumen de tu planta.",
+    "kpi": {
+      "totalEquipment": "Total Equipos",
+      "totalEquipmentTrend": "12% este mes",
+      "activeEquipment": "Equipos Activos",
+      "activeEquipmentSub": "90% disponibilidad",
+      "pendingMaintenance": "Mantenimientos Pendientes",
+      "pendingMaintenanceSub": "Urgentes",
+      "openWorkOrders": "Órdenes Abiertas",
+      "openWorkOrdersSub": "Requieren acción"
+    },
+    "maintenanceTrends": "Tendencias de Mantenimiento",
+    "equipmentStatus": "Estado de Equipos",
+    "statusCompleted": "Completados",
+    "statusScheduled": "Programados",
+    "statusOperational": "Operacional",
+    "statusMaintenance": "En Mantenimiento",
+    "statusOutOfService": "Fuera de Servicio",
+    "criticalAlerts": "Alertas Críticas",
+    "urgent": "Urgentes",
+    "viewAllAlerts": "Ver Todas las Alertas",
+    "alerts": {
+      "alert1Title": "Banda Transportadora B - Sobrecalentamiento",
+      "alert1Desc": "Temperatura superó umbral de 85°C.",
+      "alert2Title": "Unidad HVAC 3 - Falla de Energía",
+      "alert2Desc": "Apagado inesperado detectado.",
+      "alert3Title": "Estación de Bombeo A - Vibración",
+      "alert3Desc": "Patrones de vibración anómalos."
+    },
+    "recentWorkOrders": "Órdenes de Trabajo Recientes",
+    "viewAll": "Ver Todas",
+    "table": {
+      "id": "ID",
+      "equipment": "Equipo",
+      "technician": "Técnico",
+      "priority": "Prioridad",
+      "status": "Estado",
+      "dueDate": "Fecha Límite",
+      "actions": "Acciones"
+    },
+    "rows": {
+      "wo2041Equipment": "Prensa Hidráulica Alpha",
+      "wo2040Equipment": "Motor Banda V2",
+      "wo2039Equipment": "Unidad de Empaque C",
+      "wo2038Equipment": "Caldera Principal"
+    }
+  },
+  "equipment": {
+    "title": "Directorio de Equipos",
+    "subtitle": "Gestiona y monitorea toda la maquinaria y activos de la planta.",
+    "export": "Exportar",
+    "addNew": "Agregar Equipo",
+    "searchPlaceholder": "Buscar equipos, códigos o etiquetas...",
+    "filters": {
+      "allLocations": "Todas las Ubicaciones",
+      "lineA": "Línea de Ensamble A",
+      "lineB": "Línea de Ensamble B",
+      "warehouse": "Bodega Principal",
+      "machineShop": "Taller de Máquinas",
+      "allCategories": "Todas las Categorías",
+      "cnc": "Máquinas CNC",
+      "conveyors": "Bandas Transportadoras",
+      "hvac": "Sistemas HVAC",
+      "pumps": "Bombas y Válvulas",
+      "statusAll": "Estado: Todos",
+      "operational": "Operacional",
+      "maintenance": "En Mantenimiento",
+      "outOfService": "Fuera de Servicio"
+    },
+    "view": "Vista:",
+    "table": {
+      "equipmentInfo": "Info del Equipo",
+      "code": "Código",
+      "category": "Categoría",
+      "location": "Ubicación",
+      "status": "Estado",
+      "actions": "Acciones"
+    },
+    "statuses": {
+      "operational": "Operacional",
+      "maintenance": "En Mantenimiento",
+      "outOfService": "Fuera de Servicio",
+      "decommissioned": "Descomisionado"
+    },
+    "pagination": {
+      "showing": "Mostrando",
+      "to": "a",
+      "of": "de",
+      "results": "resultados",
+      "prev": "Anterior",
+      "next": "Siguiente"
+    },
+    "details": {
+      "title": "Detalles del Equipo",
+      "editDetails": "Editar Detalles",
+      "assetId": "ID de Activo"
+    }
+  },
+  "workOrders": {
+    "title": "Órdenes de Trabajo",
+    "subtitle": "Gestiona y rastrea todas las tareas de mantenimiento en las instalaciones.",
+    "filter": "Filtrar",
+    "export": "Exportar",
+    "new": "Nueva",
+    "filters": {
+      "statusLabel": "Estado:",
+      "allStatuses": "Todos los Estados",
+      "open": "Abierta",
+      "inProgress": "En Proceso",
+      "priorityLabel": "Prioridad:",
+      "allPriorities": "Todas las Prioridades",
+      "high": "Alta",
+      "critical": "Crítica"
+    },
+    "table": {
+      "orderId": "ID Orden",
+      "equipment": "Equipo",
+      "description": "Descripción",
+      "assignedTech": "Técnico Asignado",
+      "priority": "Prioridad",
+      "status": "Estado",
+      "dueDate": "Fecha Límite",
+      "actions": "Acciones"
+    },
+    "statuses": {
+      "inProgress": "En Proceso",
+      "assigned": "Asignada",
+      "pending": "Pendiente",
+      "completed": "Completada",
+      "open": "Abierta"
+    },
+    "priorities": {
+      "medium": "Media",
+      "critical": "Crítica",
+      "high": "Alta",
+      "low": "Baja"
+    },
+    "pagination": {
+      "showing": "Mostrando 1 a 10 de 42 resultados"
+    },
+    "unassigned": "Sin Asignar"
+  },
+  "alerts": {
+    "title": "Alertas y Notificaciones",
+    "subtitle": "Monitorea y gestiona las alertas críticas del sistema.",
+    "markAllRead": "Marcar Todo como Leído",
+    "filter": "Filtrar",
+    "critical": "Crítica",
+    "warning": "Advertencia",
+    "info": "Info"
+  },
+  "reports": {
+    "title": "Reportes y Analítica",
+    "subtitle": "Genera y exporta reportes operacionales de mantenimiento.",
+    "exportPdf": "Exportar PDF",
+    "exportExcel": "Exportar Excel",
+    "generate": "Generar Reporte"
+  },
+  "calendar": {
+    "title": "Calendario de Mantenimiento",
+    "subtitle": "Programa y rastrea todas las tareas de mantenimiento preventivo.",
+    "addEvent": "Agregar Evento",
+    "views": {
+      "month": "Mes",
+      "week": "Semana",
+      "day": "Día",
+      "agenda": "Agenda"
+    }
+  },
+  "incidents": {
+    "title": "Incidentes",
+    "subtitle": "Reporta y rastrea incidentes y fallas mecánicas.",
+    "reportIncident": "Reportar Incidente",
+    "table": {
+      "id": "ID",
+      "equipment": "Equipo",
+      "description": "Descripción",
+      "reportedBy": "Reportado Por",
+      "date": "Fecha",
+      "severity": "Severidad",
+      "status": "Estado"
+    }
+  },
+  "personnel": {
+    "title": "Personal y Roles",
+    "subtitle": "Gestiona usuarios, técnicos y sus permisos de acceso.",
+    "addUser": "Agregar Usuario",
+    "inviteUser": "Invitar Usuario",
+    "table": {
+      "name": "Nombre",
+      "email": "Correo",
+      "role": "Rol",
+      "status": "Estado",
+      "lastActive": "Última Actividad",
+      "actions": "Acciones"
+    },
+    "roles": {
+      "admin": "Administrador",
+      "supervisor": "Supervisor",
+      "technician": "Técnico",
+      "viewer": "Consultor"
+    },
+    "tabs": {
+      "users": "Usuarios",
+      "roles": "Roles y Permisos"
+    }
+  },
+  "audit": {
+    "title": "Bitácora de Auditoría e Integridad",
+    "subtitle": "Monitoreo de la actividad del sistema para cumplimiento y control operacional.",
+    "exportLog": "Exportar Bitácora",
+    "searchPlaceholder": "Buscar en los registros del sistema...",
+    "table": {
+      "timestamp": "Fecha/Hora",
+      "user": "Usuario",
+      "action": "Acción",
+      "module": "Módulo",
+      "ipAddress": "Dirección IP",
+      "status": "Estado"
+    },
+    "tabs": {
+      "overview": "Resumen",
+      "auditLog": "Bitácora",
+      "userPermissions": "Permisos de Usuarios"
+    }
+  },
+  "settings": {
+    "title": "Configuración",
+    "company": "Empresa",
+    "preferencesLabel": "Preferencias",
+    "securityLabel": "Seguridad",
+    "notificationsLabel": "Notificaciones",
+    "language": "Idioma y Región",
+    "selectLanguage": "Idioma de la Interfaz",
+    "saveChanges": "Guardar Cambios",
+    "cancel": "Cancelar",
+    "companyProfile": {
+      "title": "Perfil de Empresa",
+      "subtitle": "Gestiona la información de tu empresa y datos de facturación.",
+      "companyName": "Nombre de la Empresa",
+      "industry": "Industria",
+      "address": "Dirección",
+      "phone": "Teléfono",
+      "website": "Sitio Web"
+    },
+    "securitySection": {
+      "title": "Seguridad",
+      "currentPassword": "Contraseña Actual",
+      "newPassword": "Nueva Contraseña",
+      "confirmPassword": "Confirmar Nueva Contraseña",
+      "twoFactor": "Autenticación de Dos Factores",
+      "twoFactorDesc": "Agrega una capa extra de seguridad a tu cuenta.",
+      "activeSessions": "Sesiones Activas"
+    },
+    "notificationsSection": {
+      "title": "Notificaciones",
+      "emailNotifications": "Notificaciones por Correo",
+      "pushNotifications": "Notificaciones Push",
+      "alertsNotifications": "Alertas Críticas",
+      "maintenanceReminders": "Recordatorios de Mantenimiento"
+    }
+  },
+  "landing": {
+    "nav": {
+      "features": "Características",
+      "pricing": "Precios",
+      "about": "Nosotros",
+      "faq": "Preguntas Frecuentes",
+      "login": "Iniciar Sesión",
+      "getStarted": "Comenzar"
+    },
+    "hero": {
+      "badge": "Sistema SaaS de Mantenimiento Preventivo Industrial",
+      "title": "Confiabilidad Industrial.\nExperiencia SaaS Moderna.",
+      "subtitle": "Optimiza las operaciones de tu planta, monitorea el estado de los equipos en tiempo real y reduce el tiempo de inactividad.",
+      "ctaPrimary": "Registrar Mi Empresa",
+      "ctaSecondary": "Ver Demo Operacional"
+    },
+    "features": {
+      "title": "Diseñado para la máxima productividad operativa",
+      "subtitle": "Todas las herramientas para supervisores, jefes de planta y técnicos de campo",
+      "f1Title": "Fichas Técnicas e Inventario",
+      "f1Desc": "Control de parámetros eléctricos, potencia, capacidad, criticidad y hoja de vida completa por activo.",
+      "f2Title": "Planes y Cronograma Periódico",
+      "f2Desc": "Automatización de alertas y programación en calendario para mantenimientos preventivos recurrentes.",
+      "f3Title": "Checklists y Firmas Digitales",
+      "f3Desc": "Validación y cierre de intervenciones en pantalla con evidencias fotográficas y firmas de conformidad."
+    },
+    "pricing": {
+      "title": "Precios simples y transparentes",
+      "subtitle": "Elige el plan correcto para tu instalación. Sin tarifas ocultas, cancela en cualquier momento.",
+      "monthly": "Facturación Mensual",
+      "yearly": "Anual (20% Descuento)",
+      "popular": "Más Popular",
+      "cta": {
+        "starter": "Comenzar Prueba Gratis",
+        "professional": "Iniciar con Professional",
+        "enterprise": "Contactar Ventas"
+      },
+      "plans": {
+        "starter": {
+          "name": "Starter",
+          "desc": "Ideal para talleres y pequeñas plantas con hasta 25 activos.",
+          "features": [
+            "Hasta 25 equipos registrados",
+            "Órdenes de trabajo ilimitadas",
+            "Checklists de mantenimiento",
+            "1 Administrador y 3 Técnicos",
+            "Exportación básica en PDF"
+          ]
+        },
+        "professional": {
+          "name": "Professional",
+          "desc": "Para plantas de producción medianas que requieren analítica y firmas.",
+          "features": [
+            "Hasta 150 equipos registrados",
+            "Firmas digitales en pantalla",
+            "Planes preventivos con calendario",
+            "Evidencias fotográficas ilimitadas",
+            "10 Usuarios colaboradores (RBAC)",
+            "Reportes ejecutivos en PDF y Excel",
+            "Centro de alertas y notificaciones"
+          ]
+        },
+        "enterprise": {
+          "name": "Enterprise",
+          "desc": "Solución integral multiempresa para operaciones de gran escala.",
+          "features": [
+            "Equipos y activos ilimitados",
+            "Usuarios y roles ilimitados",
+            "Trazabilidad y auditoría completa",
+            "Soporte técnico prioritario 24/7",
+            "Integración con API REST FastAPI",
+            "Capacitación dedicada del equipo"
+          ]
+        }
+      }
+    },
+    "faq": {
+      "title": "Preguntas Frecuentes",
+      "subtitle": "Resolvemos tus dudas sobre SmartMaintenance Lite",
+      "q1": "¿Puedo probar la plataforma antes de pagar?",
+      "a1": "Sí, todas las cuentas nuevas cuentan con un periodo de prueba gratuito con acceso a todas las funcionalidades.",
+      "q2": "¿Cómo funciona la captura de firmas en campo?",
+      "a2": "Los técnicos y supervisores pueden firmar directamente desde teléfonos, tablets o computadores mediante el canvas interactivo táctil."
+    },
+    "footer": "© 2026 SmartMaintenance Lite. Todos los derechos reservados."
+  },
+  "common": {
+    "search": "Buscar",
+    "quickAdd": "Agregar Rápido",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "archive": "Archivar",
+    "viewDetails": "Ver Detalles",
+    "back": "Volver",
+    "loading": "Cargando...",
+    "noData": "Sin datos disponibles",
+    "confirmDelete": "¿Estás seguro de eliminar este elemento?",
+    "success": "Éxito",
+    "error": "Error",
+    "required": "Este campo es obligatorio"
+  }
+}

@@ -1,0 +1,154 @@
+"""Roles management service use cases."""
+
+from collections.abc import Sequence
+
+from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Permission, Role, User
+from app.repositories.roles import RoleRepository
+from app.schemas import AssignPermissionsRequest, RoleCreate, RoleUpdate
+
+
+class RoleService:
+    """Business operations for custom roles and role permissions."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        """
+        Initialize RoleService.
+
+        Args:
+            session: Active database session.
+        """
+        self.session = session
+        self.roles = RoleRepository(session)
+
+    async def create_role(self, payload: RoleCreate, actor: User) -> Role:
+        """
+        Create a custom role for the tenant.
+
+        Args:
+            payload: Custom role definition.
+            actor: Requesting user entity.
+
+        Returns:
+            Created Role entity.
+        """
+        role = Role(
+            company_id=actor.company_id,
+            code=payload.code,
+            name=payload.name,
+            description=payload.description,
+            system=False,
+            active=True,
+        )
+        try:
+            await self.roles.add(role)
+            await self.roles.save()
+        except IntegrityError as error:
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Role code already exists in this company",
+            ) from error
+        return await self.roles.refresh(role)
+
+    async def list_roles(self, actor: User) -> Sequence[Role]:
+        """
+        List roles in tenant company.
+
+        Args:
+            actor: Requesting user entity.
+
+        Returns:
+            Sequence of roles.
+        """
+        return await self.roles.list_by_company(actor.company_id)
+
+    async def get_role(self, role_id: int, actor: User) -> Role:
+        """
+        Get role by ID within company boundary.
+
+        Args:
+            role_id: Role identifier.
+            actor: Requesting user entity.
+
+        Returns:
+            Role model instance.
+        """
+        role = await self.roles.get(role_id)
+        if not role or role.company_id != actor.company_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Role not found",
+            )
+        return role
+
+    async def update_role(self, role_id: int, payload: RoleUpdate, actor: User) -> Role:
+        """
+        Update a custom role.
+
+        Args:
+            role_id: Target role ID.
+            payload: Updates to apply.
+            actor: Requesting user entity.
+
+        Returns:
+            Updated role entity.
+        """
+        role = await self.get_role(role_id, actor)
+        for field, value in payload.model_dump(exclude_unset=True).items():
+            setattr(role, field, value)
+        await self.roles.save()
+        return await self.roles.refresh(role)
+
+    async def delete_role(self, role_id: int, actor: User) -> None:
+        """
+        Delete a role, preventing deletion of system roles per plan requirements.
+
+        Args:
+            role_id: Target role ID.
+            actor: Requesting user entity.
+        """
+        role = await self.get_role(role_id, actor)
+        if role.system:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="System roles cannot be deleted",
+            )
+        await self.roles.delete(role)
+        await self.roles.save()
+
+    async def get_role_permissions(self, role_id: int, actor: User) -> Sequence[Permission]:
+        """
+        Get permissions assigned to a role.
+
+        Args:
+            role_id: Role identifier.
+            actor: Requesting user entity.
+
+        Returns:
+            Sequence of assigned permissions.
+        """
+        await self.get_role(role_id, actor)
+        return await self.roles.get_role_permissions(role_id)
+
+    async def assign_permissions(
+        self, role_id: int, payload: AssignPermissionsRequest, actor: User
+    ) -> Sequence[Permission]:
+        """
+        Assign permissions to a role.
+
+        Args:
+            role_id: Role identifier.
+            payload: Permission IDs payload.
+            actor: Requesting user entity.
+
+        Returns:
+            Updated sequence of assigned permissions.
+        """
+        await self.get_role(role_id, actor)
+        await self.roles.set_role_permissions(role_id, payload.permission_ids)
+        await self.roles.save()
+        return await self.roles.get_role_permissions(role_id)

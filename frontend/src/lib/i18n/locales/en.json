@@ -1,0 +1,443 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "equipment": "Equipment",
+    "calendar": "Calendar",
+    "workOrders": "Work Orders",
+    "technicians": "Technicians",
+    "inventory": "Alerts & Notifications",
+    "reports": "Reports",
+    "settings": "Settings",
+    "helpCenter": "Help Center",
+    "signOut": "Sign Out",
+    "newWorkOrder": "New Work Order"
+  },
+  "auth": {
+    "login": {
+      "title": "SmartMaintenance",
+      "subtitle": "Welcome back. Please enter your details.",
+      "emailLabel": "Email Address",
+      "emailPlaceholder": "operator@plant.com",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "••••••••",
+      "rememberMe": "Remember me",
+      "forgotPassword": "Forgot password?",
+      "submit": "Log in to Dashboard",
+      "noAccount": "Don't have an account?",
+      "requestAccess": "Request Access",
+      "hero": {
+        "title": "Industrial Grade Reliability.\nModern SaaS Experience.",
+        "subtitle": "Streamline your facility operations, track equipment health in real-time, and reduce downtime with SmartMaintenance Lite.",
+        "uptime": "Uptime",
+        "alerts": "Alerts",
+        "alertsValue": "2 Active",
+        "footer": "© 2026 SmartMaintenance Lite.",
+        "privacy": "Privacy Policy",
+        "support": "Support"
+      }
+    },
+    "register": {
+      "title": "Create an Account",
+      "subtitle": "Join thousands of industrial teams optimizing their maintenance.",
+      "companyLabel": "Company Name",
+      "companyPlaceholder": "Acme Corp",
+      "fullNameLabel": "Full Name",
+      "fullNamePlaceholder": "Jane Doe",
+      "emailLabel": "Work Email",
+      "emailPlaceholder": "jane@acmecorp.com",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "••••••••",
+      "passwordHint": "Must be at least 8 characters.",
+      "termsText": "I agree to the",
+      "termsLink": "Terms of Service",
+      "andText": "and",
+      "privacyLink": "Privacy Policy",
+      "submit": "Create Account",
+      "haveAccount": "Already have an account?",
+      "loginLink": "Login here",
+      "hero": {
+        "title": "Industrial Grade Reliability.",
+        "subtitle": "Streamline your operations, manage work orders, and keep your equipment running at peak performance.",
+        "badge": "ENTERPRISE SECURE",
+        "badgeSub": "SOC2 Type II Compliant"
+      }
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "greeting": "Good morning, Admin. Here's your facility overview.",
+    "kpi": {
+      "totalEquipment": "Total Equipment",
+      "totalEquipmentTrend": "12% this month",
+      "activeEquipment": "Active Equipment",
+      "activeEquipmentSub": "90% uptime",
+      "pendingMaintenance": "Pending Maintenance",
+      "pendingMaintenanceSub": "Urgent",
+      "openWorkOrders": "Open Work Orders",
+      "openWorkOrdersSub": "Requires action"
+    },
+    "maintenanceTrends": "Maintenance Trends",
+    "equipmentStatus": "Equipment Status",
+    "statusCompleted": "Completed",
+    "statusScheduled": "Scheduled",
+    "statusOperational": "Operational",
+    "statusMaintenance": "Maintenance",
+    "statusOutOfService": "Out of Service",
+    "criticalAlerts": "Critical Alerts",
+    "urgent": "Urgent",
+    "viewAllAlerts": "View All Alerts",
+    "alerts": {
+      "alert1Title": "Conveyor Belt B - Overheating",
+      "alert1Desc": "Temp exceeded 85°C threshold.",
+      "alert2Title": "HVAC Unit 3 - Power Failure",
+      "alert2Desc": "Unexpected shutdown detected.",
+      "alert3Title": "Pump Station A - Vibration",
+      "alert3Desc": "Anomalous vibration patterns."
+    },
+    "recentWorkOrders": "Recent Work Orders",
+    "viewAll": "View All",
+    "table": {
+      "id": "ID",
+      "equipment": "Equipment",
+      "technician": "Technician",
+      "priority": "Priority",
+      "status": "Status",
+      "dueDate": "Due Date",
+      "actions": "Actions"
+    },
+    "rows": {
+      "wo2041Equipment": "Hydraulic Press Alpha",
+      "wo2040Equipment": "Conveyor Motor V2",
+      "wo2039Equipment": "Packaging Unit C",
+      "wo2038Equipment": "Main Boiler"
+    }
+  },
+  "equipment": {
+    "title": "Equipment Directory",
+    "subtitle": "Manage and monitor all plant machinery and assets.",
+    "export": "Export",
+    "addNew": "Add New Equipment",
+    "searchPlaceholder": "Search equipment, codes, or tags...",
+    "filters": {
+      "allLocations": "All Locations",
+      "lineA": "Assembly Line A",
+      "lineB": "Assembly Line B",
+      "warehouse": "Main Warehouse",
+      "machineShop": "Machine Shop",
+      "allCategories": "All Categories",
+      "cnc": "CNC Machines",
+      "conveyors": "Conveyors",
+      "hvac": "HVAC Systems",
+      "pumps": "Pumps & Valves",
+      "statusAll": "Status: All",
+      "operational": "Operational",
+      "maintenance": "Maintenance",
+      "outOfService": "Out of Service"
+    },
+    "view": "View:",
+    "table": {
+      "equipmentInfo": "Equipment Info",
+      "code": "Code",
+      "category": "Category",
+      "location": "Location",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "statuses": {
+      "operational": "Operational",
+      "maintenance": "Maintenance",
+      "outOfService": "Out of Service",
+      "decommissioned": "Decommissioned"
+    },
+    "pagination": {
+      "showing": "Showing",
+      "to": "to",
+      "of": "of",
+      "results": "results",
+      "prev": "Prev",
+      "next": "Next"
+    },
+    "details": {
+      "title": "Equipment Details",
+      "editDetails": "Edit Details",
+      "assetId": "Asset ID"
+    }
+  },
+  "workOrders": {
+    "title": "Work Orders",
+    "subtitle": "Manage and track all maintenance tasks across facilities.",
+    "filter": "Filter",
+    "export": "Export",
+    "new": "New",
+    "filters": {
+      "statusLabel": "Status:",
+      "allStatuses": "All Statuses",
+      "open": "Open",
+      "inProgress": "In Progress",
+      "priorityLabel": "Priority:",
+      "allPriorities": "All Priorities",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "table": {
+      "orderId": "Order ID",
+      "equipment": "Equipment",
+      "description": "Description",
+      "assignedTech": "Assigned Tech",
+      "priority": "Priority",
+      "status": "Status",
+      "dueDate": "Due Date",
+      "actions": "Actions"
+    },
+    "statuses": {
+      "inProgress": "In Progress",
+      "assigned": "Assigned",
+      "pending": "Pending",
+      "completed": "Completed",
+      "open": "Open"
+    },
+    "priorities": {
+      "medium": "Medium",
+      "critical": "Critical",
+      "high": "High",
+      "low": "Low"
+    },
+    "pagination": {
+      "showing": "Showing 1 to 10 of 42 results"
+    },
+    "unassigned": "Unassigned"
+  },
+  "alerts": {
+    "title": "Alerts & Notifications",
+    "subtitle": "Monitor and manage critical system alerts.",
+    "markAllRead": "Mark All as Read",
+    "filter": "Filter",
+    "critical": "Critical",
+    "warning": "Warning",
+    "info": "Info"
+  },
+  "reports": {
+    "title": "Reports & Analytics",
+    "subtitle": "Generate and export operational maintenance reports.",
+    "exportPdf": "Export PDF",
+    "exportExcel": "Export Excel",
+    "generate": "Generate Report"
+  },
+  "calendar": {
+    "title": "Maintenance Calendar",
+    "subtitle": "Schedule and track all preventive maintenance tasks.",
+    "addEvent": "Add Event",
+    "views": {
+      "month": "Month",
+      "week": "Week",
+      "day": "Day",
+      "agenda": "Agenda"
+    }
+  },
+  "incidents": {
+    "title": "Incidents",
+    "subtitle": "Report and track mechanical incidents and failures.",
+    "reportIncident": "Report Incident",
+    "table": {
+      "id": "ID",
+      "equipment": "Equipment",
+      "description": "Description",
+      "reportedBy": "Reported By",
+      "date": "Date",
+      "severity": "Severity",
+      "status": "Status"
+    }
+  },
+  "personnel": {
+    "title": "Personnel & Roles",
+    "subtitle": "Manage users, technicians and their access permissions.",
+    "addUser": "Add User",
+    "inviteUser": "Invite User",
+    "table": {
+      "name": "Name",
+      "email": "Email",
+      "role": "Role",
+      "status": "Status",
+      "lastActive": "Last Active",
+      "actions": "Actions"
+    },
+    "roles": {
+      "admin": "Administrator",
+      "supervisor": "Supervisor",
+      "technician": "Technician",
+      "viewer": "Viewer"
+    },
+    "tabs": {
+      "users": "Users",
+      "roles": "Roles & Permissions"
+    }
+  },
+  "audit": {
+    "title": "Audit & Integrity Log",
+    "subtitle": "Monitoring system-wide activity for compliance and operational tracking.",
+    "exportLog": "Export Log",
+    "searchPlaceholder": "Search system logs...",
+    "table": {
+      "timestamp": "Timestamp",
+      "user": "User",
+      "action": "Action",
+      "module": "Module",
+      "ipAddress": "IP Address",
+      "status": "Status"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "auditLog": "Audit Log",
+      "userPermissions": "User Permissions"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "company": "Company",
+    "preferencesLabel": "Preferences",
+    "securityLabel": "Security",
+    "notificationsLabel": "Notifications",
+    "language": "Language & Region",
+    "selectLanguage": "Interface Language",
+    "saveChanges": "Save Changes",
+    "cancel": "Cancel",
+    "companyProfile": {
+      "title": "Company Profile",
+      "subtitle": "Manage your company information and billing details.",
+      "companyName": "Company Name",
+      "industry": "Industry",
+      "address": "Address",
+      "phone": "Phone Number",
+      "website": "Website URL"
+    },
+    "preferencesSection": {
+      "title": "Preferences",
+      "theme": "Theme",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeSystem": "System",
+      "timezone": "Timezone",
+      "dateFormat": "Date Format",
+      "language": "Language"
+    },
+    "security": {
+      "title": "Security",
+      "currentPassword": "Current Password",
+      "newPassword": "New Password",
+      "confirmPassword": "Confirm New Password",
+      "twoFactor": "Two-Factor Authentication",
+      "twoFactorDesc": "Add an extra layer of security to your account.",
+      "activeSessions": "Active Sessions"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "emailNotifications": "Email Notifications",
+      "pushNotifications": "Push Notifications",
+      "alertsNotifications": "Critical Alerts",
+      "maintenanceReminders": "Maintenance Reminders"
+    }
+  },
+  "landing": {
+    "nav": {
+      "features": "Features",
+      "pricing": "Pricing",
+      "about": "About",
+      "faq": "FAQ",
+      "login": "Login",
+      "getStarted": "Get Started"
+    },
+    "hero": {
+      "badge": "Industrial SaaS Preventive Maintenance System",
+      "title": "Industrial Grade Reliability.\nModern SaaS Experience.",
+      "subtitle": "Streamline your facility operations, track equipment health in real-time, and reduce downtime with SmartMaintenance Lite.",
+      "ctaPrimary": "Register My Company",
+      "ctaSecondary": "View Operational Demo"
+    },
+    "features": {
+      "title": "Designed for maximum operational productivity",
+      "subtitle": "All the tools you need for supervisors, plant managers and field technicians",
+      "f1Title": "Technical Files & Inventory",
+      "f1Desc": "Control electrical parameters, power, capacity, criticality and complete life history per asset.",
+      "f2Title": "Periodic Plans & Schedule",
+      "f2Desc": "Automation of alerts and calendar scheduling for recurring preventive maintenance.",
+      "f3Title": "Checklists & Digital Signatures",
+      "f3Desc": "Validation and closure of interventions on-screen with photo evidence and digital signatures."
+    },
+    "pricing": {
+      "title": "Simple, predictable pricing",
+      "subtitle": "Choose the right plan for your facility. No hidden fees, cancel anytime.",
+      "monthly": "Monthly Billing",
+      "yearly": "Annual (20% Discount)",
+      "popular": "Most Popular",
+      "cta": {
+        "starter": "Start Free Trial",
+        "professional": "Start with Professional",
+        "enterprise": "Contact Sales"
+      },
+      "plans": {
+        "starter": {
+          "name": "Starter",
+          "desc": "Ideal for workshops and small plants with up to 25 assets.",
+          "features": [
+            "Up to 25 registered equipment",
+            "Unlimited work orders",
+            "Maintenance checklists",
+            "1 Admin + 3 Technicians",
+            "Basic PDF export"
+          ]
+        },
+        "professional": {
+          "name": "Professional",
+          "desc": "For mid-size production plants that need analytics and signatures.",
+          "features": [
+            "Up to 150 registered equipment",
+            "Digital on-screen signatures",
+            "Preventive plans with calendar",
+            "Unlimited photo evidence",
+            "10 Collaborator users (RBAC)",
+            "Executive PDF & Excel reports",
+            "Alerts and notifications center"
+          ]
+        },
+        "enterprise": {
+          "name": "Enterprise",
+          "desc": "Full multi-company solution for large-scale operations.",
+          "features": [
+            "Unlimited equipment and assets",
+            "Unlimited users and roles",
+            "Full traceability and audit log",
+            "24/7 priority technical support",
+            "REST API FastAPI integration",
+            "Dedicated team training"
+          ]
+        }
+      }
+    },
+    "faq": {
+      "title": "Frequently Asked Questions",
+      "subtitle": "We answer your questions about SmartMaintenance Lite",
+      "q1": "Can I try the platform before paying?",
+      "a1": "Yes, all new accounts include a free trial period with access to all features.",
+      "q2": "How does field signature capture work?",
+      "a2": "Technicians and supervisors can sign directly from phones, tablets or computers via the interactive touch canvas."
+    },
+    "footer": "© 2026 SmartMaintenance Lite. All rights reserved."
+  },
+  "common": {
+    "search": "Search",
+    "quickAdd": "Quick Add",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "archive": "Archive",
+    "viewDetails": "View Details",
+    "back": "Back",
+    "loading": "Loading...",
+    "noData": "No data available",
+    "confirmDelete": "Are you sure you want to delete this item?",
+    "success": "Success",
+    "error": "Error",
+    "required": "This field is required"
+  }
+}

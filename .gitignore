@@ -1,0 +1,31 @@
+# Stop indexing heavy dependencies
+*/node_modules/
+bower_components/
+backend/venv/
+*/.env
+
+# Ignore build artifacts
+*/dist/
+*/build/
+.next/
+
+# Ignore media (Gemini doesn't need to 'read' a PNG)
+*.png
+*.jpg
+*.mp4
+
+# Ignore logs and lockfiles
+*.log
+package-lock.json
+yarn.lock
+
+
+*/*/__pycache__
+*/*/*/__pycache__
+*/*/*/*/__pycache__
+*/.pytest_cache
+*/.ruff_cache
+
+
+*/screens/
+*/*/screens/

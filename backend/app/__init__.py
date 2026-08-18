@@ -1,0 +1,1 @@
+"""SmartMaintenance backend application."""

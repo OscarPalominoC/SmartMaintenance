@@ -1,0 +1,1 @@
+"""Equipment HTTP endpoints."""
