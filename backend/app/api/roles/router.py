@@ -1,10 +1,10 @@
-"""Roles management routes."""
+"""Roles management routes with RBAC protection."""
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_owner, require_permission
 from app.schemas import (
     AssignPermissionsRequest,
     PermissionRead,
@@ -17,12 +17,17 @@ from app.services.roles import RoleService
 router = APIRouter(prefix="/roles", tags=["Roles"])
 
 
-@router.post("", response_model=RoleRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=RoleRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_owner())],
+)
 async def create_role(
     payload: RoleCreate, actor: CurrentUser, session: SessionDep
 ) -> RoleRead:
     """
-    Create custom tenant role.
+    Create custom tenant role (Owner only).
 
     Args:
         payload: Role creation payload.
@@ -36,7 +41,10 @@ async def create_role(
 
 
 @router.get("", response_model=list[RoleRead])
-async def list_roles(actor: CurrentUser, session: SessionDep) -> Sequence[RoleRead]:
+async def list_roles(
+    actor: CurrentUser,
+    session: SessionDep,
+) -> Sequence[RoleRead]:
     """
     List roles for tenant.
 
@@ -52,7 +60,9 @@ async def list_roles(actor: CurrentUser, session: SessionDep) -> Sequence[RoleRe
 
 @router.get("/{role_id}", response_model=RoleRead)
 async def get_role(
-    role_id: int, actor: CurrentUser, session: SessionDep
+    role_id: int,
+    actor: CurrentUser,
+    session: SessionDep,
 ) -> RoleRead:
     """
     Get role details by ID.
@@ -68,12 +78,16 @@ async def get_role(
     return await RoleService(session).get_role(role_id, actor)
 
 
-@router.patch("/{role_id}", response_model=RoleRead)
+@router.patch(
+    "/{role_id}",
+    response_model=RoleRead,
+    dependencies=[Depends(require_owner())],
+)
 async def update_role(
     role_id: int, payload: RoleUpdate, actor: CurrentUser, session: SessionDep
 ) -> RoleRead:
     """
-    Update role description or name.
+    Update role description or name (Owner only).
 
     Args:
         role_id: Target role ID.
@@ -87,12 +101,16 @@ async def update_role(
     return await RoleService(session).update_role(role_id, payload, actor)
 
 
-@router.delete("/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{role_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_owner())],
+)
 async def delete_role(
     role_id: int, actor: CurrentUser, session: SessionDep
 ) -> None:
     """
-    Delete custom role (system roles protected).
+    Delete custom role (system roles protected, Owner only).
 
     Args:
         role_id: Target role ID.
@@ -104,7 +122,9 @@ async def delete_role(
 
 @router.get("/{role_id}/permissions", response_model=list[PermissionRead])
 async def get_role_permissions(
-    role_id: int, actor: CurrentUser, session: SessionDep
+    role_id: int,
+    actor: CurrentUser,
+    session: SessionDep,
 ) -> Sequence[PermissionRead]:
     """
     List permissions assigned to a role.
@@ -120,7 +140,11 @@ async def get_role_permissions(
     return await RoleService(session).get_role_permissions(role_id, actor)
 
 
-@router.post("/{role_id}/permissions", response_model=list[PermissionRead])
+@router.post(
+    "/{role_id}/permissions",
+    response_model=list[PermissionRead],
+    dependencies=[Depends(require_owner())],
+)
 async def assign_role_permissions(
     role_id: int,
     payload: AssignPermissionsRequest,
@@ -128,7 +152,7 @@ async def assign_role_permissions(
     session: SessionDep,
 ) -> Sequence[PermissionRead]:
     """
-    Assign permission IDs to a role.
+    Assign permission IDs to a role (Owner only).
 
     Args:
         role_id: Target role ID.

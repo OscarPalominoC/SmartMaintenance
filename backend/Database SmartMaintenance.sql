@@ -463,6 +463,8 @@ CREATE TABLE smartmaintenance.reportes (
 
     tipo                VARCHAR(50),
 
+    formato             VARCHAR(10) DEFAULT 'PDF',
+
     fecha_inicio        DATE,
 
     fecha_fin           DATE,

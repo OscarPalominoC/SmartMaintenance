@@ -1,10 +1,10 @@
-"""Work orders, activities, evidences, and digital signatures routes."""
+"""Work orders, activities, evidences, and digital signatures routes with RBAC protection."""
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import (
     ActivityCreate,
     ActivityRead,
@@ -25,60 +25,54 @@ router = APIRouter(prefix="/work-orders", tags=["Work Orders"])
 # --- Work Orders ---
 
 
-@router.post("", response_model=WorkOrderRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=WorkOrderRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
+)
 async def create_work_order(
     payload: WorkOrderCreate, actor: CurrentUser, session: SessionDep
 ) -> WorkOrderRead:
     """
-    Create a new work order.
-
-    Args:
-        payload: Creation payload.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        WorkOrderRead schema.
+    Create a new work order (WORK_ORDERS.write required).
     """
     return await WorkOrderService(session).create(payload, actor)
 
 
-@router.get("", response_model=list[WorkOrderRead])
+@router.get(
+    "",
+    response_model=list[WorkOrderRead],
+    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
+)
 async def list_work_orders(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[WorkOrderRead]:
     """
-    List work orders for current tenant.
-
-    Args:
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        List of WorkOrderRead schemas.
+    List work orders for current tenant (WORK_ORDERS.read required).
     """
     return await WorkOrderService(session).list(actor)
 
 
-@router.get("/{order_id}", response_model=WorkOrderRead)
+@router.get(
+    "/{order_id}",
+    response_model=WorkOrderRead,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
+)
 async def get_work_order(
     order_id: int, actor: CurrentUser, session: SessionDep
 ) -> WorkOrderRead:
     """
-    Get work order details by ID.
-
-    Args:
-        order_id: Target work order ID.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        WorkOrderRead schema.
+    Get work order details by ID (WORK_ORDERS.read required).
     """
     return await WorkOrderService(session).get(order_id, actor)
 
 
-@router.patch("/{order_id}", response_model=WorkOrderRead)
+@router.patch(
+    "/{order_id}",
+    response_model=WorkOrderRead,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
+)
 async def update_work_order(
     order_id: int,
     payload: WorkOrderUpdate,
@@ -86,16 +80,7 @@ async def update_work_order(
     session: SessionDep,
 ) -> WorkOrderRead:
     """
-    Update work order fields, assign technician, or change lifecycle status.
-
-    Args:
-        order_id: Target work order ID.
-        payload: Update payload.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        Updated WorkOrderRead schema.
+    Update work order fields, assign technician, or change lifecycle status (WORK_ORDERS.write required).
     """
     return await WorkOrderService(session).update(order_id, payload, actor)
 
@@ -107,45 +92,35 @@ async def update_work_order(
     "/{order_id}/activities",
     response_model=ActivityRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
 )
 async def add_activity(
     order_id: int, payload: ActivityCreate, actor: CurrentUser, session: SessionDep
 ) -> ActivityRead:
     """
     Add a checklist activity item to a work order.
-
-    Args:
-        order_id: Target work order ID.
-        payload: Activity payload.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        ActivityRead schema.
     """
     return await WorkOrderService(session).add_activity(order_id, payload, actor)
 
 
-@router.get("/{order_id}/activities", response_model=list[ActivityRead])
+@router.get(
+    "/{order_id}/activities",
+    response_model=list[ActivityRead],
+    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
+)
 async def list_activities(
     order_id: int, actor: CurrentUser, session: SessionDep
 ) -> Sequence[ActivityRead]:
     """
     List checklist activities for a work order.
-
-    Args:
-        order_id: Target work order ID.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        List of ActivityRead schemas.
     """
     return await WorkOrderService(session).list_activities(order_id, actor)
 
 
 @router.patch(
-    "/{order_id}/activities/{activity_id}", response_model=ActivityRead
+    "/{order_id}/activities/{activity_id}",
+    response_model=ActivityRead,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
 )
 async def update_activity(
     order_id: int,
@@ -156,16 +131,6 @@ async def update_activity(
 ) -> ActivityRead:
     """
     Update activity description or mark as completed.
-
-    Args:
-        order_id: Work order ID.
-        activity_id: Activity ID.
-        payload: Update payload.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        Updated ActivityRead schema.
     """
     return await WorkOrderService(session).update_activity(
         order_id, activity_id, payload, actor
@@ -179,57 +144,41 @@ async def update_activity(
     "/{order_id}/evidences",
     response_model=EvidenceRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
 )
 async def add_evidence(
     order_id: int, payload: EvidenceCreate, actor: CurrentUser, session: SessionDep
 ) -> EvidenceRead:
     """
     Upload photographic/file evidence record for a work order.
-
-    Args:
-        order_id: Target work order ID.
-        payload: Evidence file payload.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        EvidenceRead schema.
     """
     return await WorkOrderService(session).add_evidence(order_id, payload, actor)
 
 
-@router.get("/{order_id}/evidences", response_model=list[EvidenceRead])
+@router.get(
+    "/{order_id}/evidences",
+    response_model=list[EvidenceRead],
+    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
+)
 async def list_evidences(
     order_id: int, actor: CurrentUser, session: SessionDep
 ) -> Sequence[EvidenceRead]:
     """
     List evidence records attached to a work order.
-
-    Args:
-        order_id: Target work order ID.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        List of EvidenceRead schemas.
     """
     return await WorkOrderService(session).list_evidences(order_id, actor)
 
 
 @router.delete(
-    "/{order_id}/evidences/{evidence_id}", status_code=status.HTTP_204_NO_CONTENT
+    "/{order_id}/evidences/{evidence_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
 )
 async def delete_evidence(
     order_id: int, evidence_id: int, actor: CurrentUser, session: SessionDep
 ) -> None:
     """
     Delete an evidence record.
-
-    Args:
-        order_id: Work order ID.
-        evidence_id: Evidence record ID.
-        actor: Authenticated actor.
-        session: Database session.
     """
     await WorkOrderService(session).delete_evidence(order_id, evidence_id, actor)
 
@@ -241,38 +190,26 @@ async def delete_evidence(
     "/{order_id}/signatures",
     response_model=SignatureRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
 )
 async def add_signature(
     order_id: int, payload: SignatureCreate, actor: CurrentUser, session: SessionDep
 ) -> SignatureRead:
     """
     Register a digital signature for a work order.
-
-    Args:
-        order_id: Target work order ID.
-        payload: Signature payload.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        SignatureRead schema.
     """
     return await WorkOrderService(session).add_signature(order_id, payload, actor)
 
 
-@router.get("/{order_id}/signatures", response_model=list[SignatureRead])
+@router.get(
+    "/{order_id}/signatures",
+    response_model=list[SignatureRead],
+    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
+)
 async def list_signatures(
     order_id: int, actor: CurrentUser, session: SessionDep
 ) -> Sequence[SignatureRead]:
     """
     List captured digital signatures for a work order.
-
-    Args:
-        order_id: Target work order ID.
-        actor: Authenticated actor.
-        session: Database session.
-
-    Returns:
-        List of SignatureRead schemas.
     """
     return await WorkOrderService(session).list_signatures(order_id, actor)

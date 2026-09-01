@@ -1,0 +1,13 @@
+SmartMaintenance Lite — Reporte Operacional de Mantenimiento
+Empresa,Audit Corp
+NIT,NIT-900123456
+Período,16/08/2026 ~ 05/09/2026
+Generado Por,Carlos Mendoza
+
+--- RESUMEN DE EQUIPOS INCLUIDOS ---
+Código,Nombre,Marca,Modelo,Ubicación,Criticidad,Estado,Último Mtto,Próximo Mtto,OTs,Incidencias
+CMP-001,Compresor Principal de Tornillo,Atlas Copco,GA 37 VSD,Planta de Compresores A,HIGH,ACTIVE,27/08/2026,N/A,1,0
+
+--- ÓRDENES DE TRABAJO ---
+OT ID,Equipo Código,Equipo Nombre,Tipo,Prioridad,Estado,Técnico Responsable,Fecha Programada,Fecha Ejecución,Descripción
+1,CMP-001,Compresor Principal de Tornillo,General,HIGH,COMPLETED,Juan Pérez,27/08/2026,27/08/2026 00:46,Mantenimiento preventivo semestral y cambio de filtros

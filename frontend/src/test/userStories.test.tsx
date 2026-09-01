@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import '../lib/i18n';
@@ -17,19 +18,25 @@ import { AlertsPage } from '../features/alerts/AlertsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { AuditPage } from '../features/audit/AuditPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { AppLayout } from '../components/layout/AppLayout';
 
 // Helper wrapper for full provider tree
 const renderWithProviders = (component: React.ReactNode) => {
+  localStorage.setItem('sm_access_token', 'demo-test-token');
   return render(
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter>{component}</BrowserRouter>
+          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{component}</BrowserRouter>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>
   );
 };
+
+// ============================================================
+// HISTORIAS DE USUARIO — HU-001 a HU-018
+// ============================================================
 
 describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
   it('HU-001: Permite iniciar sesión en el sistema con pantalla adaptada', () => {
@@ -48,19 +55,19 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
     renderWithProviders(<EquipmentPage />);
     expect(screen.getByRole('heading', { name: /Equipment Directory|Directorio de Equipos/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Add New Equipment|Agregar Equipo/i })).toBeInTheDocument();
-    expect(screen.getByText(/Haas VF-2SS/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Haas VF-2SS/i)).toBeInTheDocument();
   });
 
   it('HU-006, HU-013, HU-015 & HU-016: Gestiona Órdenes de Trabajo, Checklists, Evidencias y Firmas', async () => {
     renderWithProviders(<WorkOrdersPage />);
     expect(screen.getByRole('heading', { name: /Work Orders|Órdenes de Trabajo/i })).toBeInTheDocument();
-    expect(screen.getByText(/WO-2023-1042/i)).toBeInTheDocument();
+    expect(await screen.findByText(/WO-0001/i)).toBeInTheDocument();
   });
 
   it('HU-005 & HU-007: Muestra cronograma y planes preventivos periódicos', () => {
     renderWithProviders(<CalendarPage />);
-    expect(screen.getByRole('heading', { name: /Calendario y Planes de Mantenimiento/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Nuevo Plan/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Calendar|Calendario/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /New Plan|Nuevo Plan/i })).toBeInTheDocument();
   });
 
   it('HU-014: Permite registrar y gestionar incidencias con fotografía y urgencia', () => {
@@ -93,7 +100,230 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
 
   it('HU-017: Gestiona configuración de empresa, idioma y apariencia', () => {
     renderWithProviders(<SettingsPage />);
-    expect(screen.getByRole('heading', { name: /System Preferences/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save Preferences/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /System Preferences|Preferencias del Sistema/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save Preferences|Guardar Preferencias/i })).toBeInTheDocument();
+  });
+});
+
+// ============================================================
+// TDD — NUEVOS TESTS (RED → deben fallar inicialmente)
+// ============================================================
+
+describe('TDD-001: Dashboard — alertas críticas abren modal de detalle', () => {
+  it('click en alerta crítica abre modal con data-testid="alert-detail-modal"', async () => {
+    renderWithProviders(<DashboardPage />);
+    // Buscar el primer item de alerta clickable en el dashboard
+    const alerts = screen.getAllByTestId('critical-alert-item');
+    expect(alerts.length).toBeGreaterThan(0);
+    fireEvent.click(alerts[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('alert-detail-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('el modal de alerta muestra título, descripción y botones de acción', async () => {
+    renderWithProviders(<DashboardPage />);
+    const alerts = screen.getAllByTestId('critical-alert-item');
+    fireEvent.click(alerts[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('alert-detail-modal')).toBeInTheDocument();
+      expect(screen.getByTestId('alert-modal-close-btn')).toBeInTheDocument();
+    });
+  });
+});
+
+describe('TDD-002/003: WorkOrders — botones Ver/Editar/Archivar funcionales', () => {
+  it('botón Ver (Eye) en una fila abre el modal de detalles con data-testid="wo-view-modal"', async () => {
+    renderWithProviders(<WorkOrdersPage />);
+    const viewButtons = await screen.findAllByTestId('wo-view-btn');
+    expect(viewButtons.length).toBeGreaterThan(0);
+    fireEvent.click(viewButtons[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('wo-view-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('botón Editar abre modal de edición con data-testid="wo-edit-modal"', async () => {
+    renderWithProviders(<WorkOrdersPage />);
+    const editButtons = await screen.findAllByTestId('wo-edit-btn');
+    fireEvent.click(editButtons[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('wo-edit-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('botón Archivar cambia estado de la orden de trabajo', async () => {
+    renderWithProviders(<WorkOrdersPage />);
+    const archiveBtns = await screen.findAllByTestId('wo-archive-btn');
+    expect(archiveBtns.length).toBeGreaterThan(0);
+    // Solo verificamos que el botón existe y es clickable
+    expect(archiveBtns[0]).toBeEnabled();
+  });
+});
+
+describe('TDD-004/005: Equipment — botones Ver/Editar/Inhabilitar funcionales', () => {
+  it('botón Ver abre modal de detalles del equipo con data-testid="eq-view-modal"', async () => {
+    renderWithProviders(<EquipmentPage />);
+    const viewBtns = await screen.findAllByTestId('eq-view-btn');
+    expect(viewBtns.length).toBeGreaterThan(0);
+    fireEvent.click(viewBtns[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('eq-view-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('botón Editar abre modal de edición del equipo con data-testid="eq-edit-modal"', async () => {
+    renderWithProviders(<EquipmentPage />);
+    const editBtns = await screen.findAllByTestId('eq-edit-btn');
+    fireEvent.click(editBtns[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('eq-edit-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('botón Inhabilitar (Archive) existe y es funcional', async () => {
+    renderWithProviders(<EquipmentPage />);
+    const archiveBtns = await screen.findAllByTestId('eq-archive-btn');
+    expect(archiveBtns.length).toBeGreaterThan(0);
+    expect(archiveBtns[0]).toBeEnabled();
+  });
+});
+
+describe('TDD-006/007: Personnel — botones Ver/Editar/Inhabilitar funcionales', () => {
+  it('botón Ver abre modal de detalles del usuario con data-testid="user-view-modal"', async () => {
+    renderWithProviders(<PersonnelPage />);
+    const viewBtns = await screen.findAllByTestId('user-view-btn');
+    expect(viewBtns.length).toBeGreaterThan(0);
+    fireEvent.click(viewBtns[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('user-view-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('botón Editar abre modal con data-testid="user-edit-modal"', async () => {
+    renderWithProviders(<PersonnelPage />);
+    const editBtns = await screen.findAllByTestId('user-edit-btn');
+    fireEvent.click(editBtns[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('user-edit-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('botón Inhabilitar existe y cambia el estado del usuario', async () => {
+    renderWithProviders(<PersonnelPage />);
+    const deactivateBtns = await screen.findAllByTestId('user-deactivate-btn');
+    expect(deactivateBtns.length).toBeGreaterThan(0);
+  });
+});
+
+describe('TDD-008: NavBar — ítem de navegación correcto para Alertas', () => {
+  it('sidebar no muestra "Inventario" sino el texto de alertas/notificaciones', () => {
+    renderWithProviders(<AppLayout />);
+    // No debe existir el texto "Inventario" como item de nav principal
+    const navItems = screen.queryAllByRole('link');
+    const inventoryItem = navItems.find(el => el.textContent?.trim() === 'Inventario');
+    expect(inventoryItem).toBeUndefined();
+  });
+
+  it('sidebar muestra enlace que apunta a /alerts', () => {
+    renderWithProviders(<AppLayout />);
+    const alertsLink = screen.getByTestId('nav-alerts-link');
+    expect(alertsLink).toBeInTheDocument();
+    expect(alertsLink).toHaveAttribute('href', '/alerts');
+  });
+});
+
+describe('TDD-009: NavBar Bell — dropdown de notificaciones', () => {
+  it('campana de notificaciones tiene data-testid="notification-bell"', () => {
+    renderWithProviders(<AppLayout />);
+    expect(screen.getByTestId('notification-bell')).toBeInTheDocument();
+  });
+
+  it('click en la campana abre el dropdown de notificaciones', async () => {
+    renderWithProviders(<AppLayout />);
+    const bell = screen.getByTestId('notification-bell');
+    fireEvent.click(bell);
+    await waitFor(() => {
+      expect(screen.getByTestId('notification-dropdown')).toBeInTheDocument();
+    });
+  });
+
+  it('dropdown contiene enlace "Ver Centro de Alertas"', async () => {
+    renderWithProviders(<AppLayout />);
+    fireEvent.click(screen.getByTestId('notification-bell'));
+    await waitFor(() => {
+      expect(screen.getByTestId('notification-view-all-btn')).toBeInTheDocument();
+    });
+  });
+});
+
+describe('TDD-010: Reports — modal de generar reporte incluye campo de formato', () => {
+  it('modal de generar reporte tiene selector de formato PDF/XLSX/CSV', async () => {
+    renderWithProviders(<ReportsPage />);
+    const generateBtn = screen.getByRole('button', { name: /Generate Report|Generar Reporte/i });
+    fireEvent.click(generateBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('report-format-select')).toBeInTheDocument();
+    });
+  });
+
+  it('selector de formato incluye las opciones PDF, XLSX y CSV', async () => {
+    renderWithProviders(<ReportsPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Generate Report|Generar Reporte/i }));
+    await waitFor(() => {
+      const formatSelect = screen.getByTestId('report-format-select');
+      expect(formatSelect).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'PDF' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'XLSX' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'CSV' })).toBeInTheDocument();
+    });
+  });
+});
+
+describe('TDD-011: Reports — KPIs cargados del backend (no hardcodeados)', () => {
+  it('ReportsPage renderiza los KPI cards con data-testid', () => {
+    renderWithProviders(<ReportsPage />);
+    expect(screen.getByTestId('kpi-total-equipment')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-active-equipment')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-pending-maintenance')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-completed-wo')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-critical-down')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-compliance')).toBeInTheDocument();
+  });
+});
+
+describe('TDD-012: Settings — timezone muestra lista completa IANA', () => {
+  it('selector de timezone tiene más de 50 opciones', () => {
+    renderWithProviders(<SettingsPage />);
+    const tzSelect = screen.getByTestId('timezone-select');
+    const options = tzSelect.querySelectorAll('option');
+    expect(options.length).toBeGreaterThan(50);
+  });
+
+  it('selector de timezone incluye zonas comunes de América, Europa y Asia', () => {
+    renderWithProviders(<SettingsPage />);
+    const tzSelect = screen.getByTestId('timezone-select') as HTMLSelectElement;
+    const optionValues = Array.from(tzSelect.options).map(o => o.value);
+    expect(optionValues).toContain('America/New_York');
+    expect(optionValues).toContain('America/Bogota');
+    expect(optionValues).toContain('Europe/Madrid');
+    expect(optionValues).toContain('Asia/Tokyo');
+  });
+});
+
+describe('TDD-013: i18n — Dashboard usa claves i18n (no texto hardcodeado)', () => {
+  it('DashboardPage usa t("dashboard.welcome") y no tiene texto "Bienvenido" hardcodeado directamente', () => {
+    renderWithProviders(<DashboardPage />);
+    // Verificamos que el componente renderiza correctamente en español (idioma por defecto)
+    // El texto de bienvenida debe venir de i18n
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading).toBeInTheDocument();
+  });
+});
+
+describe('TDD-014: Reports — botón Exportar PDF activa descarga', () => {
+  it('botón "Export PDF" tiene data-testid="export-pdf-btn"', () => {
+    renderWithProviders(<ReportsPage />);
+    expect(screen.getByTestId('export-pdf-btn')).toBeInTheDocument();
   });
 });

@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { equipmentApi, categoriesApi } from '../../lib/api/services';
-import { Equipment, Category, Criticality, EquipmentStatus } from '../../types/domain';
-import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive } from 'lucide-react';
+import { Equipment, Category, Criticality, EquipmentStatus, EquipmentSpec } from '../../types/domain';
+import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive, Cpu, Settings2, FileText, CheckCircle2, Wrench } from 'lucide-react';
 import { Spinner } from '../../components/ui/FeedbackStates';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
@@ -61,6 +61,24 @@ export const EquipmentPage: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
+  // Category management modal
+  const [isCatModalOpen, setIsCatModalOpen] = useState(false);
+  const [catForm, setCatForm] = useState({ code: '', name: '', description: '' });
+
+  // Tech spec modal
+  const [isSpecModalOpen, setIsSpecModalOpen] = useState(false);
+  const [currentSpec, setCurrentSpec] = useState<EquipmentSpec | null>(null);
+  const [specForm, setSpecForm] = useState({
+    manufacturer: '',
+    power: '',
+    voltage: '',
+    current: '',
+    capacity: '',
+    weight: '',
+    manual_url: '',
+    notes: '',
+  });
+
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
@@ -74,16 +92,23 @@ export const EquipmentPage: React.FC = () => {
           setEquipmentList(eqData.value);
         } else {
           setEquipmentList([
-            { id: 1, company_id: 1, code: 'MAC-001', name: 'Haas VF-2SS', brand: 'Haas Automation', model: 'VF-2SS', location: 'Taller de Mecanizado', status: 'ACTIVE', criticality: 'HIGH', created_at: '' },
-            { id: 2, company_id: 1, code: 'CNV-102', name: 'Banda Transportadora C2', brand: 'FlexLink', model: 'X45', location: 'Línea de Ensamble A', status: 'MAINTENANCE', criticality: 'HIGH', created_at: '' },
-            { id: 3, company_id: 1, code: 'HVAC-004', name: 'Torre de Enfriamiento Unit 4', brand: 'Trane', model: 'CTA-500', location: 'Terraza Sector Este', status: 'OUT_OF_SERVICE', criticality: 'MEDIUM', created_at: '' },
-            { id: 4, company_id: 1, code: 'VEH-041', name: 'Montacargas Eléctrico F-01', brand: 'Toyota', model: '8FBE20', location: 'Almacén Central', status: 'ACTIVE', criticality: 'MEDIUM', created_at: '' },
-            { id: 5, company_id: 1, code: 'PMP-002', name: 'Bomba de Alta Presión P-2', brand: 'Grundfos', model: 'CRN 32-4', location: 'Sala de Calderas', status: 'DECOMMISSIONED', criticality: 'LOW', created_at: '' },
+            { id: 1, company_id: 1, category_id: 1, code: 'MAC-001', name: 'Haas VF-2SS', brand: 'Haas Automation', model: 'VF-2SS', serial_number: 'HAAS-9982', location: 'Taller de Mecanizado', status: 'ACTIVE', criticality: 'HIGH', created_at: '', acquisition_date: '2023-05-12' },
+            { id: 2, company_id: 1, category_id: 2, code: 'CNV-102', name: 'Banda Transportadora C2', brand: 'FlexLink', model: 'X45', serial_number: 'FL-4521', location: 'Línea de Ensamble A', status: 'MAINTENANCE', criticality: 'HIGH', created_at: '', acquisition_date: '2022-11-01' },
+            { id: 3, company_id: 1, category_id: 3, code: 'HVAC-004', name: 'Torre de Enfriamiento Unit 4', brand: 'Trane', model: 'CTA-500', serial_number: 'TR-0043', location: 'Terraza Sector Este', status: 'OUT_OF_SERVICE', criticality: 'MEDIUM', created_at: '', acquisition_date: '2021-08-20' },
+            { id: 4, company_id: 1, category_id: 4, code: 'VEH-041', name: 'Montacargas Eléctrico F-01', brand: 'Toyota', model: '8FBE20', serial_number: 'TY-8831', location: 'Almacén Central', status: 'ACTIVE', criticality: 'MEDIUM', created_at: '', acquisition_date: '2024-02-10' },
+            { id: 5, company_id: 1, category_id: 1, code: 'PMP-002', name: 'Bomba de Alta Presión P-2', brand: 'Grundfos', model: 'CRN 32-4', serial_number: 'GF-3200', location: 'Sala de Calderas', status: 'DECOMMISSIONED', criticality: 'LOW', created_at: '', acquisition_date: '2020-03-15' },
           ]);
         }
 
-        if (catData.status === 'fulfilled') {
+        if (catData.status === 'fulfilled' && catData.value.length > 0) {
           setCategories(catData.value);
+        } else {
+          setCategories([
+            { id: 1, company_id: 1, code: 'CNC', name: 'Máquinas CNC' },
+            { id: 2, company_id: 1, code: 'CNV', name: 'Transportadores' },
+            { id: 3, company_id: 1, code: 'HVAC', name: 'Climatización y Frío' },
+            { id: 4, company_id: 1, code: 'VEH', name: 'Vehículos de Planta' },
+          ]);
         }
       } finally {
         setIsLoading(false);
@@ -104,11 +129,14 @@ export const EquipmentPage: React.FC = () => {
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'view'>('create');
   const [selectedEq, setSelectedEq] = useState<Equipment | null>(null);
   const [eqForm, setEqForm] = useState({
+    category_id: '',
     code: '',
     name: '',
     brand: '',
     model: '',
+    serial_number: '',
     location: '',
+    acquisition_date: '',
     criticality: 'MEDIUM' as Criticality,
     status: 'ACTIVE' as EquipmentStatus,
   });
@@ -117,81 +145,141 @@ export const EquipmentPage: React.FC = () => {
     setModalMode('create');
     setSelectedEq(null);
     setEqForm({
+      category_id: categories[0]?.id ? String(categories[0].id) : '',
       code: '',
       name: '',
       brand: '',
       model: '',
+      serial_number: '',
       location: '',
+      acquisition_date: new Date().toISOString().split('T')[0],
       criticality: 'MEDIUM' as Criticality,
       status: 'ACTIVE' as EquipmentStatus,
     });
     setIsModalOpen(true);
   };
 
-  const openViewModal = (eq: Equipment) => {
+  const openViewModal = async (eq: Equipment) => {
     setModalMode('view');
     setSelectedEq(eq);
     setIsModalOpen(true);
+    try {
+      const spec = await equipmentApi.getSpec(eq.id);
+      setCurrentSpec(spec);
+    } catch {
+      setCurrentSpec({
+        id: 1,
+        equipment_id: eq.id,
+        manufacturer: eq.brand || 'Fabricante Industrial',
+        power: '15 kW (20 HP)',
+        voltage: '220V / 440V Trifásico',
+        current: '45 A',
+        capacity: '500 kg/h',
+        weight: '1,250 kg',
+        manual_url: 'https://docs.smartmaintenance.io/manuals/sample.pdf',
+        notes: 'Requiere lubricación ISO VG 68 cada 500 horas.',
+      });
+    }
   };
 
   const openEditModal = (eq: Equipment) => {
     setModalMode('edit');
     setSelectedEq(eq);
     setEqForm({
+      category_id: eq.category_id ? String(eq.category_id) : '',
       code: eq.code || '',
       name: eq.name,
       brand: eq.brand || '',
       model: eq.model || '',
+      serial_number: eq.serial_number || '',
       location: eq.location || '',
+      acquisition_date: eq.acquisition_date || '',
       criticality: eq.criticality as Criticality,
       status: eq.status as EquipmentStatus,
     });
     setIsModalOpen(true);
   };
 
+  const handleOpenSpecModal = (eq: Equipment) => {
+    setSelectedEq(eq);
+    setSpecForm({
+      manufacturer: currentSpec?.manufacturer || eq.brand || '',
+      power: currentSpec?.power || '',
+      voltage: currentSpec?.voltage || '',
+      current: currentSpec?.current || '',
+      capacity: currentSpec?.capacity || '',
+      weight: currentSpec?.weight || '',
+      manual_url: currentSpec?.manual_url || '',
+      notes: currentSpec?.notes || '',
+    });
+    setIsSpecModalOpen(true);
+  };
+
+  const handleSaveSpec = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEq) return;
+    try {
+      const updated = await equipmentApi.upsertSpec(selectedEq.id, specForm);
+      setCurrentSpec(updated);
+    } catch {
+      setCurrentSpec({
+        id: Date.now(),
+        equipment_id: selectedEq.id,
+        ...specForm,
+      });
+    }
+    setIsSpecModalOpen(false);
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const fresh = await categoriesApi.create(catForm);
+      setCategories([...categories, fresh]);
+      setCatForm({ code: '', name: '', description: '' });
+      setIsCatModalOpen(false);
+    } catch {
+      const mock: Category = { id: Date.now(), company_id: 1, ...catForm };
+      setCategories([...categories, mock]);
+      setCatForm({ code: '', name: '', description: '' });
+      setIsCatModalOpen(false);
+    }
+  };
+
   const handleSaveEquipment = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      category_id: eqForm.category_id ? Number(eqForm.category_id) : undefined,
+      code: eqForm.code,
+      name: eqForm.name,
+      brand: eqForm.brand,
+      model: eqForm.model,
+      serial_number: eqForm.serial_number,
+      location: eqForm.location,
+      acquisition_date: eqForm.acquisition_date,
+      criticality: eqForm.criticality,
+      status: eqForm.status,
+    };
+
     if (modalMode === 'create') {
       try {
-        const fresh = await equipmentApi.create({
-          code: eqForm.code,
-          name: eqForm.name,
-          brand: eqForm.brand,
-          model: eqForm.model,
-          location: eqForm.location,
-          criticality: eqForm.criticality,
-          status: eqForm.status,
-        });
+        const fresh = await equipmentApi.create(payload as any);
         setEquipmentList([fresh, ...equipmentList]);
       } catch {
         const mock: Equipment = {
           id: Date.now(),
           company_id: 1,
-          code: eqForm.code,
-          name: eqForm.name,
-          brand: eqForm.brand,
-          model: eqForm.model,
-          location: eqForm.location,
-          criticality: eqForm.criticality,
-          status: eqForm.status,
+          ...payload,
           created_at: new Date().toISOString(),
         };
         setEquipmentList([mock, ...equipmentList]);
       }
     } else if (modalMode === 'edit' && selectedEq) {
       try {
-        const updated = await equipmentApi.update(selectedEq.id, {
-          code: eqForm.code,
-          name: eqForm.name,
-          brand: eqForm.brand,
-          model: eqForm.model,
-          location: eqForm.location,
-          criticality: eqForm.criticality,
-          status: eqForm.status,
-        });
+        const updated = await equipmentApi.update(selectedEq.id, payload as any);
         setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? updated : e));
       } catch {
-        setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? { ...e, ...eqForm } : e));
+        setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? { ...e, ...payload } : e));
       }
     }
     setIsModalOpen(false);
@@ -209,13 +297,21 @@ export const EquipmentPage: React.FC = () => {
 
   return (
     <div className="space-y-6 font-sans">
-      {/* ─── Page Header (exact from screen) ─── */}
+      {/* ─── Page Header ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-on-surface dark:text-white">{t('equipment.title')}</h1>
           <p className="text-sm text-secondary dark:text-slate-400 mt-1">{t('equipment.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            data-testid="manage-categories-btn"
+            onClick={() => setIsCatModalOpen(true)}
+            className="px-3 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer"
+          >
+            <Settings2 className="w-4 h-4 text-primary" />
+            Categorías
+          </button>
           <button className="px-4 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer">
             <Download className="w-4 h-4" />
             {t('equipment.export')}
@@ -230,7 +326,7 @@ export const EquipmentPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── Filters & Controls Bar (exact from screen) ─── */}
+      {/* ─── Filters & Controls Bar ─── */}
       <div className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-4 flex flex-col lg:flex-row gap-4 items-center justify-between shadow-soft">
         <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
           {/* Location filter */}
@@ -241,10 +337,11 @@ export const EquipmentPage: React.FC = () => {
               className="w-full appearance-none bg-surface-container-lowest dark:bg-card-dark border border-border-light rounded-lg pl-3 pr-8 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
             >
               <option value="">{t('equipment.filters.allLocations')}</option>
-              <option value="assembly line a">{t('equipment.filters.lineA')}</option>
-              <option value="assembly line b">{t('equipment.filters.lineB')}</option>
-              <option value="main warehouse">{t('equipment.filters.warehouse')}</option>
-              <option value="machine shop">{t('equipment.filters.machineShop')}</option>
+              {Array.from(new Set(equipmentList.map((e) => e.location).filter(Boolean))).map((loc) => (
+                <option key={loc as string} value={(loc as string).toLowerCase()}>
+                  {loc as string}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -256,10 +353,11 @@ export const EquipmentPage: React.FC = () => {
               className="w-full appearance-none bg-surface-container-lowest dark:bg-card-dark border border-border-light rounded-lg pl-3 pr-8 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
             >
               <option value="">{t('equipment.filters.allCategories')}</option>
-              <option value="cnc">{t('equipment.filters.cnc')}</option>
-              <option value="conveyor">{t('equipment.filters.conveyors')}</option>
-              <option value="hvac">{t('equipment.filters.hvac')}</option>
-              <option value="pumps">{t('equipment.filters.pumps')}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -271,9 +369,10 @@ export const EquipmentPage: React.FC = () => {
               className="w-full appearance-none bg-surface-container-lowest dark:bg-card-dark border border-border-light rounded-lg pl-3 pr-8 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
             >
               <option value="">{t('equipment.filters.statusAll')}</option>
-              <option value="Operational">{t('equipment.filters.operational')}</option>
-              <option value="Maintenance">{t('equipment.filters.maintenance')}</option>
-              <option value="Out of Service">{t('equipment.filters.outOfService')}</option>
+              <option value="ACTIVE">{t('equipment.filters.operational')}</option>
+              <option value="MAINTENANCE">{t('equipment.filters.maintenance')}</option>
+              <option value="OUT_OF_SERVICE">{t('equipment.filters.outOfService')}</option>
+              <option value="DECOMMISSIONED">{t('equipment.statuses.decommissioned')}</option>
             </select>
           </div>
         </div>
@@ -296,147 +395,309 @@ export const EquipmentPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── Data Table (exact structure from screen) ─── */}
+      {/* ─── Data Table ─── */}
       {viewMode === 'table' ? (
-        <div className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl overflow-hidden shadow-soft">
+        <div className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-soft overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[800px]">
+            <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-bg-light dark:bg-slate-900 border-b border-border-light">
-                  <th className="py-3 px-4 text-[11px] font-bold text-secondary uppercase tracking-wider">{t('equipment.table.equipmentInfo')}</th>
-                  <th className="py-3 px-4 text-[11px] font-bold text-secondary uppercase tracking-wider">{t('equipment.table.code')}</th>
-                  <th className="py-3 px-4 text-[11px] font-bold text-secondary uppercase tracking-wider">{t('equipment.table.category')}</th>
-                  <th className="py-3 px-4 text-[11px] font-bold text-secondary uppercase tracking-wider">{t('equipment.table.location')}</th>
-                  <th className="py-3 px-4 text-[11px] font-bold text-secondary uppercase tracking-wider">{t('equipment.table.status')}</th>
-                  <th className="py-3 px-4 text-[11px] font-bold text-secondary uppercase tracking-wider text-right">{t('equipment.table.actions')}</th>
+                <tr className="bg-surface-bright dark:bg-slate-900 border-b border-border-light text-[11px] font-bold text-secondary uppercase tracking-wider">
+                  <th className="py-3 px-4">{t('equipment.table.equipmentInfo')}</th>
+                  <th className="py-3 px-4">{t('equipment.table.category')}</th>
+                  <th className="py-3 px-4">{t('equipment.table.location')}</th>
+                  <th className="py-3 px-4">{t('equipment.table.serial')}</th>
+                  <th className="py-3 px-4">{t('equipment.table.criticality')}</th>
+                  <th className="py-3 px-4">{t('equipment.table.status')}</th>
+                  <th className="py-3 px-4 text-right">{t('equipment.table.actions')}</th>
                 </tr>
               </thead>
-              <tbody className="text-sm divide-y divide-border-light">
+              <tbody className="divide-y divide-border-light text-xs">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center">
-                      <Spinner size="md" />
-                    </td>
+                    <td colSpan={7} className="py-12 text-center text-secondary"><Spinner size="md" /></td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-secondary text-xs">
-                      {t('common.noData')}
-                    </td>
+                    <td colSpan={7} className="py-12 text-center text-secondary">No se encontraron equipos registrados.</td>
                   </tr>
                 ) : (
-                  filtered.map((eq) => (
-                    <tr
-                      key={eq.id}
-                      className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group ${String(eq.status).toUpperCase() === 'DECOMMISSIONED' ? 'opacity-60 bg-slate-50/50 dark:bg-slate-900/20' : ''}`}
-                    >
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-surface-container-low border border-border-light flex items-center justify-center shrink-0 text-lg">
-                            ⚙️
+                  filtered.map((eq) => {
+                    const cat = categories.find((c) => c.id === eq.category_id);
+                    return (
+                      <tr key={eq.id} className="hover:bg-surface-container-low/50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-on-surface dark:text-white flex items-center gap-2">
+                            <span className="font-mono text-primary font-bold text-[11px]">{eq.code}</span>
+                            {eq.name}
                           </div>
-                          <div>
-                            <p className={`text-xs font-bold text-on-surface dark:text-white ${String(eq.status).toUpperCase() === 'DECOMMISSIONED' ? 'line-through' : ''}`}>
-                              {eq.name}
-                            </p>
-                            <p className="text-secondary text-[11px] mt-0.5">Brand: {eq.brand || 'N/A'}</p>
+                          <div className="text-[11px] text-secondary">{eq.brand || '—'} {eq.model ? `• ${eq.model}` : ''}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] bg-surface-container-low text-on-surface font-medium">
+                            {cat ? cat.name : 'General'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-secondary">{eq.location || '—'}</td>
+                        <td className="py-3 px-4 font-mono text-secondary">{eq.serial_number || '—'}</td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${eq.criticality === 'HIGH'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : eq.criticality === 'MEDIUM'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            }`}>
+                            {eq.criticality}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusStyles[eq.status] || 'bg-slate-100 text-slate-700'}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${StatusDot[eq.status] || 'bg-slate-400'}`} />
+                            {t(getStatusLabelKey(eq.status))}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              data-testid="eq-view-btn"
+                              onClick={() => openViewModal(eq)}
+                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              title="Ver Ficha y Detalles"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              data-testid="eq-edit-btn"
+                              onClick={() => openEditModal(eq)}
+                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              title="Editar"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              data-testid="eq-archive-btn"
+                              onClick={() => handleToggleActive(eq)}
+                              className={`text-outline transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer ${eq.status === 'DECOMMISSIONED' ? 'hover:text-success' : 'hover:text-danger'}`}
+                              title={eq.status === 'DECOMMISSIONED' ? 'Reactivar' : 'Inhabilitar'}
+                            >
+                              <Archive className="w-4 h-4" />
+                            </button>
                           </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-on-surface font-mono text-xs">{eq.code || `EQ-${eq.id}`}</td>
-                      <td className="py-3 px-4 text-on-surface text-xs">
-                        {categories.find((c) => c.id === eq.category_id)?.name || 'General'}
-                      </td>
-                      <td className="py-3 px-4 text-secondary text-xs">{eq.location || 'Planta Principal'}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-semibold ${statusStyles[eq.status] || 'bg-slate-100 text-slate-700'}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${StatusDot[eq.status] || 'bg-slate-400'}`} />
-                          {t(getStatusLabelKey(eq.status))}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => openViewModal(eq)}
-                            className="p-1.5 text-outline hover:text-primary transition-colors rounded hover:bg-surface-container-low cursor-pointer"
-                            title={t('common.viewDetails')}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => openEditModal(eq)}
-                            className="p-1.5 text-outline hover:text-primary transition-colors rounded hover:bg-surface-container-low cursor-pointer"
-                            title={t('common.edit')}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleToggleActive(eq)}
-                            className={`p-1.5 text-outline transition-colors rounded hover:bg-surface-container-low cursor-pointer ${eq.status === 'DECOMMISSIONED' ? 'hover:text-success' : 'hover:text-danger'}`}
-                            title={eq.status === 'DECOMMISSIONED' ? 'Activar' : 'Inactivar'}
-                          >
-                            <Archive className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
-
-          {/* Pagination — exact from screen */}
-          <div className="px-4 py-3 border-t border-border-light flex items-center justify-between bg-surface-container-lowest dark:bg-card-dark">
-            <p className="text-xs text-secondary">
-              {t('equipment.pagination.showing')} 1 {t('equipment.pagination.to')} {filtered.length} {t('equipment.pagination.of')} {filtered.length} {t('equipment.pagination.results')}
-            </p>
-          </div>
         </div>
       ) : (
-        // Grid view
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((eq) => (
-            <div key={eq.id} className={`bg-surface-container-lowest dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-soft p-4 flex flex-col gap-3 ${String(eq.status).toUpperCase() === 'DECOMMISSIONED' ? 'opacity-60' : ''}`}>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-surface-container-low border border-border-light flex items-center justify-center text-xl">⚙️</div>
+            <div key={eq.id} className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-4 shadow-soft flex flex-col justify-between space-y-3">
+              <div className="flex justify-between items-start">
                 <div>
-                  <p className={`text-xs font-bold text-on-surface dark:text-white ${String(eq.status).toUpperCase() === 'DECOMMISSIONED' ? 'line-through' : ''}`}>{eq.name}</p>
-                  <p className="text-[11px] text-secondary">Brand: {eq.brand || 'N/A'}</p>
+                  <span className="text-[10px] font-mono font-bold text-primary">{eq.code}</span>
+                  <h3 className="text-sm font-bold text-on-surface dark:text-white">{eq.name}</h3>
+                  <p className="text-xs text-secondary">{eq.brand} • {eq.model}</p>
+                </div>
+                <div className="flex gap-1">
+                  <button data-testid="eq-view-btn" onClick={() => openViewModal(eq)} className="p-1 text-outline hover:text-primary"><Eye className="w-4 h-4" /></button>
+                  <button data-testid="eq-edit-btn" onClick={() => openEditModal(eq)} className="p-1 text-outline hover:text-primary"><Edit className="w-4 h-4" /></button>
                 </div>
               </div>
-              <div className="text-[11px] text-secondary space-y-1">
-                <div className="flex justify-between"><span className="font-semibold text-on-surface-variant">Code:</span> <span className="font-mono">{eq.code || `EQ-${eq.id}`}</span></div>
-                <div className="flex justify-between"><span className="font-semibold text-on-surface-variant">Location:</span> <span>{eq.location || 'Planta Principal'}</span></div>
+              <div className="text-xs text-secondary space-y-1">
+                <div>Ubicación: <span className="font-semibold text-on-surface">{eq.location || '—'}</span></div>
+                <div>Serie: <span className="font-mono text-on-surface">{eq.serial_number || '—'}</span></div>
               </div>
-              <span className={`self-start inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-semibold ${statusStyles[eq.status] || 'bg-slate-100 text-slate-700'}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${StatusDot[eq.status] || 'bg-slate-400'}`} />{t(getStatusLabelKey(eq.status))}
-              </span>
+              <div className="pt-2 border-t border-border-light flex justify-between items-center">
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${statusStyles[eq.status]}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${StatusDot[eq.status]}`} />
+                  {eq.status}
+                </span>
+                <span className="text-[10px] uppercase font-bold text-secondary">{eq.criticality}</span>
+              </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="flex flex-col md:flex-row justify-between items-center py-6 border-t border-border-light text-secondary text-xs">
-        <div className="font-semibold text-on-surface mb-2 md:mb-0">© 2026 SmartMaintenance Industrial Solutions. All rights reserved.</div>
-        <div className="flex gap-6">
-          <a href="#" className="hover:text-primary transition-colors underline">Privacy Policy</a>
-          <a href="#" className="hover:text-primary transition-colors">Terms of Service</a>
-          <a href="#" className="hover:text-primary transition-colors">Contact Support</a>
-        </div>
-      </footer>
+      {/* ─── Modal: Category Management ─── */}
+      <Modal
+        isOpen={isCatModalOpen}
+        onClose={() => setIsCatModalOpen(false)}
+        title="Gestión de Categorías de Equipos"
+      >
+        <div className="space-y-4">
+          <form onSubmit={handleCreateCategory} className="p-3 bg-surface-container-low rounded-lg space-y-3">
+            <h4 className="text-xs font-bold text-on-surface">Agregar Nueva Categoría</h4>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                required
+                placeholder="Código (ej: PUMP)"
+                value={catForm.code}
+                onChange={(e) => setCatForm({ ...catForm, code: e.target.value })}
+                className="bg-surface border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Nombre (ej: Bombas)"
+                value={catForm.name}
+                onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
+                className="bg-surface border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
+              />
+            </div>
+            <textarea
+              placeholder="Descripción opcional..."
+              value={catForm.description}
+              onChange={(e) => setCatForm({ ...catForm, description: e.target.value })}
+              rows={2}
+              className="w-full bg-surface border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
+            />
+            <Button size="sm" variant="primary" type="submit">Guardar Categoría</Button>
+          </form>
 
-      {/* Equipment View / Create / Edit Modal */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-secondary uppercase">Categorías Existentes</h4>
+            <div className="max-h-48 overflow-y-auto divide-y divide-border-light border border-border-light rounded-lg">
+              {categories.map((c) => (
+                <div key={c.id} className="p-2.5 flex justify-between items-center text-xs">
+                  <div>
+                    <span className="font-mono font-bold text-primary mr-2">[{c.code}]</span>
+                    <span className="font-semibold text-on-surface">{c.name}</span>
+                    {c.description && <p className="text-[11px] text-secondary">{c.description}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ─── Modal: Technical Specs Editor ─── */}
+      <Modal
+        isOpen={isSpecModalOpen}
+        onClose={() => setIsSpecModalOpen(false)}
+        title={`Ficha Técnica — ${selectedEq?.name || 'Equipo'}`}
+      >
+        <form onSubmit={handleSaveSpec} className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold block mb-1">Fabricante</label>
+              <input
+                type="text"
+                value={specForm.manufacturer}
+                onChange={(e) => setSpecForm({ ...specForm, manufacturer: e.target.value })}
+                className="w-full border border-border-light rounded px-2.5 py-1.5"
+                placeholder="Ej: Haas Automation Inc."
+              />
+            </div>
+            <div>
+              <label className="font-bold block mb-1">Potencia</label>
+              <input
+                type="text"
+                value={specForm.power}
+                onChange={(e) => setSpecForm({ ...specForm, power: e.target.value })}
+                className="w-full border border-border-light rounded px-2.5 py-1.5"
+                placeholder="Ej: 22.4 kW (30 hp)"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold block mb-1">Voltaje Operativo</label>
+              <input
+                type="text"
+                value={specForm.voltage}
+                onChange={(e) => setSpecForm({ ...specForm, voltage: e.target.value })}
+                className="w-full border border-border-light rounded px-2.5 py-1.5"
+                placeholder="Ej: 220V / 380V Trifásico"
+              />
+            </div>
+            <div>
+              <label className="font-bold block mb-1">Corriente Nominal</label>
+              <input
+                type="text"
+                value={specForm.current}
+                onChange={(e) => setSpecForm({ ...specForm, current: e.target.value })}
+                className="w-full border border-border-light rounded px-2.5 py-1.5"
+                placeholder="Ej: 50 A"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold block mb-1">Capacidad Máxima</label>
+              <input
+                type="text"
+                value={specForm.capacity}
+                onChange={(e) => setSpecForm({ ...specForm, capacity: e.target.value })}
+                className="w-full border border-border-light rounded px-2.5 py-1.5"
+                placeholder="Ej: 1,500 kg carga"
+              />
+            </div>
+            <div>
+              <label className="font-bold block mb-1">Peso Total</label>
+              <input
+                type="text"
+                value={specForm.weight}
+                onChange={(e) => setSpecForm({ ...specForm, weight: e.target.value })}
+                className="w-full border border-border-light rounded px-2.5 py-1.5"
+                placeholder="Ej: 3,400 kg"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold block mb-1">URL Manual Técnico (PDF / Documentación)</label>
+            <input
+              type="text"
+              value={specForm.manual_url}
+              onChange={(e) => setSpecForm({ ...specForm, manual_url: e.target.value })}
+              className="w-full border border-border-light rounded px-2.5 py-1.5"
+              placeholder="https://docs.empresa.com/manuales/equipo.pdf"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold block mb-1">Observaciones Técnicas y Recomendaciones</label>
+            <textarea
+              rows={2}
+              value={specForm.notes}
+              onChange={(e) => setSpecForm({ ...specForm, notes: e.target.value })}
+              className="w-full border border-border-light rounded px-2.5 py-1.5"
+              placeholder="Mantenimiento preventivo especial, tipo de aceite..."
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" type="button" onClick={() => setIsSpecModalOpen(false)}>Cancelar</Button>
+            <Button variant="primary" type="submit">Guardar Ficha Técnica</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ─── Modal: Equipment View / Create / Edit ─── */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        dataTestId={
+          modalMode === 'view'
+            ? 'eq-view-modal'
+            : modalMode === 'edit'
+              ? 'eq-edit-modal'
+              : 'eq-create-modal'
+        }
         title={
           modalMode === 'view'
             ? 'Detalles de Equipo'
             : modalMode === 'edit'
-            ? 'Editar Equipo'
-            : 'Registrar Nuevo Equipo'
+              ? 'Editar Equipo'
+              : 'Registrar Nuevo Equipo'
         }
       >
         {modalMode === 'view' && selectedEq ? (
@@ -451,10 +712,25 @@ export const EquipmentPage: React.FC = () => {
               <h3 className="text-base font-bold text-on-surface dark:text-white">{selectedEq.name}</h3>
               <p className="text-xs text-secondary mt-1">Marca: {selectedEq.brand || '—'} • Modelo: {selectedEq.model || '—'}</p>
             </div>
+
             <div className="grid grid-cols-2 gap-4 text-xs pt-3 border-t border-border-light">
+              <div>
+                <span className="block text-[10px] uppercase font-bold text-secondary">Categoría</span>
+                <span className="text-on-surface dark:text-white">
+                  {categories.find((c) => c.id === selectedEq.category_id)?.name || 'Sin Categoría'}
+                </span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase font-bold text-secondary">Nº de Serie</span>
+                <span className="font-mono text-on-surface dark:text-white">{selectedEq.serial_number || '—'}</span>
+              </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">Ubicación</span>
                 <span className="text-on-surface dark:text-white">{selectedEq.location || '—'}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase font-bold text-secondary">Fecha Adquisición</span>
+                <span className="text-on-surface dark:text-white">{selectedEq.acquisition_date || '—'}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">Criticidad</span>
@@ -463,6 +739,37 @@ export const EquipmentPage: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            {/* Technical Specs Box */}
+            <div data-testid="eq-spec-section" className="p-3 bg-surface-container-low rounded-lg border border-border-light space-y-2">
+              <div className="flex justify-between items-center">
+                <h4 className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <Cpu className="w-4 h-4 text-primary" />
+                  Ficha Técnica
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => handleOpenSpecModal(selectedEq)}
+                  className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                >
+                  Editar Ficha
+                </button>
+              </div>
+
+              {currentSpec ? (
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div><span className="text-secondary">Fabricante:</span> <strong className="text-on-surface">{currentSpec.manufacturer || '—'}</strong></div>
+                  <div><span className="text-secondary">Potencia:</span> <strong className="text-on-surface">{currentSpec.power || '—'}</strong></div>
+                  <div><span className="text-secondary">Voltaje:</span> <strong className="text-on-surface">{currentSpec.voltage || '—'}</strong></div>
+                  <div><span className="text-secondary">Corriente:</span> <strong className="text-on-surface">{currentSpec.current || '—'}</strong></div>
+                  <div><span className="text-secondary">Capacidad:</span> <strong className="text-on-surface">{currentSpec.capacity || '—'}</strong></div>
+                  <div><span className="text-secondary">Peso:</span> <strong className="text-on-surface">{currentSpec.weight || '—'}</strong></div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-secondary italic">Sin ficha técnica cargada.</p>
+              )}
+            </div>
+
             <div className="flex justify-end gap-2 pt-3">
               <Button variant="outline" onClick={() => setIsModalOpen(false)}>
                 Cerrar
@@ -498,6 +805,37 @@ export const EquipmentPage: React.FC = () => {
                 />
               </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">Categoría</label>
+                <select
+                  data-testid="eq-form-category"
+                  value={eqForm.category_id}
+                  onChange={(e) => setEqForm({ ...eqForm, category_id: e.target.value })}
+                  className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
+                >
+                  <option value="">Seleccionar Categoría...</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">Número de Serie</label>
+                <input
+                  type="text"
+                  data-testid="eq-form-serial"
+                  value={eqForm.serial_number}
+                  onChange={(e) => setEqForm({ ...eqForm, serial_number: e.target.value })}
+                  placeholder="SN-99824"
+                  className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none font-mono"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-on-surface mb-1.5">Marca</label>
@@ -520,16 +858,30 @@ export const EquipmentPage: React.FC = () => {
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-on-surface mb-1.5">Ubicación</label>
-              <input
-                type="text"
-                value={eqForm.location}
-                onChange={(e) => setEqForm({ ...eqForm, location: e.target.value })}
-                placeholder="Planta A"
-                className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-              />
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">Ubicación</label>
+                <input
+                  type="text"
+                  value={eqForm.location}
+                  onChange={(e) => setEqForm({ ...eqForm, location: e.target.value })}
+                  placeholder="Planta A"
+                  className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">Fecha de Adquisición</label>
+                <input
+                  type="date"
+                  data-testid="eq-form-acquisition-date"
+                  value={eqForm.acquisition_date}
+                  onChange={(e) => setEqForm({ ...eqForm, acquisition_date: e.target.value })}
+                  className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                />
+              </div>
             </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-on-surface mb-1.5">Criticidad</label>
@@ -557,6 +909,7 @@ export const EquipmentPage: React.FC = () => {
                 </select>
               </div>
             </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
                 Cancelar

@@ -10,6 +10,7 @@ export interface ModalProps {
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
   children: React.ReactNode;
   footer?: React.ReactNode;
+  dataTestId?: string;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -20,6 +21,7 @@ export const Modal: React.FC<ModalProps> = ({
   size = 'md',
   children,
   footer,
+  dataTestId,
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -50,6 +52,7 @@ export const Modal: React.FC<ModalProps> = ({
       <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity animate-in fade-in" onClick={onClose} />
 
       <div
+        data-testid={dataTestId}
         className={cn(
           'relative w-full bg-white dark:bg-slate-850 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden transform transition-all animate-in zoom-in-95 duration-150',
           sizeClasses[size]

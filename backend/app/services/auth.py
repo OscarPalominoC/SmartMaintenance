@@ -104,32 +104,38 @@ class AuthService:
 
         company.owner_id = owner.id
 
+        roles_definitions = [
+            ("OWNER", "Propietario / Director General", "Control administrativo y gerencial total"),
+            ("ADMIN", "Administrador de Sistema", "Gestión de configuración y usuarios"),
+            ("WORKSHOP_MANAGER", "Jefe de Taller / Mantenimiento", "Planificación, asignación y supervisión de mantenimiento"),
+            ("SUPERVISOR", "Supervisor de Planta", "Monitoreo operativo e incidencias"),
+            ("FIELD_TECHNICIAN", "Técnico / Operario de Mantenimiento", "Ejecución de órdenes de trabajo y reporte de campo"),
+            ("OPERATOR", "Operario de Maquinaria", "Operación de equipos y reporte de incidencias"),
+            ("EXTERNAL_CLIENT", "Cliente Externo / Auditor", "Visualización de estado y reportes"),
+        ]
+
         roles = [
             Role(
                 company_id=company.id,
                 code=code,
-                name=code.replace("_", " ").title(),
+                name=name,
+                description=desc,
                 system=True,
+                active=True,
             )
-            for code in (
-                "OWNER",
-                "ADMIN",
-                "WORKSHOP_MANAGER",
-                "SUPERVISOR",
-                "FIELD_TECHNICIAN",
-                "EXTERNAL_CLIENT",
-            )
+            for code, name, desc in roles_definitions
         ]
         self.session.add_all(roles)
         await self.session.flush()
 
-        self.session.add_all(
-            [
-                UserRole(user_id=owner.id, role_id=role.id)
-                for role in roles
-                if role.code in {"OWNER", "ADMIN"}
-            ]
-        )
+        from app.services.permissions import PermissionService
+
+        await PermissionService(self.session).assign_default_role_permissions(roles)
+
+        for role in roles:
+            if role.code == "OWNER":
+                self.session.add(UserRole(user_id=owner.id, role_id=role.id))
+        await self.session.flush()
 
         try:
             await self.session.commit()

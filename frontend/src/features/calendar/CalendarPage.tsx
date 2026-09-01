@@ -10,6 +10,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
 import { formatDate } from '../../lib/utils/formatters';
+import { useTranslation } from 'react-i18next';
 import {
   CalendarDays,
   Plus,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 
 export const CalendarPage: React.FC = () => {
+  const { t } = useTranslation();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [plans, setPlans] = useState<MaintenancePlan[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
@@ -174,10 +176,10 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <CalendarDays className="w-5 h-5 text-brand-500" />
-            Calendario y Planes de Mantenimiento
+            {t('calendar.title') || 'Calendario de Mantenimiento'}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Cronograma de intervenciones preventivas periódicas y fechas proyectadas
+            {t('calendar.subtitle') || 'Programa y rastrea todas las tareas de mantenimiento preventivo.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -186,14 +188,14 @@ export const CalendarPage: React.FC = () => {
             onClick={() => setIsPlanModalOpen(true)}
             leftIcon={<Repeat className="w-4 h-4" />}
           >
-            Nuevo Plan
+            {t('calendar.newPlan') || 'Nuevo Plan'}
           </Button>
           <Button
             variant="primary"
             onClick={() => setIsScheduleModalOpen(true)}
             leftIcon={<Plus className="w-4 h-4" />}
           >
-            Agendar Fecha
+            {t('calendar.addEvent') || 'Agendar Fecha'}
           </Button>
         </div>
       </div>
@@ -210,13 +212,13 @@ export const CalendarPage: React.FC = () => {
               <CardHeader>
                 <CardTitle>
                   <CalendarDays className="w-4 h-4 text-brand-500" />
-                  Próximos Eventos Programados
+                  {t('calendar.upcomingEvents') || 'Próximos Eventos Programados'}
                 </CardTitle>
-                <Badge variant="info">{events.length} Eventos</Badge>
+                <Badge variant="info">{events.length} {t('calendar.events') || 'Eventos'}</Badge>
               </CardHeader>
               <CardContent className="space-y-3">
                 {events.length === 0 ? (
-                  <EmptyState title="No hay fechas de mantenimiento programadas" emoji="📅" />
+                  <EmptyState title={t('calendar.noScheduled') || 'No hay fechas de mantenimiento programadas'} emoji="📅" />
                 ) : (
                   events.map((ev) => {
                     const plan = plans.find((p) => p.id === ev.plan_id);
@@ -237,7 +239,7 @@ export const CalendarPage: React.FC = () => {
                             {plan?.description || 'Mantenimiento Preventivo Periódico'}
                           </p>
                           <p className="text-xs font-mono font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" /> Fecha Programada: {formatDate(ev.scheduled_date)}
+                            <Clock className="w-3.5 h-3.5" /> {t('calendar.dueDate') || 'Fecha Programada'}: {formatDate(ev.scheduled_date)}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -248,7 +250,7 @@ export const CalendarPage: React.FC = () => {
                               onClick={() => handleUpdateStatus(ev.id, 'COMPLETED')}
                               leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                             >
-                              Completar
+                              {t('calendar.complete') || 'Completar'}
                             </Button>
                           )}
                         </div>
@@ -266,12 +268,12 @@ export const CalendarPage: React.FC = () => {
               <CardHeader>
                 <CardTitle>
                   <Repeat className="w-4 h-4 text-brand-500" />
-                  Planes Periódicos Activos
+                  {t('calendar.activePlans') || 'Planes Periódicos Activos'}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3">
                 {plans.length === 0 ? (
-                  <EmptyState title="Sin planes configurados" emoji="⚙️" />
+                  <EmptyState title={t('calendar.noPlans') || 'Sin planes configurados'} emoji="⚙️" />
                 ) : (
                   plans.map((p) => {
                     const eq = equipmentList.find((e) => e.id === p.equipment_id);
@@ -282,7 +284,7 @@ export const CalendarPage: React.FC = () => {
                       >
                         <div className="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-slate-200">
                           <span>{eq?.name || `Equipo #${p.equipment_id}`}</span>
-                          <Badge variant="purple">Cada {p.frequency_days} días</Badge>
+                          <Badge variant="purple">{t('calendar.everyDays', { count: p.frequency_days }) || `Cada ${p.frequency_days} días`}</Badge>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.description}</p>
                       </div>

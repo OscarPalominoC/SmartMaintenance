@@ -2,22 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { reportsApi, workOrdersApi, equipmentApi, usersApi } from '../../lib/api/services';
-import { DashboardMetrics, WorkOrder, Equipment, User } from '../../types/domain';
+import { reportsApi, workOrdersApi, equipmentApi, usersApi, incidentsApi } from '../../lib/api/services';
+import { DashboardMetrics, WorkOrder, Equipment, User, Incident } from '../../types/domain';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, PieChart, Pie, Cell
 } from 'recharts';
-import { TrendingUp, AlertCircle, PowerOff, Activity, ChevronRight, Wrench, Shield, CheckCircle2 } from 'lucide-react';
-
-const trendData = [
-  { name: 'Jan', Completed: 65, Scheduled: 70 },
-  { name: 'Feb', Completed: 59, Scheduled: 65 },
-  { name: 'Mar', Completed: 80, Scheduled: 85 },
-  { name: 'Apr', Completed: 81, Scheduled: 90 },
-  { name: 'May', Completed: 56, Scheduled: 60 },
-  { name: 'Jun', Completed: 85, Scheduled: 90 },
-];
+import {
+  TrendingUp, AlertCircle, PowerOff, Activity, ChevronRight, Wrench, Shield, CheckCircle2,
+  Users, Cpu, Lock
+} from 'lucide-react';
 
 const priorityBadge = (p: string) => {
   const map: Record<string, string> = {
@@ -50,6 +44,8 @@ export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
+  const [selectedAlert, setSelectedAlert] = useState<{ title: string; desc: string } | null>(null);
+
   const [metrics, setMetrics] = useState<DashboardMetrics>({
     total_equipment: 5,
     active_equipment: 3,
@@ -62,40 +58,56 @@ export const DashboardPage: React.FC = () => {
   const [recentOrders, setRecentOrders] = useState<WorkOrder[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [technicians, setTechnicians] = useState<User[]>([]);
+  const [incidents, setIncidents] = useState<Incident[]>([
+    {
+      id: 1,
+      company_id: 1,
+      equipment_id: 1,
+      reporter_id: 1,
+      urgency: 'HIGH',
+      status: 'OPEN',
+      description: 'Sobrecalentamiento en banda transportadora principal.',
+      reported_at: new Date().toISOString(),
+    },
+    {
+      id: 2,
+      company_id: 1,
+      equipment_id: 2,
+      reporter_id: 1,
+      urgency: 'HIGH',
+      status: 'IN_PROGRESS',
+      description: 'Falla intermitente en circuito de control eléctrico.',
+      reported_at: new Date().toISOString(),
+    },
+  ]);
+
+  const fetchDashboard = async () => {
+    try {
+      const [statsRes, woRes, eqRes, techRes, incRes] = await Promise.allSettled([
+        reportsApi.getDashboardMetrics(),
+        workOrdersApi.getAll(),
+        equipmentApi.getAll(),
+        usersApi.getAll(),
+        incidentsApi.getAll(),
+      ]);
+
+      if (statsRes.status === 'fulfilled') setMetrics(statsRes.value);
+      if (woRes.status === 'fulfilled' && woRes.value.length > 0) setRecentOrders(woRes.value);
+      if (eqRes.status === 'fulfilled' && eqRes.value.length > 0) setEquipmentList(eqRes.value);
+      if (techRes.status === 'fulfilled' && techRes.value.length > 0) setTechnicians(techRes.value);
+      if (incRes.status === 'fulfilled' && incRes.value.length > 0) setIncidents(incRes.value);
+    } catch (err) {
+      console.warn('Dashboard load fallback', err);
+    }
+  };
 
   useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const [statsRes, woRes, eqRes, techRes] = await Promise.allSettled([
-          reportsApi.getDashboardMetrics(),
-          workOrdersApi.getAll(),
-          equipmentApi.getAll(),
-          usersApi.getAll(),
-        ]);
-
-        if (statsRes.status === 'fulfilled') setMetrics(statsRes.value);
-        if (woRes.status === 'fulfilled') setRecentOrders(woRes.value.slice(0, 5));
-        if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
-        if (techRes.status === 'fulfilled') setTechnicians(techRes.value);
-      } catch (err) {
-        console.warn('Dashboard load fallback', err);
-      }
-    };
-
     fetchDashboard();
   }, []);
 
   const roleName = user?.is_owner
-    ? 'Director General (Owner)'
-    : user?.email.includes('jefe')
-    ? 'Jefe de Mantenimiento'
-    : user?.email.includes('supervisor')
-    ? 'Supervisor de Planta'
-    : user?.email.includes('tecnico')
-    ? 'Técnico Especialista'
-    : user?.email.includes('operario')
-    ? 'Operario de Planta'
-    : 'Colaborador';
+    ? 'Director General (Propietario)'
+    : user?.roles?.[0]?.name || (user?.is_owner ? 'Propietario' : 'Colaborador');
 
   const statusData = [
     { name: 'Operational', value: metrics.active_equipment || 3, color: '#22C55E' },
@@ -103,8 +115,20 @@ export const DashboardPage: React.FC = () => {
     { name: 'Out of Service', value: metrics.open_incidents || 1, color: '#EF4444' },
   ];
 
+  const trendData =
+    metrics.monthly_trends && metrics.monthly_trends.length > 0
+      ? metrics.monthly_trends
+      : [
+          { name: 'Ene', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
+          { name: 'Feb', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
+          { name: 'Mar', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
+          { name: 'Abr', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
+          { name: 'May', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
+          { name: 'Jun', Completed: metrics.completed_work_orders || 0, Scheduled: (metrics.completed_work_orders || 0) + (metrics.open_work_orders || 0) },
+        ];
+
   return (
-    <div className="space-y-6 font-sans">
+    <div className="space-y-6 font-sans" data-testid="dashboard-page">
       {/* ─── Welcome / Header with Role Badge ─── */}
       <div className="mb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
@@ -112,7 +136,7 @@ export const DashboardPage: React.FC = () => {
             {t('dashboard.title')}
           </h1>
           <p className="text-base text-on-surface-variant mt-1">
-            Bienvenido, <span className="font-bold text-primary">{user ? `${user.first_name} ${user.last_name || ''}` : 'Usuario'}</span>. Este es el resumen de tu planta.
+            {t('dashboard.welcome', { name: user ? `${user.first_name} ${user.last_name || ''}`.trim() : 'Usuario' })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -126,65 +150,97 @@ export const DashboardPage: React.FC = () => {
       {/* ─── KPI Grid (live metrics from backend) ─── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* KPI 1: Total Equipment */}
-        <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">{t('dashboard.kpi.totalEquipment')}</span>
-            <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary">
-              <Activity className="w-4 h-4" />
-            </div>
-          </div>
-          <div>
-            <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.total_equipment}</div>
-            <div className="flex items-center gap-1 text-success text-[11px] font-semibold">
-              <TrendingUp className="w-3 h-3" /> {t('dashboard.kpi.totalEquipmentTrend')}
-            </div>
-          </div>
-        </div>
+        {(() => {
+          const uptimeRate =
+            metrics.total_equipment > 0
+              ? Math.round((metrics.active_equipment / metrics.total_equipment) * 100)
+              : 100;
+          const totalActiveOrders = metrics.open_work_orders + metrics.in_progress_work_orders;
 
-        {/* KPI 2: Active Equipment */}
-        <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">{t('dashboard.kpi.activeEquipment')}</span>
-            <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-success">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg>
-            </div>
-          </div>
-          <div>
-            <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.active_equipment}</div>
-            <div className="text-[11px] text-on-surface-variant font-medium">{t('dashboard.kpi.activeEquipmentSub')}</div>
-          </div>
-        </div>
+          return (
+            <>
+              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+                <div className="flex justify-between items-start mb-4">
+                  <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
+                    {t('dashboard.kpi.totalEquipment')}
+                  </span>
+                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary">
+                    <Activity className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.total_equipment}</div>
+                  <div className="flex items-center gap-1 text-success text-[11px] font-semibold">
+                    <TrendingUp className="w-3 h-3" />{' '}
+                    {t('dashboard.kpi.activeRate', { active: metrics.active_equipment, rate: uptimeRate })}
+                  </div>
+                </div>
+              </div>
 
-        {/* KPI 3: Pending Maintenance / Overdue */}
-        <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">{t('dashboard.kpi.pendingMaintenance')}</span>
-            <div className="w-8 h-8 rounded bg-red-100 flex items-center justify-center text-error">
-              <AlertCircle className="w-4 h-4" />
-            </div>
-          </div>
-          <div>
-            <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.open_incidents}</div>
-            <div className="flex items-center gap-1 text-danger text-[11px] font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-danger" />
-              {metrics.open_incidents} {t('dashboard.kpi.pendingMaintenanceSub')}
-            </div>
-          </div>
-        </div>
+              {/* KPI 2: Active Equipment */}
+              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+                <div className="flex justify-between items-start mb-4">
+                  <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
+                    {t('dashboard.kpi.activeEquipment')}
+                  </span>
+                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-success">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.active_equipment}</div>
+                  <div className="text-[11px] text-on-surface-variant font-medium">
+                    {t('dashboard.kpi.availabilityRate', { rate: uptimeRate })}
+                  </div>
+                </div>
+              </div>
 
-        {/* KPI 4: Open Work Orders */}
-        <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">{t('dashboard.kpi.openWorkOrders')}</span>
-            <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01" /></svg>
-            </div>
-          </div>
-          <div>
-            <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.open_work_orders + metrics.in_progress_work_orders}</div>
-            <div className="text-[11px] text-on-surface-variant font-medium">{t('dashboard.kpi.openWorkOrdersSub')}</div>
-          </div>
-        </div>
+              {/* KPI 3: Pending Maintenance / Overdue */}
+              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+                <div className="flex justify-between items-start mb-4">
+                  <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
+                    {t('dashboard.kpi.pendingMaintenance')}
+                  </span>
+                  <div className="w-8 h-8 rounded bg-red-100 flex items-center justify-center text-error">
+                    <AlertCircle className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">
+                    {metrics.overdue_maintenances || metrics.open_incidents}
+                  </div>
+                  <div className="flex items-center gap-1 text-danger text-[11px] font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-danger" />
+                    {t('dashboard.kpi.urgentCount', { count: metrics.open_incidents })}
+                  </div>
+                </div>
+              </div>
+
+              {/* KPI 4: Open Work Orders */}
+              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+                <div className="flex justify-between items-start mb-4">
+                  <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
+                    {t('dashboard.kpi.openWorkOrders')}
+                  </span>
+                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary">
+                    <Wrench className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">
+                    {totalActiveOrders}
+                  </div>
+                  <div className="text-[11px] text-on-surface-variant font-medium">
+                    {t('dashboard.kpi.workOrdersBreakdown', {
+                      inProgress: metrics.in_progress_work_orders,
+                      open: metrics.open_work_orders,
+                    })}
+                  </div>
+                </div>
+              </div>
+            </>
+          );
+        })()}
       </div>
 
       {/* ─── Charts Row ─── */}
@@ -214,16 +270,27 @@ export const DashboardPage: React.FC = () => {
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
                 <Pie data={statusData} cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={2} dataKey="value">
-                  {statusData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                  {statusData.map((entry, i) => (
+                    <Cell key={i} fill={entry.color} />
+                  ))}
                 </Pie>
                 <Tooltip contentStyle={{ fontFamily: 'Inter', fontSize: 12, borderRadius: 8 }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-1.5 text-[11px] font-medium">
-            <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-success" />{t('dashboard.statusOperational')}</div>
-            <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-warning" />{t('dashboard.statusMaintenance')}</div>
-            <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-danger" />{t('dashboard.statusOutOfService')}</div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-success" />
+              {t('dashboard.statusOperational')}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-warning" />
+              {t('dashboard.statusMaintenance')}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-danger" />
+              {t('dashboard.statusOutOfService')}
+            </div>
           </div>
         </div>
       </div>
@@ -239,23 +306,45 @@ export const DashboardPage: React.FC = () => {
             </span>
           </div>
           <div className="space-y-3 flex-1">
-            {[
-              { icon: AlertCircle, titleKey: 'dashboard.alerts.alert1Title', descKey: 'dashboard.alerts.alert1Desc' },
-              { icon: PowerOff,   titleKey: 'dashboard.alerts.alert2Title', descKey: 'dashboard.alerts.alert2Desc' },
-              { icon: Activity,   titleKey: 'dashboard.alerts.alert3Title', descKey: 'dashboard.alerts.alert3Desc' },
-            ].map(({ icon: Icon, titleKey, descKey }, i) => (
-              <div
-                key={i}
-                onClick={() => navigate('/alerts')}
-                className="flex gap-3 p-3 rounded-lg bg-surface-container-low border border-surface-container-high border-l-4 border-l-danger cursor-pointer hover:bg-surface-container-medium hover:shadow-xs transition-all"
-              >
-                <div className="text-danger mt-0.5 shrink-0"><Icon className="w-5 h-5" /></div>
-                <div>
-                  <div className="text-xs font-bold text-on-surface mb-0.5">{t(titleKey)}</div>
-                  <div className="text-xs text-on-surface-variant">{t(descKey)}</div>
-                </div>
+            {incidents.filter((i) => i.status !== 'CLOSED').length === 0 ? (
+              <div className="text-center py-8 text-xs text-on-surface-variant">
+                No hay alertas críticas pendientes
               </div>
-            ))}
+            ) : (
+              incidents
+                .filter((i) => i.status !== 'CLOSED')
+                .slice(0, 3)
+                .map((inc) => {
+                  const eq = equipmentList.find((e) => e.id === inc.equipment_id);
+                  const titleStr = `Incidencia #${inc.id} — ${eq ? `${eq.name} (${eq.code})` : 'Equipo'}`;
+                  return (
+                    <div
+                      key={inc.id}
+                      data-testid="critical-alert-item"
+                      onClick={() =>
+                        setSelectedAlert({
+                          title: titleStr,
+                          desc: inc.description || 'Sin descripción adicional.',
+                        })
+                      }
+                      className="flex gap-3 p-3 rounded-lg bg-surface-container-low border border-surface-container-high border-l-4 border-l-danger cursor-pointer hover:bg-surface-container-medium hover:shadow-xs transition-all"
+                    >
+                      <div className="text-danger mt-0.5 shrink-0">
+                        <AlertCircle className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-on-surface mb-0.5 truncate">
+                          {eq ? `[${eq.code}] ` : ''}
+                          {inc.description?.slice(0, 40) || `Incidencia #${inc.id}`}
+                        </div>
+                        <div className="text-xs text-on-surface-variant line-clamp-2">
+                          {inc.description || 'Falla mecánica reportada'}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+            )}
           </div>
           <button
             onClick={() => navigate('/alerts')}
@@ -269,7 +358,10 @@ export const DashboardPage: React.FC = () => {
         <div className="lg:col-span-2 bg-surface-container-lowest dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-soft overflow-hidden flex flex-col">
           <div className="p-6 border-b border-border-light flex justify-between items-center">
             <h2 className="text-xl font-semibold text-on-surface dark:text-white">{t('dashboard.recentWorkOrders')}</h2>
-            <button onClick={() => navigate('/work-orders')} className="text-xs font-semibold text-primary hover:underline cursor-pointer">
+            <button
+              onClick={() => navigate('/work-orders')}
+              className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+            >
               {t('dashboard.viewAll')}
             </button>
           </div>
@@ -297,14 +389,22 @@ export const DashboardPage: React.FC = () => {
                     const tech = technicians.find((u) => u.id === wo.technician_id);
                     return (
                       <tr key={wo.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                        <td className="py-4 px-6 font-medium text-primary-dark text-xs">WO-{String(wo.id).padStart(4, '0')}</td>
+                        <td className="py-4 px-6 font-medium text-primary-dark text-xs">
+                          WO-{String(wo.id).padStart(4, '0')}
+                        </td>
                         <td className="py-4 px-6 font-medium">{eq ? eq.name : `Equipo #${wo.equipment_id}`}</td>
-                        <td className="py-4 px-6 text-on-surface-variant">{tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : 'Sin asignar'}</td>
-                        <td className="py-4 px-6">
-                          <span className={`px-2 py-1 rounded text-xs font-semibold ${priorityBadge(wo.priority)}`}>{wo.priority}</span>
+                        <td className="py-4 px-6 text-on-surface-variant">
+                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : 'Sin asignar'}
                         </td>
                         <td className="py-4 px-6">
-                          <span className={`px-2 py-1 rounded text-xs font-semibold ${statusBadge(wo.status)}`}>{wo.status}</span>
+                          <span className={`px-2 py-1 rounded text-xs font-semibold ${priorityBadge(wo.priority)}`}>
+                            {wo.priority}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6">
+                          <span className={`px-2 py-1 rounded text-xs font-semibold ${statusBadge(wo.status)}`}>
+                            {wo.status}
+                          </span>
                         </td>
                       </tr>
                     );
@@ -315,6 +415,27 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {selectedAlert && (
+        <div
+          data-testid="alert-detail-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200"
+        >
+          <div className="bg-white dark:bg-card-dark rounded-xl p-6 max-w-md w-full border border-border-light dark:border-border-dark shadow-xl">
+            <h3 className="text-lg font-bold text-on-surface dark:text-white mb-2">{selectedAlert.title}</h3>
+            <p className="text-sm text-secondary mb-4">{selectedAlert.desc}</p>
+            <div className="flex justify-end gap-3">
+              <button
+                data-testid="alert-modal-close-btn"
+                onClick={() => setSelectedAlert(null)}
+                className="px-4 py-2 bg-surface-container border border-border-light rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -46,6 +46,39 @@ class WorkOrderService:
 
     # --- Work Orders ---
 
+    async def _validate_technician(self, technician_id: int, company_id: int) -> User:
+        """Verify that user exists in company, is active, and possesses technician role."""
+        tech = await self.users.get(technician_id)
+        if not tech or tech.company_id != company_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Technician user not found in this company",
+            )
+        if not tech.active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot assign an inactive user as technician",
+            )
+        if tech.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="El propietario/owner no puede ser asignado como técnico de mantenimiento",
+            )
+
+        from app.repositories.roles import RoleRepository
+        roles = await RoleRepository(self.session).get_user_roles(tech.id)
+        role_codes = {r.code for r in roles}
+        is_valid = (
+            bool(role_codes.intersection({"FIELD_TECHNICIAN", "TECH", "WORKSHOP_MANAGER", "SUPERVISOR"}))
+            or any("TECH" in c for c in role_codes)
+        )
+        if not is_valid and roles:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The selected user does not have a maintenance technician role",
+            )
+        return tech
+
     async def create(self, payload: WorkOrderCreate, actor: User) -> WorkOrder:
         """
         Create a new work order.
@@ -69,12 +102,7 @@ class WorkOrderService:
                 detail="Decommissioned equipment cannot receive new work orders",
             )
         if payload.technician_id:
-            tech = await self.users.get(payload.technician_id)
-            if not tech or tech.company_id != actor.company_id:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Technician user not found",
-                )
+            await self._validate_technician(payload.technician_id, actor.company_id)
 
         initial_status = (
             WorkOrderStatus.ASSIGNED
@@ -91,7 +119,11 @@ class WorkOrderService:
             priority=payload.priority,
             status=initial_status,
             description=payload.description,
+            notes=payload.notes,
+            estimated_hours=payload.estimated_hours,
             scheduled_date=payload.scheduled_date,
+            start_date=payload.start_date,
+            completion_date=payload.completion_date,
         )
         await self.orders.add(order)
         await self.orders.save()
@@ -143,6 +175,11 @@ class WorkOrderService:
             Updated WorkOrder entity.
         """
         order = await self.get(order_id, actor)
+
+        if payload.technician_id:
+            await self._validate_technician(payload.technician_id, actor.company_id)
+            if order.status == WorkOrderStatus.OPEN and not payload.status:
+                order.status = WorkOrderStatus.ASSIGNED
 
         if payload.status:
             if payload.status == WorkOrderStatus.IN_PROGRESS and not order.start_date:
@@ -248,6 +285,33 @@ class WorkOrderService:
             Created Evidence record.
         """
         order = await self.get(order_id, actor)
+
+        file_data = payload.file_path.strip() if payload.file_path else ""
+        if not file_data:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Evidence file path or data is required",
+            )
+
+        if file_data.startswith("data:"):
+            header, _, encoded = file_data.partition(",")
+            if not any(header.startswith(f"data:{mime}") for mime in ("image/jpeg", "image/png", "image/webp", "image/jpg", "application/pdf")):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid file format. Allowed formats: JPEG, PNG, WebP, PDF",
+                )
+            approx_bytes = len(encoded) * 3 / 4
+            if approx_bytes > 2 * 1024 * 1024:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Evidence file exceeds maximum allowed size of 2MB",
+                )
+        elif not (file_data.startswith("http://") or file_data.startswith("https://") or file_data.startswith("/") or any(file_data.lower().endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp", ".pdf"))):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid evidence file reference or extension",
+            )
+
         ev = Evidence(
             order_id=order.id,
             user_id=actor.id,

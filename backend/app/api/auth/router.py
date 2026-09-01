@@ -11,6 +11,7 @@ from app.schemas import (
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
+    RoleRead,
     TokenPair,
     UserRead,
 )
@@ -134,14 +135,36 @@ async def logout(actor: CurrentUser) -> dict[str, str]:
 
 
 @router.get("/me", response_model=UserRead)
-async def me(actor: CurrentUser) -> UserRead:
+async def me(actor: CurrentUser, session: SessionDep) -> UserRead:
     """
-    Return profile of authenticated user.
+    Return profile of authenticated user including roles and computed permissions.
 
     Args:
         actor: Current active user model.
+        session: Active database session.
 
     Returns:
         UserRead schema.
     """
-    return actor
+    from app.repositories.roles import RoleRepository
+    from app.services.permissions import SYSTEM_MODULES
+
+    role_repo = RoleRepository(session)
+    roles = await role_repo.get_user_roles(actor.id)
+    role_ids = [r.id for r in roles]
+
+    if actor.is_owner:
+        permissions = {
+            mod_code: {"read": True, "write": True, "delete": True, "approve": True}
+            for mod_code, _ in SYSTEM_MODULES
+        }
+    else:
+        permissions = await role_repo.get_user_permissions(actor.id)
+
+    user_read = UserRead.model_validate(actor)
+    user_read.role_ids = role_ids
+    user_read.role_id = role_ids[0] if role_ids else None
+    user_read.roles = [RoleRead.model_validate(r) for r in roles]
+    user_read.permissions = permissions
+    return user_read
+

@@ -1,4 +1,4 @@
-"""Roles management service use cases."""
+"""Roles management service use cases with owner authorization checks."""
 
 from collections.abc import Sequence
 
@@ -26,7 +26,7 @@ class RoleService:
 
     async def create_role(self, payload: RoleCreate, actor: User) -> Role:
         """
-        Create a custom role for the tenant.
+        Create a custom role for the tenant. Exclusive to company OWNER.
 
         Args:
             payload: Custom role definition.
@@ -35,6 +35,11 @@ class RoleService:
         Returns:
             Created Role entity.
         """
+        if not actor.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the company owner can create roles",
+            )
         role = Role(
             company_id=actor.company_id,
             code=payload.code,
@@ -87,7 +92,7 @@ class RoleService:
 
     async def update_role(self, role_id: int, payload: RoleUpdate, actor: User) -> Role:
         """
-        Update a custom role.
+        Update a custom role. Exclusive to company OWNER.
 
         Args:
             role_id: Target role ID.
@@ -97,6 +102,11 @@ class RoleService:
         Returns:
             Updated role entity.
         """
+        if not actor.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the company owner can update roles",
+            )
         role = await self.get_role(role_id, actor)
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(role, field, value)
@@ -105,12 +115,17 @@ class RoleService:
 
     async def delete_role(self, role_id: int, actor: User) -> None:
         """
-        Delete a role, preventing deletion of system roles per plan requirements.
+        Delete a role. Exclusive to company OWNER (system roles protected).
 
         Args:
             role_id: Target role ID.
             actor: Requesting user entity.
         """
+        if not actor.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the company owner can delete roles",
+            )
         role = await self.get_role(role_id, actor)
         if role.system:
             raise HTTPException(
@@ -138,7 +153,7 @@ class RoleService:
         self, role_id: int, payload: AssignPermissionsRequest, actor: User
     ) -> Sequence[Permission]:
         """
-        Assign permissions to a role.
+        Assign permissions to a role. Exclusive to company OWNER.
 
         Args:
             role_id: Role identifier.
@@ -148,6 +163,11 @@ class RoleService:
         Returns:
             Updated sequence of assigned permissions.
         """
+        if not actor.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the company owner can modify role permissions",
+            )
         await self.get_role(role_id, actor)
         await self.roles.set_role_permissions(role_id, payload.permission_ids)
         await self.roles.save()

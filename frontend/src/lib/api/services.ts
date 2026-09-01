@@ -20,6 +20,8 @@ import {
   DashboardMetrics,
   AlertNotification,
   ReportItem,
+  ReportGenerateRequest,
+  ReportPreviewData,
   AuditLog,
   AuthTokens
 } from '../../types/domain';
@@ -50,7 +52,12 @@ export const companyApi = {
   getMe: () => apiClient<Company>('/companies/me'),
   updateMe: (data: Partial<Company>) =>
     apiClient<Company>('/companies/me', { method: 'PATCH', body: JSON.stringify(data) }),
+  getMyCompany: () => apiClient<Company>('/companies/me'),
+  updateMyCompany: (data: Partial<Company>) =>
+    apiClient<Company>('/companies/me', { method: 'PATCH', body: JSON.stringify(data) }),
 };
+
+export const companiesApi = companyApi;
 
 // --- USERS & ROLES API ---
 export const usersApi = {
@@ -61,8 +68,10 @@ export const usersApi = {
   update: (id: number, data: Partial<User>) =>
     apiClient<User>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/users/${id}`, { method: 'DELETE' }),
+  deactivate: (id: number) => apiClient<User>(`/users/${id}/deactivate`, { method: 'PATCH' }),
   changePassword: (data: { current_password: string; new_password: string }) =>
     apiClient<{ message: string }>('/users/me/password', { method: 'POST', body: JSON.stringify(data) }),
+  getTechniciansWorkload: () => apiClient<Array<{ user_id: number; name: string; email: string; active_orders: number; is_available: boolean }>>('/users/technicians-workload'),
 };
 
 export const rolesApi = {
@@ -143,17 +152,21 @@ export const workOrdersApi = {
     maintenance_type_id?: number;
     technician_id?: number;
     priority?: string;
+    status?: string;
     description?: string;
+    notes?: string;
     scheduled_date?: string;
+    start_date?: string;
+    completion_date?: string;
   }) => apiClient<WorkOrder>('/work-orders', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: number, data: Partial<WorkOrder>) =>
     apiClient<WorkOrder>(`/work-orders/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   getActivities: (orderId: number) => apiClient<WorkOrderActivity[]>(`/work-orders/${orderId}/activities`),
-  addActivity: (orderId: number, description: string) =>
+  addActivity: (orderId: number, data: { description: string } | string) =>
     apiClient<WorkOrderActivity>(`/work-orders/${orderId}/activities`, {
       method: 'POST',
-      body: JSON.stringify({ description }),
+      body: JSON.stringify(typeof data === 'string' ? { description: data } : data),
     }),
   updateActivity: (orderId: number, activityId: number, data: { completed?: boolean; description?: string }) =>
     apiClient<WorkOrderActivity>(`/work-orders/${orderId}/activities/${activityId}`, {
@@ -163,6 +176,8 @@ export const workOrdersApi = {
 
   getEvidences: (orderId: number) => apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`),
   addEvidence: (orderId: number, data: { file_path: string; description?: string }) =>
+    apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
+  uploadEvidence: (orderId: number, data: { file_path: string; description?: string }) =>
     apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
   deleteEvidence: (orderId: number, evidenceId: number) =>
     apiClient<void>(`/work-orders/${orderId}/evidences/${evidenceId}`, { method: 'DELETE' }),
@@ -186,8 +201,46 @@ export const incidentsApi = {
 export const reportsApi = {
   getDashboardMetrics: () => apiClient<DashboardMetrics>('/reports/dashboard'),
   getAll: () => apiClient<ReportItem[]>('/reports'),
-  generate: (data: { type: string; start_date?: string; end_date?: string }) =>
+  preview: (data: ReportGenerateRequest) =>
+    apiClient<ReportPreviewData>('/reports/preview', { method: 'POST', body: JSON.stringify(data) }),
+  generate: (data: ReportGenerateRequest) =>
     apiClient<ReportItem>('/reports', { method: 'POST', body: JSON.stringify(data) }),
+  download: async (id: number) => {
+    const { tokenStorage } = await import('../auth/tokenStorage');
+    const token = tokenStorage.getAccessToken();
+    const base = import.meta.env.VITE_API_URL || '/api/v1';
+    const res = await fetch(`${base}/reports/${id}/download`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Download failed');
+    const blob = await res.blob();
+    const localUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = localUrl;
+    const disposition = res.headers.get('content-disposition');
+    let filename = `report_${id}`;
+    if (disposition && disposition.indexOf('attachment') !== -1) {
+      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+      const matches = filenameRegex.exec(disposition);
+      if (matches != null && matches[1]) { 
+        filename = matches[1].replace(/['"]/g, '');
+      }
+    } else {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('spreadsheetml') || contentType.includes('excel')) {
+        filename += '.xlsx';
+      } else if (contentType.includes('csv')) {
+        filename += '.csv';
+      } else {
+        filename += '.pdf';
+      }
+    }
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(localUrl);
+  }
 };
 
 // --- ALERTS API ---
@@ -199,3 +252,21 @@ export const alertsApi = {
 export const auditApi = {
   getAll: (limit: number = 100) => apiClient<AuditLog[]>(`/audit?limit=${limit}`),
 };
+
+// --- NOTIFICATIONS API ---
+export const notificationsApi = {
+  getAll: () => apiClient<Array<{ id: number; company_id: number; user_id: number; title: string; message: string; type: string; read: boolean; created_at: string }>>('/notifications'),
+  markRead: (id: number) => apiClient<any>(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllRead: () => apiClient<void>('/notifications/mark-all-read', { method: 'POST' }),
+};
+
+// --- GLOBAL SEARCH API ---
+export const searchApi = {
+  search: (q: string) => apiClient<{
+    equipments: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
+    work_orders: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
+    incidents: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
+    users: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
+  }>(`/search?q=${encodeURIComponent(q)}`),
+};
+

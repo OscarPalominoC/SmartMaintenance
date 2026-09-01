@@ -5,12 +5,14 @@
     "calendar": "Calendario",
     "workOrders": "Órdenes de Trabajo",
     "technicians": "Técnicos",
+    "alerts": "Alertas y Notificaciones",
     "inventory": "Alertas y Notificaciones",
     "reports": "Reportes",
     "settings": "Configuración",
     "helpCenter": "Centro de Ayuda",
     "signOut": "Cerrar Sesión",
-    "newWorkOrder": "Nueva Orden de Trabajo"
+    "newWorkOrder": "Nueva Orden de Trabajo",
+    "roles": "Roles y Permisos"
   },
   "auth": {
     "login": {
@@ -66,15 +68,16 @@
   "dashboard": {
     "title": "Panel de Control",
     "greeting": "Buenos días, Administrador. Este es el resumen de tu planta.",
+    "welcome": "Bienvenido, {{name}}. Este es el resumen de tu planta.",
     "kpi": {
       "totalEquipment": "Total Equipos",
-      "totalEquipmentTrend": "12% este mes",
+      "activeRate": "{{active}} activos ({{rate}}%)",
       "activeEquipment": "Equipos Activos",
-      "activeEquipmentSub": "90% disponibilidad",
+      "availabilityRate": "{{rate}}% de disponibilidad",
       "pendingMaintenance": "Mantenimientos Pendientes",
-      "pendingMaintenanceSub": "Urgentes",
-      "openWorkOrders": "Órdenes Abiertas",
-      "openWorkOrdersSub": "Requieren acción"
+      "urgentCount": "{{count}} incidencias abiertas",
+      "openWorkOrders": "Órdenes Activas",
+      "workOrdersBreakdown": "{{inProgress}} en progreso, {{open}} abiertas"
     },
     "maintenanceTrends": "Tendencias de Mantenimiento",
     "equipmentStatus": "Estado de Equipos",
@@ -86,14 +89,6 @@
     "criticalAlerts": "Alertas Críticas",
     "urgent": "Urgentes",
     "viewAllAlerts": "Ver Todas las Alertas",
-    "alerts": {
-      "alert1Title": "Banda Transportadora B - Sobrecalentamiento",
-      "alert1Desc": "Temperatura superó umbral de 85°C.",
-      "alert2Title": "Unidad HVAC 3 - Falla de Energía",
-      "alert2Desc": "Apagado inesperado detectado.",
-      "alert3Title": "Estación de Bombeo A - Vibración",
-      "alert3Desc": "Patrones de vibración anómalos."
-    },
     "recentWorkOrders": "Órdenes de Trabajo Recientes",
     "viewAll": "Ver Todas",
     "table": {
@@ -104,12 +99,6 @@
       "status": "Estado",
       "dueDate": "Fecha Límite",
       "actions": "Acciones"
-    },
-    "rows": {
-      "wo2041Equipment": "Prensa Hidráulica Alpha",
-      "wo2040Equipment": "Motor Banda V2",
-      "wo2039Equipment": "Unidad de Empaque C",
-      "wo2038Equipment": "Caldera Principal"
     }
   },
   "equipment": {
@@ -120,15 +109,7 @@
     "searchPlaceholder": "Buscar equipos, códigos o etiquetas...",
     "filters": {
       "allLocations": "Todas las Ubicaciones",
-      "lineA": "Línea de Ensamble A",
-      "lineB": "Línea de Ensamble B",
-      "warehouse": "Bodega Principal",
-      "machineShop": "Taller de Máquinas",
       "allCategories": "Todas las Categorías",
-      "cnc": "Máquinas CNC",
-      "conveyors": "Bandas Transportadoras",
-      "hvac": "Sistemas HVAC",
-      "pumps": "Bombas y Válvulas",
       "statusAll": "Estado: Todos",
       "operational": "Operacional",
       "maintenance": "En Mantenimiento",
@@ -141,7 +122,9 @@
       "category": "Categoría",
       "location": "Ubicación",
       "status": "Estado",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "serial": "Número de Serie",
+      "criticality": "Criticidad"
     },
     "statuses": {
       "operational": "Operacional",
@@ -221,12 +204,40 @@
     "subtitle": "Genera y exporta reportes operacionales de mantenimiento.",
     "exportPdf": "Exportar PDF",
     "exportExcel": "Exportar Excel",
-    "generate": "Generar Reporte"
+    "generate": "Generar Reporte",
+    "format": "Formato",
+    "reportType": "Tipo de Reporte",
+    "startDate": "Fecha de Inicio",
+    "endDate": "Fecha de Fin",
+    "period": "Período",
+    "generated": "Generado",
+    "completed": "Completado",
+    "download": "Descargar",
+    "recentReports": "Reportes de Mantenimiento Recientes",
+    "kpi": {
+      "totalEquipment": "Total Equipos",
+      "activeEquipment": "Equipos Activos",
+      "openWorkOrders": "Órdenes Abiertas",
+      "completedWorkOrders": "Órdenes Completadas",
+      "criticalDown": "Críticos Caídos",
+      "overdueMaintenances": "{{count}} vencidos",
+      "compliance": "Cumplimiento %",
+      "complianceSub": "Ratio de disponibilidad"
+    }
   },
   "calendar": {
     "title": "Calendario de Mantenimiento",
     "subtitle": "Programa y rastrea todas las tareas de mantenimiento preventivo.",
-    "addEvent": "Agregar Evento",
+    "addEvent": "Agendar Fecha",
+    "newPlan": "Nuevo Plan",
+    "upcomingEvents": "Próximos Eventos Programados",
+    "events": "Eventos",
+    "noScheduled": "No hay fechas de mantenimiento programadas",
+    "dueDate": "Fecha Programada",
+    "complete": "Completar",
+    "activePlans": "Planes Periódicos Activos",
+    "noPlans": "Sin planes configurados",
+    "everyDays": "Cada {{count}} días",
     "views": {
       "month": "Mes",
       "week": "Semana",
@@ -292,39 +303,68 @@
     }
   },
   "settings": {
-    "title": "Configuración",
-    "company": "Empresa",
-    "preferencesLabel": "Preferencias",
-    "securityLabel": "Seguridad",
-    "notificationsLabel": "Notificaciones",
-    "language": "Idioma y Región",
-    "selectLanguage": "Idioma de la Interfaz",
-    "saveChanges": "Guardar Cambios",
+    "title": "Configuración del Sistema",
+    "subtitle": "Gestione el perfil de su empresa, preferencias regionales y seguridad.",
+    "selectLanguage": "Idioma del Sistema",
+    "timezoneSearch": "Buscar zona horaria...",
     "cancel": "Cancelar",
-    "companyProfile": {
-      "title": "Perfil de Empresa",
-      "subtitle": "Gestiona la información de tu empresa y datos de facturación.",
-      "companyName": "Nombre de la Empresa",
-      "industry": "Industria",
-      "address": "Dirección",
-      "phone": "Teléfono",
-      "website": "Sitio Web"
+    "tabs": {
+      "regional": "Preferencias y Apariencia",
+      "company": "Perfil de Empresa",
+      "security": "Seguridad y Contraseña"
     },
-    "securitySection": {
-      "title": "Seguridad",
-      "currentPassword": "Contraseña Actual",
-      "newPassword": "Nueva Contraseña",
-      "confirmPassword": "Confirmar Nueva Contraseña",
-      "twoFactor": "Autenticación de Dos Factores",
-      "twoFactorDesc": "Agrega una capa extra de seguridad a tu cuenta.",
-      "activeSessions": "Sesiones Activas"
+    "regional": {
+      "title": "Preferencias del Sistema",
+      "languageLabel": "Idioma del Sistema",
+      "languageDesc": "Selecciona el idioma principal de la interfaz de la aplicación.",
+      "timezoneLabel": "Zona Horaria",
+      "timezoneDesc": "Afecta los cronogramas de mantenimiento y el cálculo de reportes.",
+      "timezoneSearch": "Buscar zona horaria...",
+      "dateFormatLabel": "Formato de Fecha",
+      "dateFormatDesc": "Cómo se muestran las fechas en todo el sistema.",
+      "preview": "Vista previa",
+      "appearanceTitle": "Apariencia",
+      "themeLabel": "Tema de la Interfaz",
+      "themeDesc": "Selecciona tu esquema de colores preferido.",
+      "themes": {
+        "light": "Claro",
+        "dark": "Oscuro",
+        "system": "Sistema"
+      },
+      "cancel": "Cancelar",
+      "save": "Guardar Preferencias",
+      "saveSuccess": "Preferencias regionales guardadas correctamente"
     },
-    "notificationsSection": {
-      "title": "Notificaciones",
-      "emailNotifications": "Notificaciones por Correo",
-      "pushNotifications": "Notificaciones Push",
-      "alertsNotifications": "Alertas Críticas",
-      "maintenanceReminders": "Recordatorios de Mantenimiento"
+    "company": {
+      "title": "Información de la Organización (Tenant)",
+      "subtitle": "Configure la identidad corporativa de su empresa para órdenes y reportes.",
+      "nameLabel": "Razón Social / Nombre Comercial *",
+      "namePlaceholder": "Ej: Industrias Metálicas S.A.S",
+      "nitLabel": "Identificación Tributaria (NIT / RUC / CIF)",
+      "nitPlaceholder": "Ej: 900.123.456-7",
+      "addressLabel": "Dirección Principal",
+      "addressPlaceholder": "Ej: Calle Industrial 45 #12-80",
+      "phoneLabel": "Teléfono Corporativo",
+      "phonePlaceholder": "Ej: +57 601 345 6789",
+      "emailLabel": "Correo Electrónico de Contacto",
+      "emailPlaceholder": "Ej: soporte@miempresa.com",
+      "logoLabel": "URL del Logotipo",
+      "logoPlaceholder": "https://miempresa.com/logo.png",
+      "saving": "Guardando...",
+      "save": "Guardar Datos de Empresa",
+      "saveSuccess": "Datos de la empresa actualizados exitosamente",
+      "saveSuccessLocal": "Empresa actualizada localmente"
+    },
+    "security": {
+      "title": "Seguridad y Cambio de Contraseña",
+      "subtitle": "Actualice sus credenciales de acceso a la plataforma.",
+      "currentPassword": "Contraseña Actual *",
+      "newPassword": "Nueva Contraseña (mínimo 8 caracteres) *",
+      "confirmPassword": "Confirmar Nueva Contraseña *",
+      "submit": "Actualizar Contraseña",
+      "success": "Contraseña actualizada con éxito",
+      "mismatchError": "La nueva contraseña y su confirmación no coinciden",
+      "updateError": "Error al actualizar contraseña. Verifique su clave actual."
     }
   },
   "landing": {
@@ -428,6 +468,179 @@
     "confirmDelete": "¿Estás seguro de eliminar este elemento?",
     "success": "Éxito",
     "error": "Error",
-    "required": "Este campo es obligatorio"
+    "required": "Este campo es obligatorio",
+    "switchRole": "Simulador de Rol",
+    "globalSearch": "Búsqueda Global (Ctrl+K)",
+    "today": "Hoy",
+    "upcoming": "Próximas",
+    "overdue": "Atrasadas",
+    "completed": "Completadas",
+    "inReview": "En Revisión",
+    "reschedule": "Reprogramar",
+    "start": "Iniciar",
+    "finish": "Finalizar",
+    "evidence": "Evidencia",
+    "checklist": "Lista de Verificación",
+    "signature": "Firma Digital",
+    "reportAnomaly": "Reportar Anomalía"
+  },
+  "roles": {
+    "owner": "Propietario / Director General",
+    "supervisor": "Supervisor de Planta",
+    "workshopManager": "Jefe de Taller / Mantenimiento",
+    "technician": "Técnico de Mantenimiento",
+    "operator": "Operario de Maquinaria",
+    "auditor": "Cliente Externo / Auditor"
+  },
+  "supervisor": {
+    "title": "Panel Operativo de Planta",
+    "subtitle": "Estado general de equipos, órdenes activas y cumplimiento de mantenimiento",
+    "complianceRate": "Cumplimiento Preventivo",
+    "mttr": "Tiempo Promedio de Reparación (MTTR)",
+    "equipmentStatus": "Estado Operativo de Activos",
+    "criticalAssets": "Equipos de Mayor Criticidad",
+    "recentActivity": "Bitácora de Actividad Reciente",
+    "operating": "Operativos",
+    "inMaint": "En Mantenimiento",
+    "outOfService": "Fuera de Servicio"
+  },
+  "workshop": {
+    "title": "Centro de Control del Taller",
+    "subtitle": "Asignación, balance de carga y supervisión Kanban de órdenes de trabajo",
+    "techWorkload": "Disponibilidad y Carga de Técnicos",
+    "kanbanView": "Tablero Kanban",
+    "listView": "Vista de Lista",
+    "activeOrders": "órdenes activas",
+    "available": "Disponible",
+    "busy": "Ocupado",
+    "rescheduleTitle": "Reprogramar Orden de Trabajo",
+    "newDate": "Nueva Fecha Programada",
+    "reason": "Motivo de la Reprogramación",
+    "reviewWork": "Revisar Trabajo Técnico",
+    "approveAndClose": "Aprobar y Completar Orden"
+  },
+  "technician": {
+    "title": "Mis Órdenes de Trabajo",
+    "subtitle": "Ejecución de actividades de campo, checklists y captura de evidencias",
+    "startOrder": "Iniciar Intervención",
+    "inProgress": "Intervención en Progreso",
+    "checklistProgress": "Progreso de Tareas",
+    "addEvidence": "Adjuntar Fotografía",
+    "signAndComplete": "Firmar y Cerrar Orden",
+    "finalEquipmentState": "Estado Final del Equipo",
+    "technicianSignature": "Firma del Técnico",
+    "resolutionNotes": "Observaciones de Cierre"
+  },
+  "operator": {
+    "title": "Panel del Operario",
+    "subtitle": "Monitoreo de máquina asignada y reporte express de anomalías",
+    "myMachine": "Mi Máquina Asignada",
+    "reportFailure": "Reportar Falla / Anomalía",
+    "severity": "Nivel de Severidad",
+    "failureDesc": "Descripción del Problema",
+    "attachPhoto": "Foto del Problema",
+    "sendReport": "Enviar Reporte al Taller",
+    "reportStatus": "Trazabilidad de Reportes",
+    "nextStop": "Próxima Parada Programada"
+  },
+  "executiveAudit": {
+    "title": "Dashboard de Auditoría y Cumplimiento",
+    "subtitle": "Trazabilidad completa, hojas de vida de equipos y firmas digitales certificadas",
+    "history": "Historial de Intervenciones",
+    "digitalSignatures": "Firmas Digitales",
+    "evidenceGallery": "Galería de Evidencias",
+    "exportAudit": "Exportar Paquete de Auditoría (PDF)"
+  },
+  "notificationsCenter": {
+    "title": "Centro de Notificaciones",
+    "markAllRead": "Marcar todas como leídas",
+    "empty": "No tienes notificaciones pendientes",
+    "criticalAlert": "Alerta Crítica",
+    "orderAssigned": "Orden Asignada",
+    "incidentReported": "Nueva Incidencia"
+  },
+  "rolesPage": {
+    "badge": "Exclusivo de Propietario",
+    "title": "Gestión de Roles y Permisos",
+    "subtitle": "Administra los roles del sistema y configura matrices de permisos para cada módulo.",
+    "createRole": "Crear Rol Personalizado",
+    "table": {
+      "role": "Rol",
+      "code": "Código",
+      "description": "Descripción",
+      "type": "Tipo",
+      "status": "Estado",
+      "actions": "Acciones",
+      "noDescription": "Sin descripción",
+      "system": "Sistema",
+      "custom": "Personalizado",
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "permMatrix": "Matriz de Permisos",
+      "editRole": "Editar rol",
+      "deleteRole": "Eliminar rol"
+    },
+    "modal": {
+      "createTitle": "Crear Nuevo Rol Personalizado",
+      "editTitle": "Editar Rol: {{name}}",
+      "subtitle": "Configura los detalles del rol y selecciona los permisos granulares por módulo.",
+      "roleCode": "Código del Rol",
+      "roleCodePlaceholder": "Ej. TECNICO_SENIOR",
+      "roleName": "Nombre Descriptivo",
+      "roleNamePlaceholder": "Ej. Técnico Senior de Planta",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Descripción de responsabilidades...",
+      "permMatrixTitle": "Matriz de Permisos por Módulo",
+      "selectedCount": "{{count}} permisos seleccionados",
+      "cancel": "Cancelar",
+      "save": "Guardar Cambios",
+      "create": "Crear Rol"
+    },
+    "matrix": {
+      "title": "Matriz de Permisos: {{name}}",
+      "subtitle": "Configura el acceso granular de lectura, escritura, eliminación y aprobación.",
+      "activePerms": "Permisos Activos:",
+      "ofAvailable": "de {{total}} disponibles",
+      "selectAll": "Seleccionar Todos",
+      "deselectAll": "Deseleccionar Todos",
+      "moduleResource": "Módulo / Recurso",
+      "read": "Lectura",
+      "write": "Escritura",
+      "delete": "Eliminación",
+      "approve": "Aprobación",
+      "all": "Todo",
+      "allOn": "Todo ON",
+      "allOff": "Todos",
+      "cancel": "Cancelar",
+      "saveMatrix": "Guardar Matriz de Permisos",
+      "saveSuccess": "Matriz de permisos para \"{{name}}\" guardada exitosamente"
+    },
+    "actions": {
+      "read": "Lectura",
+      "write": "Escritura",
+      "delete": "Eliminar",
+      "approve": "Aprobar",
+      "all": "Acceso Total"
+    },
+    "messages": {
+      "nameRequired": "El nombre del rol es obligatorio",
+      "created": "Rol creado exitosamente",
+      "updated": "Rol y permisos actualizados",
+      "deleted": "Rol eliminado exitosamente",
+      "systemRoleCannotDelete": "Los roles del sistema no pueden ser eliminados",
+      "confirmDelete": "¿Estás seguro de eliminar el rol \"{{name}}\"?",
+      "loadError": "Error al cargar catálogo de roles y permisos",
+      "saveError": "Error al guardar los permisos del rol"
+    }
+  },
+  "help": {
+    "title": "Centro de Ayuda",
+    "searchPlaceholder": "Buscar en el Centro de ayuda...",
+    "categories": "Categorías",
+    "faq": "Preguntas Frecuentes",
+    "needHelp": "¿Necesitas más ayuda?",
+    "contactSupport": "Contactar soporte",
+    "contextualHelp": "Ayuda Contextual",
+    "openFull": "Abrir Centro de Ayuda Completo"
   }
 }

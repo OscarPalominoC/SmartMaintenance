@@ -1,0 +1,382 @@
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { WorkOrder, Equipment } from '../../types/domain';
+import { workOrdersApi } from '../../lib/api/services';
+import {
+  Wrench,
+  PlayCircle,
+  CheckCircle2,
+  Camera,
+  PenTool,
+  AlertTriangle,
+  Calendar,
+  Clock,
+  ChevronRight,
+  ListTodo,
+  CheckSquare,
+  Square
+} from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
+import { Button } from '../../components/ui/Button';
+import { SignaturePad } from '../../components/forms/SignaturePad';
+
+interface TechnicianDashboardProps {
+  workOrders: WorkOrder[];
+  equipments: Equipment[];
+  currentUserId?: number;
+  onRefresh: () => void;
+  onNavigate: (path: string) => void;
+}
+
+export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
+  workOrders,
+  equipments,
+  currentUserId,
+  onRefresh,
+  onNavigate,
+}) => {
+  const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed'>('today');
+
+  // Execution Modal State
+  const [execModalOpen, setExecModalOpen] = useState(false);
+  const [selectedWo, setSelectedWo] = useState<WorkOrder | null>(null);
+  const [checklist, setChecklist] = useState<Array<{ id: number; text: string; done: boolean }>>([
+    { id: 1, text: 'Bloqueo y etiquetado LOTO del equipo', done: false },
+    { id: 2, text: 'Inspección visual de componentes y fugas', done: false },
+    { id: 3, text: 'Reemplazo de consumibles / lubricación', done: false },
+    { id: 4, text: 'Prueba de funcionamiento y calibración', done: false },
+  ]);
+  const [evidenceUrl, setEvidenceUrl] = useState('');
+  const [finalState, setFinalState] = useState<'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE'>('ACTIVE');
+  const [signatureData, setSignatureData] = useState('');
+  const [notes, setNotes] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Filter orders for technician
+  const myOrders = workOrders; // In real usage filtered by currentUserId
+
+  const todayOrders = myOrders.filter(o => o.status === 'ASSIGNED' || o.status === 'IN_PROGRESS' || o.status === 'OPEN');
+  const completedOrders = myOrders.filter(o => o.status === 'COMPLETED');
+  const inReviewOrders = myOrders.filter(o => o.status === 'IN_REVIEW');
+
+  const displayedOrders =
+    activeTab === 'today' ? todayOrders :
+    activeTab === 'completed' ? completedOrders :
+    activeTab === 'upcoming' ? myOrders.filter(o => o.status === 'ASSIGNED') :
+    myOrders.filter(o => o.priority === 'CRITICAL' || o.priority === 'HIGH');
+
+  const handleStartOrder = async (wo: WorkOrder) => {
+    try {
+      await workOrdersApi.update(wo.id, {
+        status: 'IN_PROGRESS',
+        start_date: new Date().toISOString(),
+      });
+      onRefresh();
+      setSelectedWo({ ...wo, status: 'IN_PROGRESS' });
+      setExecModalOpen(true);
+    } catch (err) {
+      console.error('Failed to start order', err);
+    }
+  };
+
+  const handleToggleChecklist = (id: number) => {
+    setChecklist(prev =>
+      prev.map(item => (item.id === id ? { ...item, done: !item.done } : item))
+    );
+  };
+
+  const handleCompleteOrder = async () => {
+    if (!selectedWo) return;
+    setIsSubmitting(true);
+    try {
+      // 1. If evidence provided, attach
+      if (evidenceUrl) {
+        await workOrdersApi.addEvidence(selectedWo.id, {
+          file_path: evidenceUrl,
+          description: 'Evidencia fotográfica de cierre',
+        });
+      }
+      // 2. If signature captured, attach
+      if (signatureData) {
+        await workOrdersApi.addSignature(selectedWo.id, {
+          type: 'TECHNICIAN',
+          signature: signatureData,
+        });
+      }
+      // 3. Complete work order
+      await workOrdersApi.update(selectedWo.id, {
+        status: 'IN_REVIEW', // Sends to supervisor review before final close
+        notes: notes || 'Trabajo ejecutado según protocolo estándar',
+        completion_date: new Date().toISOString(),
+      });
+      setIsSubmitting(false);
+      setExecModalOpen(false);
+      onRefresh();
+    } catch (err) {
+      console.error('Failed to complete order', err);
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6" data-testid="technician-dashboard">
+      {/* Header Banner */}
+      <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-800 text-white p-6 shadow-md">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-semibold uppercase tracking-wider mb-2 border border-white/30">
+              <Wrench className="w-3.5 h-3.5" />
+              {t('roles.technician')}
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t('technician.title')}</h1>
+            <p className="text-blue-100 text-sm mt-1">{t('technician.subtitle')}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onNavigate('/incidents')}
+              className="px-4 py-2 bg-red-500 hover:bg-red-400 rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2"
+            >
+              <AlertTriangle className="w-4 h-4" />
+              {t('common.reportAnomaly')}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2">
+        <button
+          onClick={() => setActiveTab('today')}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
+            activeTab === 'today'
+              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+          }`}
+        >
+          {t('common.today')} ({todayOrders.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('upcoming')}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
+            activeTab === 'upcoming'
+              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+          }`}
+        >
+          {t('common.upcoming')}
+        </button>
+        <button
+          onClick={() => setActiveTab('completed')}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
+            activeTab === 'completed'
+              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+          }`}
+        >
+          {t('common.completed')} ({completedOrders.length})
+        </button>
+      </div>
+
+      {/* Orders List */}
+      <div className="space-y-3" data-testid="technician-orders-list">
+        {displayedOrders.length === 0 ? (
+          <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
+            <p className="text-slate-500 text-sm">{t('common.noData')}</p>
+          </div>
+        ) : (
+          displayedOrders.map(wo => {
+            const eq = equipments.find(e => e.id === wo.equipment_id);
+            const isInProgress = wo.status === 'IN_PROGRESS';
+
+            return (
+              <div
+                key={wo.id}
+                className={`p-5 rounded-2xl border transition shadow-sm bg-white dark:bg-slate-900 ${
+                  isInProgress
+                    ? 'border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-400/30'
+                    : 'border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-start gap-4">
+                    <div className={`p-3 rounded-xl mt-0.5 ${
+                      isInProgress ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50' :
+                      wo.priority === 'CRITICAL' ? 'bg-red-100 text-red-700 dark:bg-red-950/50' :
+                      'bg-blue-50 text-blue-600 dark:bg-blue-950/50'
+                    }`}>
+                      <Wrench className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-base text-slate-900 dark:text-white">OT #{wo.id}</span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                          isInProgress ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' :
+                          wo.status === 'COMPLETED' ? 'bg-slate-100 text-slate-800 dark:bg-slate-800' :
+                          'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                        }`}>
+                          {wo.status}
+                        </span>
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
+                          Prioridad: {wo.priority}
+                        </span>
+                      </div>
+                      <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-sm mt-1">
+                        {eq ? `${eq.code} - ${eq.name}` : `Equipo #${wo.equipment_id}`}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {wo.description || 'Intervención técnica programada'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 self-end md:self-center">
+                    {wo.status === 'ASSIGNED' || wo.status === 'OPEN' ? (
+                      <button
+                        onClick={() => handleStartOrder(wo)}
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm"
+                        data-testid={`start-wo-${wo.id}`}
+                      >
+                        <PlayCircle className="w-4 h-4" />
+                        {t('technician.startOrder')}
+                      </button>
+                    ) : isInProgress ? (
+                      <button
+                        onClick={() => {
+                          setSelectedWo(wo);
+                          setExecModalOpen(true);
+                        }}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm"
+                        data-testid={`resume-wo-${wo.id}`}
+                      >
+                        <ListTodo className="w-4 h-4" />
+                        Ejecutar Checklist & Firma
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => onNavigate(`/work-orders?id=${wo.id}`)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        {t('common.viewDetails')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Technician Execution Modal */}
+      {execModalOpen && selectedWo && (
+        <Modal
+          isOpen={execModalOpen}
+          onClose={() => setExecModalOpen(false)}
+          title={`Ejecución Técnica - OT #${selectedWo.id}`}
+          size="lg"
+        >
+          <div className="space-y-6">
+            {/* Step 1: Checklist */}
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
+                <CheckSquare className="w-4 h-4 text-blue-600" />
+                {t('technician.checklistProgress')}
+              </h4>
+              <div className="space-y-2">
+                {checklist.map(item => (
+                  <div
+                    key={item.id}
+                    onClick={() => handleToggleChecklist(item.id)}
+                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer flex items-center gap-3 transition"
+                  >
+                    {item.done ? (
+                      <CheckSquare className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+                    ) : (
+                      <Square className="w-5 h-5 text-slate-400 flex-shrink-0" />
+                    )}
+                    <span className={`text-xs ${item.done ? 'line-through text-slate-400 font-normal' : 'text-slate-800 dark:text-slate-200 font-medium'}`}>
+                      {item.text}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Step 2: Evidence Attachment */}
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
+                <Camera className="w-4 h-4 text-indigo-600" />
+                {t('technician.addEvidence')}
+              </h4>
+              <input
+                type="text"
+                value={evidenceUrl}
+                onChange={e => setEvidenceUrl(e.target.value)}
+                placeholder="URL o ruta de fotografía (ej: https://images.unsplash.com/...)"
+                className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
+              />
+            </div>
+
+            {/* Step 3: Final Equipment State & Notes */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  {t('technician.finalEquipmentState')}
+                </label>
+                <select
+                  value={finalState}
+                  onChange={e => setFinalState(e.target.value as any)}
+                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
+                >
+                  <option value="ACTIVE">OPERATIVO (ACTIVE)</option>
+                  <option value="MAINTENANCE">EN MANTENIMIENTO</option>
+                  <option value="OUT_OF_SERVICE">FUERA DE SERVICIO</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  {t('technician.resolutionNotes')}
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  placeholder="Detalles del trabajo efectuado..."
+                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
+                />
+              </div>
+            </div>
+
+            {/* Step 4: Signature Capture */}
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
+                <PenTool className="w-4 h-4 text-blue-600" />
+                {t('technician.technicianSignature')}
+              </h4>
+              <SignaturePad
+                onSave={data => setSignatureData(data)}
+                onCancel={() => setSignatureData('')}
+              />
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <Button variant="outline" onClick={() => setExecModalOpen(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleCompleteOrder}
+                isLoading={isSubmitting}
+                data-testid="confirm-complete-wo-btn"
+              >
+                {t('technician.signAndComplete')}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+};

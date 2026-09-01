@@ -108,6 +108,8 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     phone: str | None = Field(default=None, max_length=30)
+    role_id: int | None = None
+    role_ids: list[int] | None = None
 
 
 class UserUpdate(BaseModel):
@@ -117,6 +119,8 @@ class UserUpdate(BaseModel):
     last_name: str | None = Field(default=None, max_length=100)
     phone: str | None = Field(default=None, max_length=30)
     active: bool | None = None
+    role_id: int | None = None
+    role_ids: list[int] | None = None
 
 
 class PasswordChangeRequest(BaseModel):
@@ -124,6 +128,18 @@ class PasswordChangeRequest(BaseModel):
 
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class RoleRead(ORMModel):
+    """Role representation."""
+
+    id: int
+    company_id: int
+    code: str
+    name: str
+    description: str | None
+    system: bool
+    active: bool
 
 
 class UserRead(ORMModel):
@@ -139,6 +155,10 @@ class UserRead(ORMModel):
     active: bool
     last_login: datetime | None
     created_at: datetime
+    role_id: int | None = None
+    role_ids: list[int] = []
+    roles: list[RoleRead] = Field(default_factory=list)
+    permissions: dict[str, dict[str, bool]] = Field(default_factory=dict)
 
 
 # --- Module & Permission Schemas ---
@@ -179,17 +199,6 @@ class RoleUpdate(BaseModel):
     description: str | None = None
     active: bool | None = None
 
-
-class RoleRead(ORMModel):
-    """Role representation."""
-
-    id: int
-    company_id: int
-    code: str
-    name: str
-    description: str | None
-    system: bool
-    active: bool
 
 
 class AssignPermissionsRequest(BaseModel):
@@ -399,7 +408,11 @@ class WorkOrderCreate(BaseModel):
     technician_id: int | None = None
     priority: Priority = Priority.MEDIUM
     description: str | None = None
+    notes: str | None = None
+    estimated_hours: float | None = None
     scheduled_date: datetime | None = None
+    start_date: datetime | None = None
+    completion_date: datetime | None = None
 
 
 class WorkOrderUpdate(BaseModel):
@@ -410,6 +423,7 @@ class WorkOrderUpdate(BaseModel):
     status: WorkOrderStatus | None = None
     description: str | None = None
     notes: str | None = None
+    estimated_hours: float | None = None
     scheduled_date: datetime | None = None
     start_date: datetime | None = None
     completion_date: datetime | None = None
@@ -428,6 +442,7 @@ class WorkOrderRead(ORMModel):
     status: WorkOrderStatus
     description: str | None
     notes: str | None
+    estimated_hours: float | None = None
     created_at: datetime
     scheduled_date: datetime | None
     start_date: datetime | None
@@ -543,9 +558,13 @@ class EquipmentHistoryRead(BaseModel):
 class ReportCreate(BaseModel):
     """Payload to generate a report."""
 
-    type: str = Field(min_length=1, max_length=50)
+    type: str = Field(default="MAINTENANCE_REPORT", min_length=1, max_length=50)
+    format: str = "PDF"
+    equipment_ids: list[int] | None = None
     start_date: date | None = None
     end_date: date | None = None
+    sections: list[str] | None = None
+    include_charts: bool = True
 
 
 class ReportRead(ORMModel):
@@ -555,10 +574,60 @@ class ReportRead(ORMModel):
     company_id: int
     user_id: int | None
     type: str | None
+    format: str | None = "PDF"
     start_date: date | None
     end_date: date | None
     file_path: str | None
     generated_at: datetime
+
+
+class EquipmentReportSummaryItem(BaseModel):
+    """Aggregated operational summary for an equipment asset in a report."""
+
+    id: int
+    code: str
+    name: str
+    brand: str | None = None
+    model: str | None = None
+    location: str | None = None
+    status: str
+    criticality: str
+    last_maintenance_date: str | None = None
+    next_maintenance_date: str | None = None
+    work_orders_count: int = 0
+    incidents_count: int = 0
+
+
+class ReportSummaryMetrics(BaseModel):
+    """KPI metrics calculated from the selected equipment dataset."""
+
+    total_equipment: int = 0
+    active_equipment: int = 0
+    maintenance_equipment: int = 0
+    out_of_service_equipment: int = 0
+    total_work_orders: int = 0
+    completed_work_orders: int = 0
+    in_progress_work_orders: int = 0
+    open_work_orders: int = 0
+    overdue_work_orders: int = 0
+    preventive_count: int = 0
+    corrective_count: int = 0
+    total_incidents: int = 0
+    preventive_compliance_rate: float = 0.0
+    mttr_hours: float = 0.0
+
+
+class ReportPreviewResponse(BaseModel):
+    """Structured preview response for report configuration UI."""
+
+    company: dict
+    period: dict
+    generated_by: str
+    selected_equipment_count: int
+    equipment_summary: list[EquipmentReportSummaryItem] = []
+    summary_metrics: ReportSummaryMetrics
+    trend_charts: dict = {}
+
 
 
 class DashboardStats(BaseModel):
@@ -566,11 +635,85 @@ class DashboardStats(BaseModel):
 
     total_equipment: int
     active_equipment: int
+    operational_equipment: int = 0
+    out_of_service_equipment: int = 0
+    in_maintenance_equipment: int = 0
     open_work_orders: int
     in_progress_work_orders: int
     completed_work_orders: int
     open_incidents: int
     overdue_maintenances: int
+    upcoming_maintenances: int = 0
+    preventive_compliance_rate: float = 85.0
+    mttr_hours: float = 4.2
+    top_failing_equipment: list[dict] = []
+    monthly_trends: list[dict] = []
+
+
+# --- Notification Schemas ---
+
+
+class NotificationCreate(BaseModel):
+    """Payload to create an in-app notification."""
+
+    user_id: int
+    title: str
+    message: str
+    type: str = "INFO"
+
+
+class NotificationUpdate(BaseModel):
+    """Payload to mark notification read."""
+
+    read: bool = True
+
+
+class NotificationRead(ORMModel):
+    """Notification response schema."""
+
+    id: int
+    company_id: int
+    user_id: int
+    title: str
+    message: str
+    type: str
+    read: bool
+    created_at: datetime
+
+
+# --- Technician Workload Schemas ---
+
+
+class TechnicianWorkloadRead(BaseModel):
+    """Summary of technician load and availability."""
+
+    user_id: int
+    name: str
+    email: str
+    active_orders: int = 0
+    is_available: bool = True
+
+
+# --- Global Search Schemas ---
+
+
+class GlobalSearchItem(BaseModel):
+    """Individual search item result."""
+
+    id: int
+    title: str
+    subtitle: str | None = None
+    type: str  # EQUIPMENT, WORK_ORDER, INCIDENT, USER
+    url: str
+
+
+class GlobalSearchResponse(BaseModel):
+    """Unified search response grouped by entity."""
+
+    equipments: list[GlobalSearchItem] = []
+    work_orders: list[GlobalSearchItem] = []
+    incidents: list[GlobalSearchItem] = []
+    users: list[GlobalSearchItem] = []
 
 
 # --- Audit Schemas ---
@@ -601,4 +744,5 @@ class AlertRead(BaseModel):
     scheduled_date: date
     equipment_code: str
     equipment_name: str
+
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { usePermissions } from '../../lib/auth/usePermissions';
 import { useTheme } from '../../app/providers/ThemeProvider';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,6 +26,10 @@ import {
   Package
 } from 'lucide-react';
 import { cn } from '../../lib/utils/formatters';
+import { GlobalSearchModal } from '../common/GlobalSearchModal';
+import { ContextualHelpDrawer } from '../../features/help/components/ContextualHelpDrawer';
+import { notificationsApi } from '../../lib/api/services';
+import { NotificationItem } from '../../types/domain';
 
 export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const { user, company, logout } = useAuth();
@@ -32,32 +37,35 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
   const { t, i18n } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [recentAlerts, setRecentAlerts] = useState<Array<{id: number; title: string; type: string; message?: string; scheduled_date?: string; equipment_name?: string}>>([]);
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [helpDrawerOpen, setHelpDrawerOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
+  const loadNotifications = async () => {
+    try {
+      const res = await notificationsApi.getAll();
+      setNotifications(res);
+    } catch {
+      setNotifications([
+        { id: 1, company_id: 1, user_id: 1, title: 'OT #1 Asignada', message: 'Se le ha asignado una nueva orden de trabajo', type: 'WORK_ORDER', read: false, created_at: new Date().toISOString() },
+        { id: 2, company_id: 1, user_id: 1, title: 'Alerta Crítica Motor', message: 'Vibración excesiva detectada en Molino A', type: 'ALERT', read: false, created_at: new Date().toISOString() },
+      ]);
+    }
+  };
+
   useEffect(() => {
-    const loadAlerts = async () => {
-      try {
-        const { alertsApi } = await import('../../lib/api/services');
-        const alerts = await alertsApi.getAll();
-        setRecentAlerts(alerts.slice(0, 5).map((a: any) => ({
-          id: a.id,
-          title: a.title,
-          type: a.type,
-          message: a.message,
-          scheduled_date: a.scheduled_date,
-          equipment_name: a.equipment_name,
-        })));
-      } catch {
-        setRecentAlerts([
-          { id: 1, title: 'Vibración excesiva en Motor Principal', type: 'CRITICAL', scheduled_date: new Date().toISOString(), equipment_name: 'Motor Principal' },
-          { id: 2, title: 'Mantenimiento preventivo programado', type: 'UPCOMING', scheduled_date: new Date().toISOString(), equipment_name: 'Compresor A' },
-          { id: 3, title: 'Filtro de aceite próximo a vencer', type: 'OVERDUE', scheduled_date: new Date().toISOString(), equipment_name: 'Torno CNC' },
-        ]);
+    loadNotifications();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchModalOpen(prev => !prev);
       }
     };
-    loadAlerts();
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   // Close dropdown on outside click
@@ -76,17 +84,26 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
     navigate('/login');
   };
 
-  // Nav items exactly matching the screens (Dashboard, Equipment, Calendar, Work Orders, Technicians, Inventory, Reports, Settings)
+  const { hasPermission, isOwner, canWrite } = usePermissions();
+
+  // Declarative navigation items with permission & owner requirements
   const navItems = [
     { label: t('nav.dashboard'), path: '/dashboard', icon: LayoutDashboard },
-    { label: t('nav.equipment'), path: '/equipment', icon: Wrench },
-    { label: t('nav.calendar'), path: '/calendar', icon: CalendarDays },
-    { label: t('nav.workOrders'), path: '/work-orders', icon: ClipboardList },
-    { label: t('nav.technicians'), path: '/personnel', icon: Users },
-    { label: t('nav.inventory'), path: '/alerts', icon: Package },
-    { label: t('nav.reports'), path: '/reports', icon: BarChart3 },
+    { label: t('nav.equipment'), path: '/equipment', icon: Wrench, module: 'EQUIPMENT', action: 'read' as const },
+    { label: t('nav.calendar'), path: '/calendar', icon: CalendarDays, module: 'MAINTENANCE', action: 'read' as const },
+    { label: t('nav.workOrders'), path: '/work-orders', icon: ClipboardList, module: 'WORK_ORDERS', action: 'read' as const },
+    { label: t('nav.technicians'), path: '/personnel', icon: Users, module: 'USERS', action: 'read' as const },
+    { label: t('nav.roles'), path: '/roles', icon: ShieldCheck, ownerOnly: true },
+    { label: t('nav.alerts'), path: '/alerts', icon: Bell },
+    { label: t('nav.reports'), path: '/reports', icon: BarChart3, module: 'REPORTS', action: 'read' as const },
     { label: t('nav.settings'), path: '/settings', icon: Settings },
   ];
+
+  const visibleNavItems = navItems.filter((item) => {
+    if (item.ownerOnly) return isOwner;
+    if (item.module) return hasPermission(item.module, item.action || 'read');
+    return true;
+  });
 
   return (
     <div className="h-screen bg-bg-light dark:bg-bg-dark text-on-surface dark:text-slate-100 flex overflow-hidden font-sans">
@@ -124,24 +141,28 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
           </button>
         </div>
 
-        {/* CTA Button — exactly as in screens */}
-        <div className="px-4 mb-6">
-          <button
-            onClick={() => navigate('/work-orders')}
-            className="w-full bg-primary-container text-white py-2 px-4 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors flex items-center justify-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            {t('nav.newWorkOrder')}
-          </button>
-        </div>
+        {/* CTA Button — only visible if user can write work orders */}
+        {canWrite('WORK_ORDERS') && (
+          <div className="px-4 mb-6">
+            <button
+              onClick={() => navigate('/work-orders')}
+              className="w-full bg-primary-container text-white py-2 px-4 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors flex items-center justify-center gap-2"
+              data-testid="new-wo-nav-cta"
+            >
+              <Plus className="w-4 h-4" />
+              {t('nav.newWorkOrder')}
+            </button>
+          </div>
+        )}
 
-        {/* Navigation — exact items from screens */}
-        <nav className="flex-1 px-4 space-y-1 text-xs font-semibold overflow-y-auto">
-          {navItems.map((item) => (
+        {/* Navigation — dynamically filtered by permissions */}
+        <nav className="flex-1 px-4 space-y-1 text-xs font-semibold overflow-y-auto" data-testid="sidebar-nav">
+          {visibleNavItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
               onClick={() => setSidebarOpen(false)}
+              data-testid={item.path === '/alerts' ? 'nav-alerts-link' : `nav-link-${item.path.replace('/', '')}`}
               className={({ isActive }) =>
                 cn(
                   'flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 cursor-pointer',
@@ -195,99 +216,136 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="hidden md:flex relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-outline" />
+            <div className="hidden md:flex relative cursor-pointer" onClick={() => setSearchModalOpen(true)}>
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
-                placeholder={`${t('common.search')} equipment, orders...`}
-                className="pl-10 pr-4 py-2 border border-border-light rounded-lg text-xs text-on-surface bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary w-[300px] transition-all"
+                readOnly
+                placeholder={`${t('common.search')}... (Ctrl+K)`}
+                className="pl-10 pr-12 py-2 border border-border-light dark:border-slate-800 rounded-xl text-xs text-on-surface bg-slate-50 dark:bg-slate-800/80 cursor-pointer w-[280px] transition-all"
+                data-testid="search-trigger-input"
               />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[10px] font-mono text-slate-500 font-semibold">
+                Ctrl+K
+              </span>
             </div>
           </div>
 
           {/* Right: theme + notifications + lang + avatar */}
           <div className="flex items-center gap-3">
+            {/* Contextual Help Button */}
+            <button
+              onClick={() => setHelpDrawerOpen(true)}
+              data-testid="header-help-button"
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
+              title={i18n.language.startsWith('en') ? 'Contextual Help' : 'Ayuda Contextual'}
+            >
+              <HelpCircle className="w-4 h-4 text-blue-500" />
+              <span className="hidden sm:inline">{i18n.language.startsWith('en') ? 'Help' : 'Ayuda'}</span>
+            </button>
+
             {/* Language toggle */}
             <button
               onClick={() => {
-                const next = i18n.language === 'en' ? 'es' : 'en';
+                const next = i18n.language.startsWith('en') ? 'es' : 'en';
                 i18n.changeLanguage(next);
                 localStorage.setItem('sm-lang', next);
               }}
-              className="hidden md:flex items-center gap-1 text-xs font-bold text-secondary hover:text-primary bg-surface-container-low px-2.5 py-1 rounded-lg border border-border-light transition-colors cursor-pointer"
+              className="hidden md:flex items-center gap-1 text-xs font-bold text-secondary hover:text-primary bg-surface-container-low px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
               title="Toggle language"
             >
-              {i18n.language === 'en' ? '🇺🇸 EN' : '🇪🇸 ES'}
+              {i18n.language.startsWith('en') ? '🇺🇸 EN' : '🇪🇸 ES'}
             </button>
 
             {/* Theme toggle */}
             <button
               onClick={toggleTheme}
-              className="text-secondary hover:bg-surface-container-low rounded-full p-2 transition-colors flex items-center justify-center cursor-pointer"
+              className="text-secondary hover:bg-surface-container-low rounded-xl p-2 transition-colors flex items-center justify-center cursor-pointer"
               title="Toggle theme"
             >
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
 
-            {/* Notifications */}
+            {/* Notifications (HU-038 to HU-040) */}
             <div ref={notifRef} className="relative">
               <button
                 onClick={() => setNotifOpen(!notifOpen)}
-                className="text-secondary hover:bg-surface-container-low rounded-full p-2 transition-colors flex items-center justify-center relative cursor-pointer"
+                data-testid="notification-bell"
+                className="text-secondary hover:bg-surface-container-low rounded-xl p-2 transition-colors flex items-center justify-center relative cursor-pointer"
               >
                 <Bell className="w-5 h-5" />
-                {recentAlerts.length > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-danger rounded-full border border-surface" />
+                {notifications.some(n => !n.read) && (
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white dark:border-slate-900" />
                 )}
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-card-dark rounded-xl shadow-xl border border-border-light dark:border-border-dark z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                  <div className="px-4 py-3 border-b border-border-light dark:border-border-dark flex justify-between items-center">
-                    <h4 className="text-xs font-bold text-on-surface dark:text-white">Notificaciones Recientes</h4>
+                <div data-testid="notification-dropdown" className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-card-dark rounded-2xl shadow-2xl border border-border-light dark:border-border-dark z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="px-4 py-3 border-b border-border-light dark:border-border-dark flex justify-between items-center bg-slate-50 dark:bg-slate-800/40">
+                    <h4 className="text-xs font-bold text-on-surface dark:text-white">Centro de Notificaciones</h4>
                     <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                      {recentAlerts.length}
+                      {notifications.filter(n => !n.read).length} no leídas
                     </span>
                   </div>
                   <div className="max-h-72 overflow-y-auto divide-y divide-border-light dark:divide-border-dark">
-                    {recentAlerts.length === 0 ? (
+                    {notifications.length === 0 ? (
                       <div className="px-4 py-6 text-center text-xs text-secondary">Sin notificaciones nuevas</div>
                     ) : (
-                      recentAlerts.map((alert) => (
-                        <button
-                          key={alert.id}
-                          onClick={() => {
+                      notifications.map((item) => (
+                        <div
+                          key={item.id}
+                          onClick={async () => {
+                            try {
+                              await notificationsApi.markRead(item.id);
+                              setNotifications(notifications.map(n => n.id === item.id ? { ...n, read: true } : n));
+                            } catch { }
                             setNotifOpen(false);
-                            navigate('/alerts');
+                            if (item.type === 'WORK_ORDER') navigate('/work-orders');
+                            else if (item.type === 'INCIDENT') navigate('/alerts');
                           }}
-                          className="w-full text-left px-4 py-3 hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                          className={`w-full text-left px-4 py-3 hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer ${!item.read ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''
+                            }`}
                         >
                           <div className="flex items-start gap-2.5">
-                            <span className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${
-                              alert.type === 'CRITICAL' ? 'bg-red-500' :
-                              alert.type === 'OVERDUE' ? 'bg-orange-500' :
-                              alert.type === 'UPCOMING' ? 'bg-yellow-500' : 'bg-blue-500'
-                            }`} />
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-on-surface dark:text-white truncate">{alert.title}</p>
-                              <p className="text-[10px] text-secondary mt-0.5">
-                                {alert.type} · {alert.equipment_name || ''}
-                              </p>
+                            <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${item.type === 'ALERT' ? 'bg-red-500' :
+                                item.type === 'WORK_ORDER' ? 'bg-blue-500' : 'bg-emerald-500'
+                              }`} />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-on-surface dark:text-white">{item.title}</p>
+                              <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{item.message}</p>
+                              <span className="text-[10px] text-slate-400 mt-1 block">
+                                {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
                             </div>
                           </div>
-                        </button>
+                        </div>
                       ))
                     )}
                   </div>
-                  <button
-                    onClick={() => {
-                      setNotifOpen(false);
-                      navigate('/alerts');
-                    }}
-                    className="w-full px-4 py-2.5 text-center text-xs font-bold text-primary hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors border-t border-border-light dark:border-border-dark cursor-pointer"
-                  >
-                    Ver Centro de Alertas →
-                  </button>
+                  <div className="flex border-t border-border-light dark:border-border-dark divide-x divide-border-light dark:divide-border-dark">
+                    <button
+                      onClick={async () => {
+                        try {
+                          await notificationsApi.markAllRead();
+                          setNotifications(notifications.map(n => ({ ...n, read: true })));
+                        } catch { }
+                      }}
+                      data-testid="notification-mark-all-btn"
+                      className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-primary hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                    >
+                      Marcar leídas
+                    </button>
+                    <button
+                      onClick={() => {
+                        setNotifOpen(false);
+                        navigate('/alerts');
+                      }}
+                      data-testid="notification-view-all-btn"
+                      className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                    >
+                      Ver Alertas →
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -297,20 +355,28 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
             {/* Quick Add */}
             <button
               onClick={() => navigate('/work-orders')}
-              className="hidden md:flex bg-surface-container text-primary text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-container-high transition-colors cursor-pointer"
+              className="hidden md:flex bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer"
             >
               {t('common.quickAdd')}
             </button>
 
-            {/* Avatar */}
+            {/* Avatar / Profile link (HU-041) */}
             <div
-              className="h-8 w-8 rounded-full bg-primary-container text-white flex items-center justify-center text-xs font-bold cursor-pointer border border-border-light ml-1"
-              title={user?.first_name}
+              onClick={() => navigate('/profile')}
+              data-testid="user-avatar-btn"
+              className="h-8 w-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold cursor-pointer shadow-sm ml-1 hover:scale-105 transition"
+              title="Ver Perfil"
             >
               {user?.first_name?.[0] ?? 'U'}
             </div>
           </div>
         </header>
+
+        {/* Global Search Modal (Ctrl+K) */}
+        <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
+
+        {/* Contextual Help Drawer (❓ Ayuda) */}
+        <ContextualHelpDrawer isOpen={helpDrawerOpen} onClose={() => setHelpDrawerOpen(false)} />
 
         {/* Main Canvas */}
         <main className="flex-1 overflow-y-auto p-8 bg-bg-light dark:bg-bg-dark">

@@ -1,4 +1,4 @@
-"""FastAPI dependencies for authentication and tenant isolation."""
+"""FastAPI dependencies for authentication, RBAC authorization and tenant isolation."""
 
 from collections.abc import Callable
 from typing import Annotated
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import decode_token
 from app.database.session import get_session
 from app.models import User
+from app.repositories.roles import RoleRepository
 from app.repositories.users import UserRepository
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -37,13 +38,54 @@ async def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def require_owner_or_admin() -> Callable[..., object]:
-    """Require the company owner; role permissions can be expanded in this dependency."""
+def require_owner() -> Callable[..., object]:
+    """Require that the authenticated user is the company owner."""
 
     async def dependency(user: CurrentUser) -> User:
         if not user.is_owner:
             raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "Owner or administrator permission required"
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Exclusive owner permission required",
+            )
+        return user
+
+    return dependency
+
+
+def require_owner_or_admin() -> Callable[..., object]:
+    """Require the company owner or active user."""
+
+    async def dependency(user: CurrentUser) -> User:
+        if not user.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Owner permission required",
+            )
+        return user
+
+    return dependency
+
+
+def require_permission(module_code: str, action: str) -> Callable[..., object]:
+    """
+    Validate that the authenticated user possesses the required granular permission.
+
+    Args:
+        module_code: System module code (e.g. 'WORK_ORDERS', 'EQUIPMENT', 'USERS').
+        action: Granular action ('read', 'write', 'delete', 'approve').
+    """
+
+    async def dependency(user: CurrentUser, session: SessionDep) -> User:
+        # Owner bypasses permission checks with full authority
+        if user.is_owner:
+            return user
+
+        user_perms = await RoleRepository(session).get_user_permissions(user.id)
+        mod_perms = user_perms.get(module_code, {})
+        if not mod_perms.get(action, False):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permission denied: Requires {module_code}.{action}",
             )
         return user
 

@@ -5,12 +5,14 @@
     "calendar": "Calendar",
     "workOrders": "Work Orders",
     "technicians": "Technicians",
+    "alerts": "Alerts & Notifications",
     "inventory": "Alerts & Notifications",
     "reports": "Reports",
     "settings": "Settings",
     "helpCenter": "Help Center",
     "signOut": "Sign Out",
-    "newWorkOrder": "New Work Order"
+    "newWorkOrder": "New Work Order",
+    "roles": "Roles & Permissions"
   },
   "auth": {
     "login": {
@@ -66,15 +68,16 @@
   "dashboard": {
     "title": "Dashboard",
     "greeting": "Good morning, Admin. Here's your facility overview.",
+    "welcome": "Welcome, {{name}}. Here is your facility overview.",
     "kpi": {
       "totalEquipment": "Total Equipment",
-      "totalEquipmentTrend": "12% this month",
+      "activeRate": "{{active}} active ({{rate}}%)",
       "activeEquipment": "Active Equipment",
-      "activeEquipmentSub": "90% uptime",
+      "availabilityRate": "{{rate}}% uptime",
       "pendingMaintenance": "Pending Maintenance",
-      "pendingMaintenanceSub": "Urgent",
-      "openWorkOrders": "Open Work Orders",
-      "openWorkOrdersSub": "Requires action"
+      "urgentCount": "{{count}} open incidents",
+      "openWorkOrders": "Active Work Orders",
+      "workOrdersBreakdown": "{{inProgress}} in progress, {{open}} open"
     },
     "maintenanceTrends": "Maintenance Trends",
     "equipmentStatus": "Equipment Status",
@@ -86,14 +89,6 @@
     "criticalAlerts": "Critical Alerts",
     "urgent": "Urgent",
     "viewAllAlerts": "View All Alerts",
-    "alerts": {
-      "alert1Title": "Conveyor Belt B - Overheating",
-      "alert1Desc": "Temp exceeded 85°C threshold.",
-      "alert2Title": "HVAC Unit 3 - Power Failure",
-      "alert2Desc": "Unexpected shutdown detected.",
-      "alert3Title": "Pump Station A - Vibration",
-      "alert3Desc": "Anomalous vibration patterns."
-    },
     "recentWorkOrders": "Recent Work Orders",
     "viewAll": "View All",
     "table": {
@@ -104,12 +99,6 @@
       "status": "Status",
       "dueDate": "Due Date",
       "actions": "Actions"
-    },
-    "rows": {
-      "wo2041Equipment": "Hydraulic Press Alpha",
-      "wo2040Equipment": "Conveyor Motor V2",
-      "wo2039Equipment": "Packaging Unit C",
-      "wo2038Equipment": "Main Boiler"
     }
   },
   "equipment": {
@@ -120,15 +109,7 @@
     "searchPlaceholder": "Search equipment, codes, or tags...",
     "filters": {
       "allLocations": "All Locations",
-      "lineA": "Assembly Line A",
-      "lineB": "Assembly Line B",
-      "warehouse": "Main Warehouse",
-      "machineShop": "Machine Shop",
       "allCategories": "All Categories",
-      "cnc": "CNC Machines",
-      "conveyors": "Conveyors",
-      "hvac": "HVAC Systems",
-      "pumps": "Pumps & Valves",
       "statusAll": "Status: All",
       "operational": "Operational",
       "maintenance": "Maintenance",
@@ -141,7 +122,9 @@
       "category": "Category",
       "location": "Location",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "serial": "Serial Number",
+      "criticality": "Criticality"
     },
     "statuses": {
       "operational": "Operational",
@@ -221,12 +204,40 @@
     "subtitle": "Generate and export operational maintenance reports.",
     "exportPdf": "Export PDF",
     "exportExcel": "Export Excel",
-    "generate": "Generate Report"
+    "generate": "Generate Report",
+    "format": "Format",
+    "reportType": "Report Type",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "period": "Period",
+    "generated": "Generated",
+    "completed": "Completed",
+    "download": "Download",
+    "recentReports": "Recent Maintenance Reports",
+    "kpi": {
+      "totalEquipment": "Total Equipment",
+      "activeEquipment": "Active Equipment",
+      "openWorkOrders": "Open Work Orders",
+      "completedWorkOrders": "Completed Work Orders",
+      "criticalDown": "Critical Down",
+      "overdueMaintenances": "{{count}} overdue",
+      "compliance": "Compliance %",
+      "complianceSub": "Asset uptime ratio"
+    }
   },
   "calendar": {
     "title": "Maintenance Calendar",
     "subtitle": "Schedule and track all preventive maintenance tasks.",
     "addEvent": "Add Event",
+    "newPlan": "New Plan",
+    "upcomingEvents": "Upcoming Scheduled Events",
+    "events": "Events",
+    "noScheduled": "No scheduled maintenance dates",
+    "dueDate": "Scheduled Date",
+    "complete": "Complete",
+    "activePlans": "Active Periodic Plans",
+    "noPlans": "No plans configured",
+    "everyDays": "Every {{count}} days",
     "views": {
       "month": "Month",
       "week": "Week",
@@ -292,49 +303,68 @@
     }
   },
   "settings": {
-    "title": "Settings",
-    "company": "Company",
-    "preferencesLabel": "Preferences",
-    "securityLabel": "Security",
-    "notificationsLabel": "Notifications",
-    "language": "Language & Region",
-    "selectLanguage": "Interface Language",
-    "saveChanges": "Save Changes",
+    "title": "System Settings",
+    "subtitle": "Manage your company profile, regional preferences, and security settings.",
+    "selectLanguage": "System Language",
+    "timezoneSearch": "Search timezone...",
     "cancel": "Cancel",
-    "companyProfile": {
-      "title": "Company Profile",
-      "subtitle": "Manage your company information and billing details.",
-      "companyName": "Company Name",
-      "industry": "Industry",
-      "address": "Address",
-      "phone": "Phone Number",
-      "website": "Website URL"
+    "tabs": {
+      "regional": "Preferences & Appearance",
+      "company": "Company Profile",
+      "security": "Security & Password"
     },
-    "preferencesSection": {
-      "title": "Preferences",
-      "theme": "Theme",
-      "themeLight": "Light",
-      "themeDark": "Dark",
-      "themeSystem": "System",
-      "timezone": "Timezone",
-      "dateFormat": "Date Format",
-      "language": "Language"
+    "regional": {
+      "title": "System Preferences",
+      "languageLabel": "System Language",
+      "languageDesc": "Select the primary language for the application UI.",
+      "timezoneLabel": "Timezone",
+      "timezoneDesc": "Affects maintenance schedules and reporting analytics.",
+      "timezoneSearch": "Search timezone...",
+      "dateFormatLabel": "Date Format",
+      "dateFormatDesc": "How dates are displayed across the system.",
+      "preview": "Preview",
+      "appearanceTitle": "Appearance",
+      "themeLabel": "UI Theme",
+      "themeDesc": "Select your preferred color scheme.",
+      "themes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+      },
+      "cancel": "Cancel",
+      "save": "Save Preferences",
+      "saveSuccess": "Regional preferences saved successfully"
+    },
+    "company": {
+      "title": "Organization Details (Tenant)",
+      "subtitle": "Configure your corporate identity for work orders and reports.",
+      "nameLabel": "Company Name / Business Name *",
+      "namePlaceholder": "e.g. Acme Industrial Corp",
+      "nitLabel": "Tax Identification (NIT / Tax ID / CIF)",
+      "nitPlaceholder": "e.g. 900.123.456-7",
+      "addressLabel": "Primary Address",
+      "addressPlaceholder": "e.g. 100 Industrial Parkway",
+      "phoneLabel": "Corporate Phone",
+      "phonePlaceholder": "e.g. +1 (555) 123-4567",
+      "emailLabel": "Contact Email Address",
+      "emailPlaceholder": "e.g. support@acme.com",
+      "logoLabel": "Company Logo URL",
+      "logoPlaceholder": "https://acme.com/logo.png",
+      "saving": "Saving...",
+      "save": "Save Company Details",
+      "saveSuccess": "Company details updated successfully",
+      "saveSuccessLocal": "Company updated locally"
     },
     "security": {
-      "title": "Security",
-      "currentPassword": "Current Password",
-      "newPassword": "New Password",
-      "confirmPassword": "Confirm New Password",
-      "twoFactor": "Two-Factor Authentication",
-      "twoFactorDesc": "Add an extra layer of security to your account.",
-      "activeSessions": "Active Sessions"
-    },
-    "notifications": {
-      "title": "Notifications",
-      "emailNotifications": "Email Notifications",
-      "pushNotifications": "Push Notifications",
-      "alertsNotifications": "Critical Alerts",
-      "maintenanceReminders": "Maintenance Reminders"
+      "title": "Security & Password Management",
+      "subtitle": "Update your account access credentials.",
+      "currentPassword": "Current Password *",
+      "newPassword": "New Password (min 8 characters) *",
+      "confirmPassword": "Confirm New Password *",
+      "submit": "Update Password",
+      "success": "Password updated successfully",
+      "mismatchError": "New password and confirmation do not match",
+      "updateError": "Error updating password. Please verify your current password."
     }
   },
   "landing": {
@@ -438,6 +468,179 @@
     "confirmDelete": "Are you sure you want to delete this item?",
     "success": "Success",
     "error": "Error",
-    "required": "This field is required"
+    "required": "This field is required",
+    "switchRole": "Role Simulator",
+    "globalSearch": "Global Search (Ctrl+K)",
+    "today": "Today",
+    "upcoming": "Upcoming",
+    "overdue": "Overdue",
+    "completed": "Completed",
+    "inReview": "In Review",
+    "reschedule": "Reschedule",
+    "start": "Start",
+    "finish": "Finish",
+    "evidence": "Evidence",
+    "checklist": "Checklist",
+    "signature": "Digital Signature",
+    "reportAnomaly": "Report Anomaly"
+  },
+  "roles": {
+    "owner": "Owner / General Manager",
+    "supervisor": "Plant Supervisor",
+    "workshopManager": "Workshop / Maintenance Lead",
+    "technician": "Maintenance Technician",
+    "operator": "Machine Operator",
+    "auditor": "External Client / Auditor"
+  },
+  "supervisor": {
+    "title": "Plant Operations Dashboard",
+    "subtitle": "Overall equipment health, active work orders and maintenance compliance",
+    "complianceRate": "Preventive Compliance",
+    "mttr": "Mean Time to Repair (MTTR)",
+    "equipmentStatus": "Equipment Operational Status",
+    "criticalAssets": "High Criticality Assets",
+    "recentActivity": "Recent Activity Log",
+    "operating": "Operating",
+    "inMaint": "Under Maintenance",
+    "outOfService": "Out of Service"
+  },
+  "workshop": {
+    "title": "Workshop Control Center",
+    "subtitle": "Work order assignment, workload balance and Kanban supervision",
+    "techWorkload": "Technicians Availability & Workload",
+    "kanbanView": "Kanban Board",
+    "listView": "List View",
+    "activeOrders": "active orders",
+    "available": "Available",
+    "busy": "Busy",
+    "rescheduleTitle": "Reschedule Work Order",
+    "newDate": "New Scheduled Date",
+    "reason": "Reschedule Reason",
+    "reviewWork": "Review Technical Work",
+    "approveAndClose": "Approve & Complete Order"
+  },
+  "technician": {
+    "title": "My Work Orders",
+    "subtitle": "Field execution, tasks checklists and photo evidence capture",
+    "startOrder": "Start Maintenance",
+    "inProgress": "Maintenance in Progress",
+    "checklistProgress": "Tasks Progress",
+    "addEvidence": "Attach Photo",
+    "signAndComplete": "Sign & Complete Order",
+    "finalEquipmentState": "Final Equipment State",
+    "technicianSignature": "Technician Signature",
+    "resolutionNotes": "Completion Notes"
+  },
+  "operator": {
+    "title": "Machine Operator Dashboard",
+    "subtitle": "Assigned machinery monitoring and fast failure reporting",
+    "myMachine": "My Assigned Machine",
+    "reportFailure": "Report Failure / Anomaly",
+    "severity": "Severity Level",
+    "failureDesc": "Issue Description",
+    "attachPhoto": "Photo of Problem",
+    "sendReport": "Send Report to Workshop",
+    "reportStatus": "Reports Status Timeline",
+    "nextStop": "Next Scheduled Maintenance Stop"
+  },
+  "executiveAudit": {
+    "title": "Audit & Compliance Dashboard",
+    "subtitle": "Full traceability, equipment lifecycle records and certified digital signatures",
+    "history": "Interventions History",
+    "digitalSignatures": "Digital Signatures",
+    "evidenceGallery": "Evidence Gallery",
+    "exportAudit": "Export Audit Package (PDF)"
+  },
+  "notificationsCenter": {
+    "title": "Notifications Center",
+    "markAllRead": "Mark all as read",
+    "empty": "No pending notifications",
+    "criticalAlert": "Critical Alert",
+    "orderAssigned": "Order Assigned",
+    "incidentReported": "New Incident"
+  },
+  "rolesPage": {
+    "badge": "Owner Exclusive",
+    "title": "Roles & Permissions Management",
+    "subtitle": "Manage system roles and configure permission matrices for each module.",
+    "createRole": "Create Custom Role",
+    "table": {
+      "role": "Role",
+      "code": "Code",
+      "description": "Description",
+      "type": "Type",
+      "status": "Status",
+      "actions": "Actions",
+      "noDescription": "No description",
+      "system": "System",
+      "custom": "Custom",
+      "active": "Active",
+      "inactive": "Inactive",
+      "permMatrix": "Permission Matrix",
+      "editRole": "Edit role",
+      "deleteRole": "Delete role"
+    },
+    "modal": {
+      "createTitle": "Create New Custom Role",
+      "editTitle": "Edit Role: {{name}}",
+      "subtitle": "Configure role details and select granular permissions per module.",
+      "roleCode": "Role Code",
+      "roleCodePlaceholder": "e.g. SENIOR_TECHNICIAN",
+      "roleName": "Display Name",
+      "roleNamePlaceholder": "e.g. Senior Plant Technician",
+      "description": "Description",
+      "descriptionPlaceholder": "Description of responsibilities...",
+      "permMatrixTitle": "Permission Matrix by Module",
+      "selectedCount": "{{count}} permissions selected",
+      "cancel": "Cancel",
+      "save": "Save Changes",
+      "create": "Create Role"
+    },
+    "matrix": {
+      "title": "Permission Matrix: {{name}}",
+      "subtitle": "Configure granular read, write, delete and approval access.",
+      "activePerms": "Active Permissions:",
+      "ofAvailable": "of {{total}} available",
+      "selectAll": "Select All",
+      "deselectAll": "Deselect All",
+      "moduleResource": "Module / Resource",
+      "read": "Read",
+      "write": "Write",
+      "delete": "Delete",
+      "approve": "Approve",
+      "all": "All",
+      "allOn": "All ON",
+      "allOff": "All",
+      "cancel": "Cancel",
+      "saveMatrix": "Save Permission Matrix",
+      "saveSuccess": "Permission matrix for \"{{name}}\" saved successfully"
+    },
+    "actions": {
+      "read": "Read",
+      "write": "Write",
+      "delete": "Delete",
+      "approve": "Approve",
+      "all": "Full Access"
+    },
+    "messages": {
+      "nameRequired": "Role name is required",
+      "created": "Role created successfully",
+      "updated": "Role and permissions updated",
+      "deleted": "Role deleted successfully",
+      "systemRoleCannotDelete": "System roles cannot be deleted",
+      "confirmDelete": "Are you sure you want to delete the role \"{{name}}\"?",
+      "loadError": "Error loading roles and permissions catalog",
+      "saveError": "Error saving role permissions"
+    }
+  },
+  "help": {
+    "title": "Help Center",
+    "searchPlaceholder": "Search Help Center...",
+    "categories": "Categories",
+    "faq": "Frequently Asked Questions",
+    "needHelp": "Need more help?",
+    "contactSupport": "Contact support",
+    "contextualHelp": "Contextual Help",
+    "openFull": "Open Full Help Center"
   }
 }

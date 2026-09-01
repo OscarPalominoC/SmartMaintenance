@@ -10,8 +10,11 @@ import { Modal } from '../../components/ui/Modal';
 import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
 import { formatDate } from '../../lib/utils/formatters';
 import { Users, Plus, Shield, Check, X, ShieldAlert, Key, Eye, Edit } from 'lucide-react';
+import { usePermissions } from '../../lib/auth/usePermissions';
+import { PermissionMatrixModal } from '../roles/components/PermissionMatrixModal';
 
 export const PersonnelPage: React.FC = () => {
+  const { canWrite, isOwner } = usePermissions();
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [modules, setModules] = useState<PermissionModule[]>([]);
@@ -26,7 +29,6 @@ export const PersonnelPage: React.FC = () => {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [isPermModalOpen, setIsPermModalOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
-  const [rolePermissions, setRolePermissions] = useState<Permission[]>([]);
   const [userModalMode, setUserModalMode] = useState<'create' | 'view' | 'edit'>('create');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
@@ -37,6 +39,7 @@ export const PersonnelPage: React.FC = () => {
     email: '',
     password: '',
     phone: '',
+    role_id: '',
   });
 
   const [roleForm, setRoleForm] = useState({
@@ -45,7 +48,7 @@ export const PersonnelPage: React.FC = () => {
     description: '',
   });
 
-  const { success } = useToast();
+  const { success, error: toastError } = useToast();
 
   const loadData = async () => {
     setIsLoading(true);
@@ -64,6 +67,7 @@ export const PersonnelPage: React.FC = () => {
           {
             id: 1,
             company_id: 1,
+            role_id: 1,
             first_name: 'Carlos',
             last_name: 'Gómez',
             email: 'carlos.gomez@indmetal.com',
@@ -76,6 +80,7 @@ export const PersonnelPage: React.FC = () => {
           {
             id: 2,
             company_id: 1,
+            role_id: 3,
             first_name: 'Andrés',
             last_name: 'Martínez',
             email: 'andres.martinez@indmetal.com',
@@ -92,14 +97,58 @@ export const PersonnelPage: React.FC = () => {
         setRoles(rRes.value);
       } else {
         setRoles([
-          { id: 1, company_id: 1, code: 'ADMIN', name: 'Administrador General', description: 'Control total de la organización', system: true, active: true },
-          { id: 2, company_id: 1, code: 'SUPERVISOR', name: 'Supervisor Técnico', description: 'Gestión y aprobación', system: true, active: true },
-          { id: 3, company_id: 1, code: 'TECH', name: 'Técnico de Planta', description: 'Ejecución de órdenes', system: false, active: true },
+          { id: 1, company_id: 1, code: 'OWNER', name: 'Propietario / Director General', description: 'Control administrativo y gerencial total', system: true, active: true },
+          { id: 2, company_id: 1, code: 'ADMIN', name: 'Administrador de Sistema', description: 'Gestión de configuración y usuarios', system: true, active: true },
+          { id: 3, company_id: 1, code: 'WORKSHOP_MANAGER', name: 'Jefe de Taller / Mantenimiento', description: 'Planificación, asignación y supervisión de mantenimiento', system: true, active: true },
+          { id: 4, company_id: 1, code: 'SUPERVISOR', name: 'Supervisor de Planta', description: 'Monitoreo operativo e incidencias', system: true, active: true },
+          { id: 5, company_id: 1, code: 'FIELD_TECHNICIAN', name: 'Técnico / Operario de Mantenimiento', description: 'Ejecución de órdenes de trabajo y reporte de campo', system: true, active: true },
+          { id: 6, company_id: 1, code: 'OPERATOR', name: 'Operario de Maquinaria', description: 'Operación de equipos y reporte de incidencias', system: true, active: true },
+          { id: 7, company_id: 1, code: 'EXTERNAL_CLIENT', name: 'Cliente Externo / Auditor', description: 'Visualización de estado y reportes', system: true, active: true },
         ]);
       }
 
-      if (mRes.status === 'fulfilled') setModules(mRes.value);
-      if (pRes.status === 'fulfilled') setPermissions(pRes.value);
+      if (mRes.status === 'fulfilled' && mRes.value.length > 0) {
+        setModules(mRes.value);
+      } else {
+        setModules([
+          { id: 1, code: 'USERS', name: 'Gestión de Usuarios y Personal' },
+          { id: 2, code: 'ROLES', name: 'Gestión de Roles y Permisos' },
+          { id: 3, code: 'EQUIPMENT', name: 'Inventario y Fichas Técnicas' },
+          { id: 4, code: 'MAINTENANCE', name: 'Planes y Calendario Preventivo' },
+          { id: 5, code: 'WORK_ORDERS', name: 'Órdenes de Trabajo y Evidencias' },
+          { id: 6, code: 'REPORTS', name: 'Métricas, KPIs y Reportes' },
+          { id: 7, code: 'INCIDENTS', name: 'Gestión de Incidentes y Fallas' },
+          { id: 8, code: 'SIGNATURES', name: 'Firmas Digitales de Aprobación' },
+        ]);
+      }
+
+      if (pRes.status === 'fulfilled' && pRes.value.length > 0) {
+        setPermissions(pRes.value);
+      } else {
+        const fallbackPerms: Permission[] = [];
+        const mods = [
+          { id: 1, code: 'USERS' },
+          { id: 2, code: 'ROLES' },
+          { id: 3, code: 'EQUIPMENT' },
+          { id: 4, code: 'MAINTENANCE' },
+          { id: 5, code: 'WORK_ORDERS' },
+          { id: 6, code: 'REPORTS' },
+          { id: 7, code: 'INCIDENTS' },
+          { id: 8, code: 'SIGNATURES' },
+        ];
+        let pId = 1;
+        mods.forEach((m) => {
+          ['READ', 'WRITE', 'DELETE', 'APPROVE'].forEach((act) => {
+            fallbackPerms.push({
+              id: pId++,
+              module_id: m.id,
+              code: `${m.code}_${act}`,
+              name: `${act} en ${m.code}`,
+            });
+          });
+        });
+        setPermissions(fallbackPerms);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -111,8 +160,16 @@ export const PersonnelPage: React.FC = () => {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      first_name: userForm.first_name,
+      last_name: userForm.last_name,
+      email: userForm.email,
+      password: userForm.password,
+      phone: userForm.phone,
+      role_id: userForm.role_id ? Number(userForm.role_id) : undefined,
+    };
     try {
-      const u = await usersApi.create(userForm);
+      const u = await usersApi.create(payload as any);
       setUsers([...users, u]);
       setIsUserModalOpen(false);
       success('Usuario colaborador registrado exitosamente', '👤 Creado');
@@ -122,10 +179,7 @@ export const PersonnelPage: React.FC = () => {
         {
           id: Date.now(),
           company_id: 1,
-          first_name: userForm.first_name,
-          last_name: userForm.last_name,
-          email: userForm.email,
-          phone: userForm.phone,
+          ...payload,
           is_owner: false,
           active: true,
           last_login: null,
@@ -171,6 +225,7 @@ export const PersonnelPage: React.FC = () => {
       email: u.email,
       password: '',
       phone: u.phone || '',
+      role_id: u.role_id ? String(u.role_id) : (u.role_ids && u.role_ids[0] ? String(u.role_ids[0]) : ''),
     });
     setIsUserModalOpen(true);
   };
@@ -184,6 +239,7 @@ export const PersonnelPage: React.FC = () => {
       email: u.email,
       password: '',
       phone: u.phone || '',
+      role_id: u.role_id ? String(u.role_id) : (u.role_ids && u.role_ids[0] ? String(u.role_ids[0]) : ''),
     });
     setIsUserModalOpen(true);
   };
@@ -191,7 +247,11 @@ export const PersonnelPage: React.FC = () => {
   const handleToggleUserActive = async (u: User) => {
     const newActive = !u.active;
     try {
-      await usersApi.update(u.id, { active: newActive });
+      if (!newActive) {
+        await usersApi.deactivate(u.id);
+      } else {
+        await usersApi.update(u.id, { active: true });
+      }
       setUsers(users.map((usr) => usr.id === u.id ? { ...usr, active: newActive } : usr));
       success(newActive ? 'Colaborador habilitado' : 'Colaborador inhabilitado — ya no podrá iniciar sesión', '👤');
     } catch {
@@ -203,33 +263,26 @@ export const PersonnelPage: React.FC = () => {
   const handleUpdateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
+    const payload = {
+      first_name: userForm.first_name,
+      last_name: userForm.last_name,
+      phone: userForm.phone,
+      role_id: userForm.role_id ? Number(userForm.role_id) : undefined,
+    };
     try {
-      const updated = await usersApi.update(selectedUser.id, {
-        first_name: userForm.first_name,
-        last_name: userForm.last_name,
-        phone: userForm.phone,
-      });
+      const updated = await usersApi.update(selectedUser.id, payload as any);
       setUsers(users.map((usr) => usr.id === selectedUser.id ? updated : usr));
       success('Colaborador actualizado exitosamente', '✅');
     } catch {
-      setUsers(users.map((usr) => usr.id === selectedUser.id ? { ...usr, ...userForm } : usr));
+      setUsers(users.map((usr) => usr.id === selectedUser.id ? { ...usr, ...payload } : usr));
       success('Actualizado localmente');
     }
     setIsUserModalOpen(false);
   };
 
-  const handleOpenPermissions = async (role: Role) => {
+  const handleOpenPermissions = (role: Role) => {
     setSelectedRole(role);
     setIsPermModalOpen(true);
-    try {
-      const perms = await rolesApi.getPermissions(role.id);
-      setRolePermissions(perms);
-    } catch {
-      setRolePermissions([
-        { id: 1, module_id: 1, code: 'EQUIPMENT_VIEW', read: true, write: false, delete: false, approve: false },
-        { id: 2, module_id: 2, code: 'WORK_ORDERS_MANAGE', read: true, write: true, delete: false, approve: true },
-      ]);
-    }
   };
 
   return (
@@ -247,26 +300,31 @@ export const PersonnelPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           {activeTab === 'users' ? (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setUserModalMode('create');
-                setSelectedUser(null);
-                setUserForm({ first_name: '', last_name: '', email: '', password: '', phone: '' });
-                setIsUserModalOpen(true);
-              }}
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              Nuevo Colaborador
-            </Button>
+            canWrite('USERS') && (
+              <Button
+                variant="primary"
+                data-testid="create-user-btn"
+                onClick={() => {
+                  setUserModalMode('create');
+                  setSelectedUser(null);
+                  setUserForm({ first_name: '', last_name: '', email: '', password: '', phone: '', role_id: roles[0]?.id ? String(roles[0].id) : '' });
+                  setIsUserModalOpen(true);
+                }}
+                leftIcon={<Plus className="w-4 h-4" />}
+              >
+                Nuevo Colaborador
+              </Button>
+            )
           ) : (
-            <Button
-              variant="primary"
-              onClick={() => setIsRoleModalOpen(true)}
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              Nuevo Rol
-            </Button>
+            isOwner && (
+              <Button
+                variant="primary"
+                onClick={() => setIsRoleModalOpen(true)}
+                leftIcon={<Plus className="w-4 h-4" />}
+              >
+                Nuevo Rol
+              </Button>
+            )
           )}
         </div>
       </div>
@@ -281,14 +339,16 @@ export const PersonnelPage: React.FC = () => {
         >
           Directorio de Usuarios ({users.length})
         </button>
-        <button
-          onClick={() => setActiveTab('roles')}
-          className={`py-2 px-4 border-b-2 cursor-pointer ${
-            activeTab === 'roles' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-400'
-          }`}
-        >
-          Roles y Accesos ({roles.length})
-        </button>
+        {isOwner && (
+          <button
+            onClick={() => setActiveTab('roles')}
+            className={`py-2 px-4 border-b-2 cursor-pointer ${
+              activeTab === 'roles' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-400'
+            }`}
+          >
+            Roles y Accesos ({roles.length})
+          </button>
+        )}
       </div>
 
       {/* Tab Content */}
@@ -304,62 +364,75 @@ export const PersonnelPage: React.FC = () => {
                 <tr>
                   <th className="py-3 px-4">Nombre / Apellido</th>
                   <th className="py-3 px-4">Correo Corporativo</th>
+                  <th className="py-3 px-4">Rol Asignado</th>
                   <th className="py-3 px-4">Teléfono</th>
                   <th className="py-3 px-4">Tipo de Cuenta</th>
                   <th className="py-3 px-4">Último Ingreso</th>
+                  <th className="py-3 px-4">Estado</th>
                   <th className="py-3 px-4 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 group">
-                    <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200">
-                      {u.first_name} {u.last_name || ''}
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">
-                      {u.email}
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{u.phone || '—'}</td>
-                    <td className="py-3 px-4">
-                      {u.is_owner ? (
-                        <Badge variant="purple">Propietario / Owner</Badge>
-                      ) : (
-                        <Badge variant="info">Colaborador</Badge>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-slate-500">{formatDate(u.last_login)}</td>
-                    <td className="py-3 px-4">
-                      <Badge status={u.active ? 'ACTIVE' : 'OUT_OF_SERVICE'}>
-                        {u.active ? 'Activo' : 'Inactivo'}
-                      </Badge>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => handleViewUser(u)}
-                          className="p-1 text-slate-400 hover:text-brand-500 transition-colors cursor-pointer"
-                          title="Ver detalles"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleEditUser(u)}
-                          className="p-1 text-slate-400 hover:text-brand-500 transition-colors cursor-pointer"
-                          title="Editar"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleToggleUserActive(u)}
-                          className={`p-1 text-slate-400 transition-colors cursor-pointer ${u.active ? 'hover:text-red-500' : 'hover:text-green-500'}`}
-                          title={u.active ? 'Inhabilitar colaborador' : 'Habilitar colaborador'}
-                        >
-                          {u.active ? <X className="w-4 h-4" /> : <Check className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {users.map((u) => {
+                  const userRole = roles.find((r) => r.id === u.role_id || (u.role_ids && u.role_ids.includes(r.id)));
+                  return (
+                    <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 group">
+                      <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200">
+                        {u.first_name} {u.last_name || ''}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">
+                        {u.email}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300 border border-brand-200">
+                          {userRole ? userRole.name : (u.is_owner ? 'Super Admin' : 'Colaborador')}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{u.phone || '—'}</td>
+                      <td className="py-3 px-4">
+                        {u.is_owner ? (
+                          <Badge variant="purple">Propietario / Owner</Badge>
+                        ) : (
+                          <Badge variant="info">Colaborador</Badge>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-slate-500">{formatDate(u.last_login)}</td>
+                      <td className="py-3 px-4">
+                        <Badge status={u.active ? 'ACTIVE' : 'OUT_OF_SERVICE'}>
+                          {u.active ? 'Activo' : 'Inactivo'}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => handleViewUser(u)}
+                            data-testid="user-view-btn"
+                            className="p-1 text-slate-400 hover:text-brand-500 transition-colors cursor-pointer"
+                            title="Ver detalles"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleEditUser(u)}
+                            data-testid="user-edit-btn"
+                            className="p-1 text-slate-400 hover:text-brand-500 transition-colors cursor-pointer"
+                            title="Editar"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleToggleUserActive(u)}
+                            data-testid="user-deactivate-btn"
+                            className={`p-1 text-slate-400 transition-colors cursor-pointer ${u.active ? 'hover:text-red-500' : 'hover:text-green-500'}`}
+                            title={u.active ? 'Inhabilitar colaborador' : 'Habilitar colaborador'}
+                          >
+                            {u.active ? <X className="w-4 h-4" /> : <Check className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -397,6 +470,13 @@ export const PersonnelPage: React.FC = () => {
       <Modal
         isOpen={isUserModalOpen}
         onClose={() => setIsUserModalOpen(false)}
+        dataTestId={
+          userModalMode === 'view'
+            ? 'user-view-modal'
+            : userModalMode === 'edit'
+            ? 'user-edit-modal'
+            : 'user-create-modal'
+        }
         title={
           userModalMode === 'view'
             ? 'Detalles del Colaborador'
@@ -419,6 +499,12 @@ export const PersonnelPage: React.FC = () => {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs border-t border-slate-200 dark:border-slate-700 pt-3">
+              <div>
+                <span className="block text-[10px] uppercase font-bold text-slate-400">Rol Asignado</span>
+                <span className="text-slate-700 dark:text-slate-300 font-semibold">
+                  {roles.find((r) => r.id === selectedUser.role_id || (selectedUser.role_ids && selectedUser.role_ids.includes(r.id)))?.name || 'Super Admin'}
+                </span>
+              </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-slate-400">Teléfono</span>
                 <span className="text-slate-700 dark:text-slate-300">{selectedUser.phone || '—'}</span>
@@ -484,12 +570,30 @@ export const PersonnelPage: React.FC = () => {
                 placeholder="••••••••"
               />
             )}
-            <Input
-              label="Teléfono Móvil"
-              value={userForm.phone}
-              onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
-              placeholder="+57 312 345 6789"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Rol y Permisos</label>
+                <select
+                  data-testid="user-form-role"
+                  value={userForm.role_id}
+                  onChange={(e) => setUserForm({ ...userForm, role_id: e.target.value })}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
+                >
+                  <option value="">Seleccionar Rol...</option>
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Input
+                label="Teléfono Móvil"
+                value={userForm.phone}
+                onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                placeholder="+57 312 345 6789"
+              />
+            </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="secondary" type="button" onClick={() => setIsUserModalOpen(false)}>
                 Cancelar
@@ -541,55 +645,12 @@ export const PersonnelPage: React.FC = () => {
       </Modal>
 
       {/* Modal Matriz de Permisos del Rol */}
-      {selectedRole && (
-        <Modal
-          isOpen={isPermModalOpen}
-          onClose={() => setIsPermModalOpen(false)}
-          title={`Matriz de Permisos: ${selectedRole.name}`}
-          size="lg"
-        >
-          <div className="space-y-4">
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">
-              <p className="font-bold text-slate-700 dark:text-slate-300">
-                Rol: <span className="font-mono text-brand-600 dark:text-brand-400">{selectedRole.code}</span>
-              </p>
-              <p className="text-slate-500 mt-0.5">{selectedRole.description}</p>
-            </div>
-
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-100 dark:bg-slate-850 font-semibold">
-                  <tr>
-                    <th className="py-2.5 px-3">Módulo / Permiso</th>
-                    <th className="py-2.5 px-3 text-center">Lectura</th>
-                    <th className="py-2.5 px-3 text-center">Escritura</th>
-                    <th className="py-2.5 px-3 text-center">Eliminación</th>
-                    <th className="py-2.5 px-3 text-center">Aprobación</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {rolePermissions.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">
-                        {p.code}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">{p.read ? '✅' : '—'}</td>
-                      <td className="py-2.5 px-3 text-center">{p.write ? '✅' : '—'}</td>
-                      <td className="py-2.5 px-3 text-center">{p.delete ? '✅' : '—'}</td>
-                      <td className="py-2.5 px-3 text-center">{p.approve ? '✅' : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex justify-end">
-              <Button variant="secondary" onClick={() => setIsPermModalOpen(false)}>
-                Cerrar
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      <PermissionMatrixModal
+        isOpen={isPermModalOpen}
+        onClose={() => setIsPermModalOpen(false)}
+        role={selectedRole}
+        onSaveSuccess={loadData}
+      />
     </div>
   );
 };

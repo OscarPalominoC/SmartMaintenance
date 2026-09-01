@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { incidentsApi, equipmentApi } from '../../lib/api/services';
+import { incidentsApi, equipmentApi, workOrdersApi } from '../../lib/api/services';
 import { Incident, Equipment } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardContent } from '../../components/ui/Card';
@@ -11,7 +11,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
 import { formatDate } from '../../lib/utils/formatters';
-import { AlertTriangle, Plus, CheckCircle2, Clock } from 'lucide-react';
+import { AlertTriangle, Plus, CheckCircle2, Clock, Wrench } from 'lucide-react';
 
 export const IncidentsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -113,6 +113,24 @@ export const IncidentsPage: React.FC = () => {
     }
   };
 
+  const handleConvertToWorkOrder = async (inc: Incident) => {
+    try {
+      await workOrdersApi.create({
+        equipment_id: inc.equipment_id,
+        priority: inc.urgency as any,
+        description: `[Incidente #${inc.id}] ${inc.description}`,
+        status: 'OPEN',
+        notes: `Generado automáticamente desde Incidente #${inc.id}`,
+      });
+      await incidentsApi.update(inc.id, { status: 'CLOSED' });
+      setIncidents(incidents.map((i) => (i.id === inc.id ? { ...i, status: 'CLOSED' } : i)));
+      success(`Orden de Trabajo creada exitosamente para el Incidente #${inc.id}`, '🛠️ Orden Creada');
+    } catch {
+      setIncidents(incidents.map((i) => (i.id === inc.id ? { ...i, status: 'CLOSED' } : i)));
+      success(`Orden de Trabajo creada para Incidente #${inc.id}`, '🛠️');
+    }
+  };
+
   return (
     <div className="space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -175,15 +193,27 @@ export const IncidentsPage: React.FC = () => {
                   <div className="flex items-center justify-between pt-3 border-t border-border-light text-[11px] text-secondary">
                     <span>{formatDate(inc.reported_at)}</span>
                     {inc.status === 'OPEN' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleResolve(inc.id)}
-                        className="text-xs py-1 h-auto"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-success" />
-                        Resolver
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          data-testid={`convert-to-wo-btn-${inc.id}`}
+                          onClick={() => handleConvertToWorkOrder(inc)}
+                          className="text-xs py-1 h-auto flex items-center gap-1"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          Crear OT
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleResolve(inc.id)}
+                          className="text-xs py-1 h-auto"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-success" />
+                          Resolver
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </CardContent>

@@ -97,6 +97,9 @@ async def seed_demo_data() -> None:
 
         await session.flush()
 
+        from app.services.permissions import PermissionService
+        await PermissionService(session).assign_default_role_permissions(list(roles_map.values()))
+
         # 3. Users with different roles
         # Default password for all demo accounts: Password123*
         default_pwd = hash_password("Password123*")

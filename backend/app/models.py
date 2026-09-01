@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     MetaData,
@@ -268,6 +269,9 @@ class WorkOrder(Base, TimestampedModel):
     scheduled_date: Mapped[datetime | None] = mapped_column(
         "fecha_programada", DateTime(timezone=True)
     )
+    estimated_hours: Mapped[float | None] = mapped_column(
+        "horas_estimadas", Float(), nullable=True
+    )
     start_date: Mapped[datetime | None] = mapped_column("fecha_inicio", DateTime(timezone=True))
     completion_date: Mapped[datetime | None] = mapped_column(
         "fecha_cierre", DateTime(timezone=True)
@@ -354,12 +358,14 @@ class Report(Base):
     company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
     user_id: Mapped[int | None] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
     type: Mapped[str | None] = mapped_column("tipo", String(50))
+    format: Mapped[str | None] = mapped_column("formato", String(10), default="PDF")
     start_date: Mapped[date | None] = mapped_column("fecha_inicio", Date())
     end_date: Mapped[date | None] = mapped_column("fecha_fin", Date())
     file_path: Mapped[str | None] = mapped_column("archivo", Text())
     generated_at: Mapped[datetime] = mapped_column(
         "fecha_generacion", DateTime(timezone=True), server_default=func.now()
     )
+
 
 
 class AuditLog(Base):
@@ -377,3 +383,17 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         "fecha", DateTime(timezone=True), server_default=func.now()
     )
+
+
+class Notification(Base, TimestampedModel):
+    """System notification for user."""
+
+    __tablename__ = "notificaciones"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    user_id: Mapped[int] = mapped_column("usuario_id", ForeignKey("usuarios.id"), index=True)
+    title: Mapped[str] = mapped_column("titulo", String(150))
+    message: Mapped[str] = mapped_column("mensaje", Text())
+    type: Mapped[str] = mapped_column("tipo", String(50), default="INFO")
+    read: Mapped[bool] = mapped_column("leido", Boolean, default=False)
+

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { alertsApi } from '../../lib/api/services';
 import { AlertNotification } from '../../types/domain';
 import { Card, CardContent } from '../../components/ui/Card';
@@ -11,6 +12,7 @@ import { Bell, AlertTriangle, Clock, Filter, Download, CheckCircle2, ShieldAlert
 
 export const AlertsPage: React.FC = () => {
   const { t } = useTranslation();
+  const location = useLocation();
   const [alerts, setAlerts] = useState<AlertNotification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -23,12 +25,12 @@ export const AlertsPage: React.FC = () => {
         const res = await alertsApi.getAll();
         setAlerts(res);
       } catch {
-        setAlerts([
+        const mockAlerts: AlertNotification[] = [
           {
             id: 1,
             title: 'CNC Lathe Unit A-12 - Spindle Bearing Failure',
             message: 'Critical machine shutdown detected. Down for 4h 12m. Immediate technician dispatch required.',
-            type: 'OVERDUE',
+            type: 'CRITICAL',
             scheduled_date: '2026-08-16',
             equipment_code: 'CNC-A12',
             equipment_name: 'CNC Lathe Unit A-12',
@@ -51,7 +53,8 @@ export const AlertsPage: React.FC = () => {
             equipment_code: 'PUMP-44A',
             equipment_name: 'Hydraulic Pump Unit 44A',
           },
-        ]);
+        ];
+        setAlerts(mockAlerts);
       } finally {
         setIsLoading(false);
       }
@@ -59,6 +62,16 @@ export const AlertsPage: React.FC = () => {
 
     loadAlerts();
   }, []);
+
+  useEffect(() => {
+    if (alerts.length > 0 && location.state && (location.state as any).selectedAlertId) {
+      const targetId = (location.state as any).selectedAlertId;
+      const found = alerts.find((a) => a.id === targetId);
+      if (found) {
+        setSelectedAlert(found);
+      }
+    }
+  }, [alerts, location.state]);
 
   const handleDismiss = (id: number) => {
     setAlerts(alerts.filter((a) => a.id !== id));

@@ -51,6 +51,12 @@ class CompanyService:
         Returns:
             Updated company entity.
         """
+        if not actor.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the company owner can update company profile",
+            )
+
         company = await self.get_company(actor)
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(company, field, value)

@@ -1,7 +1,7 @@
 export type EquipmentStatus = 'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE' | 'DECOMMISSIONED';
 export type Criticality = 'LOW' | 'MEDIUM' | 'HIGH';
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type WorkOrderStatus = 'OPEN' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type WorkOrderStatus = 'OPEN' | 'ASSIGNED' | 'IN_PROGRESS' | 'IN_REVIEW' | 'COMPLETED' | 'CANCELLED';
 export type CalendarStatus = 'PENDING' | 'OVERDUE' | 'COMPLETED';
 export type IncidentStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
 export type Urgency = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -32,6 +32,10 @@ export interface User {
   active: boolean;
   last_login: string | null;
   created_at: string;
+  role_id?: number;
+  role_ids?: number[];
+  roles?: Role[];
+  permissions?: Record<string, { read: boolean; write: boolean; delete: boolean; approve: boolean }>;
 }
 
 export interface Role {
@@ -54,10 +58,11 @@ export interface Permission {
   id: number;
   module_id: number;
   code: string;
-  read: boolean;
-  write: boolean;
-  delete: boolean;
-  approve: boolean;
+  read?: boolean;
+  write?: boolean;
+  delete?: boolean;
+  approve?: boolean;
+  name?: string;
 }
 
 export interface Category {
@@ -123,13 +128,14 @@ export interface WorkOrder {
   id: number;
   company_id: number;
   equipment_id: number;
-  maintenance_type_id?: number;
-  technician_id?: number;
-  requester_id?: number;
+  maintenance_type_id?: number | null;
+  technician_id?: number | null;
+  requester_id?: number | null;
   priority: Priority;
   status: WorkOrderStatus;
   description?: string;
   notes?: string | null;
+  estimated_hours?: number | null;
   created_at: string;
   scheduled_date?: string | null;
   start_date?: string | null;
@@ -181,11 +187,85 @@ export interface EquipmentHistory {
   incidents: Incident[];
 }
 
+export interface ReportGenerateRequest {
+  type: string;
+  format?: 'PDF' | 'XLSX' | 'CSV' | string;
+  equipment_ids?: number[];
+  start_date?: string;
+  end_date?: string;
+  sections?: string[];
+  include_charts?: boolean;
+}
+
+export interface EquipmentReportSummary {
+  id: number;
+  code: string;
+  name: string;
+  brand?: string | null;
+  model?: string | null;
+  location?: string | null;
+  status: string;
+  criticality: string;
+  last_maintenance_date?: string | null;
+  next_maintenance_date?: string | null;
+  work_orders_count: number;
+  incidents_count: number;
+}
+
+export interface ReportSummaryMetrics {
+  total_equipment: number;
+  active_equipment: number;
+  maintenance_equipment: number;
+  out_of_service_equipment: number;
+  total_work_orders: number;
+  completed_work_orders: number;
+  in_progress_work_orders: number;
+  open_work_orders: number;
+  overdue_work_orders: number;
+  preventive_count: number;
+  corrective_count: number;
+  total_incidents: number;
+  preventive_compliance_rate: number;
+  mttr_hours: number;
+}
+
+export interface ReportPreviewData {
+  company: {
+    id: number;
+    name: string;
+    nit: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+  };
+  period: {
+    start_date: string;
+    end_date: string;
+  };
+  generated_by: string;
+  selected_equipment_count: number;
+  equipment_summary: EquipmentReportSummary[];
+  summary_metrics: ReportSummaryMetrics;
+  trend_charts: {
+    by_type?: Array<{ label: string; value: number }>;
+    by_status?: Array<{ label: string; value: number }>;
+    incidents_by_equipment?: Array<{ label: string; value: number }>;
+    interventions_by_equipment?: Array<{ label: string; value: number }>;
+    compliance?: {
+      compliance_rate: number;
+      completed: number;
+      in_progress: number;
+      overdue: number;
+    };
+  };
+}
+
 export interface ReportItem {
   id: number;
   company_id: number;
   user_id: number;
   type: string;
+  format?: string;
   start_date?: string;
   end_date?: string;
   file_path: string;
@@ -195,11 +275,62 @@ export interface ReportItem {
 export interface DashboardMetrics {
   total_equipment: number;
   active_equipment: number;
+  operational_equipment?: number;
+  out_of_service_equipment?: number;
+  in_maintenance_equipment?: number;
   open_work_orders: number;
   in_progress_work_orders: number;
   completed_work_orders: number;
   open_incidents: number;
   overdue_maintenances: number;
+  upcoming_maintenances?: number;
+  preventive_compliance_rate?: number;
+  mttr_hours?: number;
+  top_failing_equipment?: Array<{
+    equipment_id: number;
+    code: string;
+    name: string;
+    incidents_count: number;
+  }>;
+  monthly_trends?: Array<{
+    name: string;
+    Completed: number;
+    Scheduled: number;
+  }>;
+}
+
+export interface NotificationItem {
+  id: number;
+  company_id: number;
+  user_id: number;
+  title: string;
+  message: string;
+  type: string;
+  read: boolean;
+  created_at: string;
+}
+
+export interface TechnicianWorkload {
+  user_id: number;
+  name: string;
+  email: string;
+  active_orders: number;
+  is_available: boolean;
+}
+
+export interface GlobalSearchItem {
+  id: number;
+  title: string;
+  subtitle?: string | null;
+  type: 'EQUIPMENT' | 'WORK_ORDER' | 'INCIDENT' | 'USER';
+  url: string;
+}
+
+export interface GlobalSearchResult {
+  equipments: GlobalSearchItem[];
+  work_orders: GlobalSearchItem[];
+  incidents: GlobalSearchItem[];
+  users: GlobalSearchItem[];
 }
 
 export interface AuditLog {
@@ -227,3 +358,4 @@ export interface AuthTokens {
   refresh_token: string;
   token_type: string;
 }
+

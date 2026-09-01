@@ -605,3 +605,298 @@ def test_automatic_audit_event_logging() -> None:
         actions = {l["action"] for l in logs}
         assert "LOGIN" in actions or "INSERT" in actions
 
+
+# --- 11. TDD: Report Download by Format ---
+
+
+def test_report_generate_with_format_pdf() -> None:
+    """TDD: POST /reports with format=PDF generates a report record with pdf file_path."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "reppdf@example.com", "PDF Corp")
+        headers = get_headers(tokens)
+
+        rep_res = client.post(
+            "/api/v1/reports",
+            headers=headers,
+            json={"type": "WORK_ORDERS_SUMMARY", "format": "PDF"},
+        )
+        assert rep_res.status_code == 201
+        data = rep_res.json()
+        assert data["type"] == "WORK_ORDERS_SUMMARY"
+        assert data["format"] == "PDF"
+        assert data["file_path"] is not None
+
+
+def test_report_generate_with_format_xlsx() -> None:
+    """TDD: POST /reports with format=XLSX generates a report with xlsx extension."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "repxlsx@example.com", "XLSX Corp")
+        headers = get_headers(tokens)
+
+        rep_res = client.post(
+            "/api/v1/reports",
+            headers=headers,
+            json={"type": "EQUIPMENT_CRITICALITY", "format": "XLSX"},
+        )
+        assert rep_res.status_code == 201
+        data = rep_res.json()
+        assert data["format"] == "XLSX"
+        assert data["file_path"] is not None
+
+
+def test_report_generate_with_format_csv() -> None:
+    """TDD: POST /reports with format=CSV generates a report with csv extension."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "repcsv@example.com", "CSV Corp")
+        headers = get_headers(tokens)
+
+        rep_res = client.post(
+            "/api/v1/reports",
+            headers=headers,
+            json={"type": "PREVENTIVE_COMPLIANCE", "format": "CSV"},
+        )
+        assert rep_res.status_code == 201
+        data = rep_res.json()
+        assert data["format"] == "CSV"
+        assert data["file_path"] is not None
+
+
+def test_report_download_endpoint() -> None:
+    """TDD: GET /reports/{id}/download returns file content with correct content-type."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "repdown@example.com", "Download Corp")
+        headers = get_headers(tokens)
+
+        # Create a report first
+        rep_res = client.post(
+            "/api/v1/reports",
+            headers=headers,
+            json={"type": "WORK_ORDERS_SUMMARY", "format": "PDF"},
+        )
+        assert rep_res.status_code == 201
+        report_id = rep_res.json()["id"]
+
+        # Download it
+        dl_res = client.get(f"/api/v1/reports/{report_id}/download", headers=headers)
+        assert dl_res.status_code == 200
+        assert "content-type" in dl_res.headers
+        assert "application/pdf" in dl_res.headers["content-type"]
+
+
+def test_report_download_xlsx_content_type() -> None:
+    """TDD: GET /reports/{id}/download returns Excel content-type for XLSX reports."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "repxlsxdl@example.com", "XLSX Download Corp")
+        headers = get_headers(tokens)
+
+        rep_res = client.post(
+            "/api/v1/reports",
+            headers=headers,
+            json={"type": "EQUIPMENT_CRITICALITY", "format": "XLSX"},
+        )
+        report_id = rep_res.json()["id"]
+
+        dl_res = client.get(f"/api/v1/reports/{report_id}/download", headers=headers)
+        assert dl_res.status_code == 200
+        content_type = dl_res.headers.get("content-type", "")
+        assert "spreadsheetml" in content_type or "excel" in content_type
+
+
+def test_report_download_csv_content_type() -> None:
+    """TDD: GET /reports/{id}/download returns text/csv for CSV reports."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "repcsvcl@example.com", "CSV Download Corp")
+        headers = get_headers(tokens)
+
+        rep_res = client.post(
+            "/api/v1/reports",
+            headers=headers,
+            json={"type": "PREVENTIVE_COMPLIANCE", "format": "CSV"},
+        )
+        report_id = rep_res.json()["id"]
+
+        dl_res = client.get(f"/api/v1/reports/{report_id}/download", headers=headers)
+        assert dl_res.status_code == 200
+        assert "text/csv" in dl_res.headers.get("content-type", "")
+
+
+# --- 12. TDD: User Deactivate Endpoint ---
+
+
+def test_user_deactivate_endpoint() -> None:
+    """TDD: PATCH /users/{id}/deactivate sets user.active=False and returns updated user."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "deacowner@example.com", "Deactivate Corp")
+        headers = get_headers(tokens)
+
+        # Create a regular user
+        new_user = client.post(
+            "/api/v1/users",
+            headers=headers,
+            json={
+                "first_name": "Tecnico",
+                "last_name": "Test",
+                "email": "tecnico.test@deactivate.com",
+                "password": "Password123!",
+            },
+        )
+        assert new_user.status_code == 201
+        user_id = new_user.json()["id"]
+
+        # Deactivate
+        deac_res = client.patch(f"/api/v1/users/{user_id}/deactivate", headers=headers)
+        assert deac_res.status_code == 200
+        assert deac_res.json()["active"] is False
+
+
+def test_deactivated_user_cannot_login() -> None:
+    """TDD: A deactivated user (active=False) gets 401 on login attempt."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "loginblock@example.com", "Block Corp")
+        headers = get_headers(tokens)
+
+        # Create user
+        new_user = client.post(
+            "/api/v1/users",
+            headers=headers,
+            json={
+                "first_name": "Blocked",
+                "last_name": "User",
+                "email": "blocked@block.com",
+                "password": "Password123!",
+            },
+        )
+        user_id = new_user.json()["id"]
+
+        # Deactivate user
+        client.patch(f"/api/v1/users/{user_id}/deactivate", headers=headers)
+
+        # Attempt login → must be rejected
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "blocked@block.com", "password": "Password123!"},
+        )
+        assert login_res.status_code == 401
+
+
+def test_owner_cannot_be_deactivated() -> None:
+    """TDD: The company owner cannot be deactivated via PATCH /users/{id}/deactivate."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "ownerblock@example.com", "Owner Block Corp")
+        headers = get_headers(tokens)
+
+        # Get owner ID from /me
+        me = client.get("/api/v1/auth/me", headers=headers)
+        owner_id = me.json()["id"]
+
+        # Attempt deactivate owner → must fail with 400
+        deac_res = client.patch(f"/api/v1/users/{owner_id}/deactivate", headers=headers)
+        assert deac_res.status_code == 400
+
+
+# --- 13. TDD: User Roles Assignment and Full Company Profile Tests ---
+
+
+def test_user_creation_with_role_assignment() -> None:
+    """TDD: Create user with role_id/role_ids and retrieve assigned roles."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "userroles@example.com", "Role Test Corp")
+        headers = get_headers(tokens)
+
+        # List roles to pick one
+        roles_res = client.get("/api/v1/roles", headers=headers)
+        assert roles_res.status_code == 200
+        roles = roles_res.json()
+        assert len(roles) > 0
+        tech_role_id = roles[0]["id"]
+
+        # Create user with role_id
+        new_user = client.post(
+            "/api/v1/users",
+            headers=headers,
+            json={
+                "first_name": "Tecnico",
+                "last_name": "Asignado",
+                "email": "tecnico.role@test.com",
+                "password": "Password123!",
+                "role_id": tech_role_id,
+            },
+        )
+        assert new_user.status_code == 201
+        user_data = new_user.json()
+        assert user_data["email"] == "tecnico.role@test.com"
+        assert tech_role_id in user_data.get("role_ids", [])
+
+
+def test_company_full_profile_update() -> None:
+    """TDD: Update company profile with NIT, address, phone, email, logo."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "compupdate@example.com", "Original Name")
+        headers = get_headers(tokens)
+
+        update_res = client.patch(
+            "/api/v1/companies/me",
+            headers=headers,
+            json={
+                "name": "Updated Corp",
+                "nit": "900.123.456-7",
+                "address": "Calle 100 #15-20, Bogotá",
+                "phone": "+57 300 123 4567",
+                "email": "contact@updatedcorp.com",
+                "logo": "https://example.com/logo.png",
+            },
+        )
+        assert update_res.status_code == 200
+        updated = update_res.json()
+        assert updated["name"] == "Updated Corp"
+        assert updated["nit"] == "900.123.456-7"
+        assert updated["address"] == "Calle 100 #15-20, Bogotá"
+        assert updated["phone"] == "+57 300 123 4567"
+        assert updated["email"] == "contact@updatedcorp.com"
+        assert updated["logo"] == "https://example.com/logo.png"
+
+
+def test_work_order_detailed_fields_flow() -> None:
+    """TDD: Work orders support maintenance_type_id, notes, start_date and completion_date."""
+    with TestClient(app) as client:
+        tokens = register_user(client, "wodetails@example.com", "WO Corp")
+        headers = get_headers(tokens)
+
+        # Create equipment
+        eq = client.post(
+            "/api/v1/equipment",
+            headers=headers,
+            json={
+                "code": "EQ-DET-01",
+                "name": "Torno CNC Detallado",
+                "serial_number": "SN-987654",
+                "acquisition_date": "2024-01-15",
+            },
+        )
+        eq_id = eq.json()["id"]
+
+        # Create maintenance type
+        mt = client.post(
+            "/api/v1/maintenance/types",
+            headers=headers,
+            json={"code": "MT_OVERHAUL", "name": "Overhaul General"},
+        )
+        mt_id = mt.json()["id"]
+
+        # Create work order with full fields
+        wo_res = client.post(
+            "/api/v1/work-orders",
+            headers=headers,
+            json={
+                "equipment_id": eq_id,
+                "maintenance_type_id": mt_id,
+                "priority": "HIGH",
+                "description": "Overhaul mayor de componentes",
+                "notes": "Requiere desmontaje de rodamientos y calibración",
+            },
+        )
+        assert wo_res.status_code == 201
+        wo_data = wo_res.json()
+        assert wo_data["maintenance_type_id"] == mt_id
+        assert wo_data["notes"] == "Requiere desmontaje de rodamientos y calibración"
+

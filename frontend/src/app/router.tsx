@@ -1,8 +1,10 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './providers/AuthProvider';
+import { usePermissions, PermissionAction } from '../lib/auth/usePermissions';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Spinner } from '../components/ui/FeedbackStates';
+import { Forbidden403Page } from '../components/common/Forbidden403Page';
 
 // Features / Pages
 import { LandingPage } from '../features/landing/LandingPage';
@@ -13,14 +15,30 @@ import { WorkOrdersPage } from '../features/maintenance/WorkOrdersPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { IncidentsPage } from '../features/incidents/IncidentsPage';
 import { PersonnelPage } from '../features/personnel/PersonnelPage';
+import { RolesPage } from '../features/roles/RolesPage';
 import { AlertsPage } from '../features/alerts/AlertsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { AuditPage } from '../features/audit/AuditPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { ProfilePage } from '../features/settings/ProfilePage';
+import { HelpCenterPage } from '../features/help/HelpCenterPage';
 
-// Protected Route Wrapper
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+interface ProtectedRouteProps {
+  children: React.ReactNode;
+  module?: string;
+  action?: PermissionAction;
+  ownerOnly?: boolean;
+}
+
+// Protected Route Wrapper with RBAC & 403 Forbidden Screen
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+  children,
+  module,
+  action = 'read',
+  ownerOnly = false,
+}) => {
   const { isAuthenticated, isLoading } = useAuth();
+  const { hasPermission, isOwner } = usePermissions();
 
   if (isLoading) {
     return (
@@ -34,10 +52,28 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     return <Navigate to="/login" replace />;
   }
 
+  // Owner only route protection
+  if (ownerOnly && !isOwner) {
+    return (
+      <AppLayout>
+        <Forbidden403Page />
+      </AppLayout>
+    );
+  }
+
+  // Module permission protection
+  if (module && !hasPermission(module, action)) {
+    return (
+      <AppLayout>
+        <Forbidden403Page />
+      </AppLayout>
+    );
+  }
+
   return <AppLayout>{children}</AppLayout>;
 };
 
-// Public Only Route Wrapper (redirect to dashboard if already logged in)
+// Public Only Route Wrapper
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
 
@@ -90,7 +126,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/equipment"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="EQUIPMENT" action="read">
             <EquipmentPage />
           </ProtectedRoute>
         }
@@ -98,7 +134,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/work-orders"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="WORK_ORDERS" action="read">
             <WorkOrdersPage />
           </ProtectedRoute>
         }
@@ -106,7 +142,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/calendar"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="MAINTENANCE" action="read">
             <CalendarPage />
           </ProtectedRoute>
         }
@@ -114,7 +150,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/incidents"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="INCIDENTS" action="read">
             <IncidentsPage />
           </ProtectedRoute>
         }
@@ -122,8 +158,16 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/personnel"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="USERS" action="read">
             <PersonnelPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/roles"
+        element={
+          <ProtectedRoute ownerOnly={true}>
+            <RolesPage />
           </ProtectedRoute>
         }
       />
@@ -138,7 +182,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/reports"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="REPORTS" action="read">
             <ReportsPage />
           </ProtectedRoute>
         }
@@ -146,7 +190,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/audit"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute ownerOnly={true}>
             <AuditPage />
           </ProtectedRoute>
         }
@@ -156,6 +200,22 @@ export const AppRouter: React.FC = () => {
         element={
           <ProtectedRoute>
             <SettingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <ProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/help"
+        element={
+          <ProtectedRoute>
+            <HelpCenterPage />
           </ProtectedRoute>
         }
       />

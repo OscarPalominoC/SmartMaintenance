@@ -1,0 +1,11 @@
+SmartMaintenance Lite — Reporte Operacional de Mantenimiento
+Empresa,CSV Download Corp
+NIT,NIT-repcsvcl@example.com
+Período,Histórico completo ~ 31/08/2026
+Generado Por,Admin User
+
+--- RESUMEN DE EQUIPOS INCLUIDOS ---
+Código,Nombre,Marca,Modelo,Ubicación,Criticidad,Estado,Último Mtto,Próximo Mtto,OTs,Incidencias
+
+--- ÓRDENES DE TRABAJO ---
+OT ID,Equipo Código,Equipo Nombre,Tipo,Prioridad,Estado,Técnico Responsable,Fecha Programada,Fecha Ejecución,Descripción
