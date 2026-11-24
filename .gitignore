@@ -3,6 +3,11 @@
 bower_components/
 backend/venv/
 */.env
+.env
+!.env.example
+backend/static/
+.claude/
+.agents/
 
 # Ignore build artifacts
 */dist/
@@ -29,3 +34,7 @@ yarn.lock
 
 */screens/
 */*/screens/
+# Root-level only: backend/docs and frontend/docs must stay tracked.
+/docs/
+/informe.md
+/plan_de_correcciones.md

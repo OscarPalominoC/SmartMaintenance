@@ -208,7 +208,7 @@ export const reportsApi = {
   download: async (id: number) => {
     const { tokenStorage } = await import('../auth/tokenStorage');
     const token = tokenStorage.getAccessToken();
-    const base = import.meta.env.VITE_API_URL || '/api/v1';
+    const { API_BASE_URL: base } = await import('./basePath');
     const res = await fetch(`${base}/reports/${id}/download`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });

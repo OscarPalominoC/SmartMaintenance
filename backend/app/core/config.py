@@ -1,8 +1,14 @@
 """Runtime settings."""
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEFAULT_CORS_ORIGINS = (
+    "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+)
 
 
 class Settings(BaseSettings):
@@ -14,7 +20,30 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 30
     jwt_refresh_token_expire_days: int = 7
 
+    # Deployment (C-20): comma-separated origins, reverse-proxy sub-path and SPA build.
+    cors_origins: str = _DEFAULT_CORS_ORIGINS
+    root_path: str = ""
+    static_dir: Path = Path(__file__).resolve().parents[2] / "static"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("root_path")
+    @classmethod
+    def _normalize_root_path(cls, value: str) -> str:
+        """Normalize to '' or '/segment' (leading slash, no trailing slash)."""
+        value = value.strip().strip("/")
+        return f"/{value}" if value else ""
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """
+        Return CORS origins as a clean list.
+
+        The wildcard "*" is discarded: combined with allow_credentials=True it
+        would let any site make authenticated cross-origin requests.
+        """
+        origins = (origin.strip().rstrip("/") for origin in self.cors_origins.split(","))
+        return [origin for origin in origins if origin and origin != "*"]
 
 
 @lru_cache

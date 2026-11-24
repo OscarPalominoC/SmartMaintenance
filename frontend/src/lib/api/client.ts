@@ -1,6 +1,7 @@
 import { tokenStorage } from '../auth/tokenStorage';
+import { API_BASE_URL } from './basePath';
 
-const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+const BASE_URL = API_BASE_URL;
 
 export class ApiError extends Error {
   status: number;

@@ -746,3 +746,13 @@ class AlertRead(BaseModel):
     equipment_name: str
 
 
+
+
+# --- Health Schemas ---
+
+
+class HealthStatus(BaseModel):
+    """Health probe response."""
+
+    status: str
+    database: str | None = None

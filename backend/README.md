@@ -120,10 +120,12 @@ backend/
 ├── tests/                          # Suite de pruebas unitarias y de integración
 ├── uploads/                        # Almacenamiento local de evidencias fotográficas
 ├── exports/                        # Directorio temporal de PDFs exportados
-├── requirements.txt                # Dependencias pip
-├── pyproject.toml                  # Configuración de herramientas
-└── Dockerfile                      # Imagen Docker de producción
+├── requirements.txt                # Dependencias de producción
+├── requirements-dev.txt            # + herramientas de prueba (pytest, ruff)
+└── pyproject.toml                  # Configuración de herramientas
 ```
+
+El `Dockerfile` y el `docker-compose.yml` están en la raíz del repositorio, no en `backend/`.
 
 ---
 
@@ -137,7 +139,7 @@ python -m venv venv
 
 ### 2. Instalar dependencias
 ```powershell
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ### 3. Configurar variables de entorno

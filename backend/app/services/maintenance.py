@@ -23,6 +23,12 @@ from app.schemas import (
     MaintenanceTypeCreate,
 )
 
+DEFAULT_MAINTENANCE_TYPES: tuple[tuple[str, str], ...] = (
+    ("PREVENTIVE", "Preventive"),
+    ("CORRECTIVE", "Corrective"),
+    ("SCHEDULED", "Scheduled"),
+)
+
 
 class MaintenanceService:
     """Business operations for maintenance types, plans, and calendar."""
@@ -41,6 +47,23 @@ class MaintenanceService:
         self.equipment = EquipmentRepository(session)
 
     # --- Maintenance Types Catalog ---
+
+    async def ensure_default_types(self) -> None:
+        """
+        Seed the base maintenance types catalog if missing (idempotent).
+
+        Replaces the INSERT that used to run from `Database SmartMaintenance.sql`
+        as a Docker init script, so fresh databases built by `create_all` get it too.
+        """
+        for code, name in DEFAULT_MAINTENANCE_TYPES:
+            if await self.types.by_code(code) is not None:
+                continue
+            try:
+                # SAVEPOINT: a concurrent worker may insert the same code first.
+                async with self.session.begin_nested():
+                    await self.types.add(MaintenanceType(code=code, name=name))
+            except IntegrityError:
+                continue  # already seeded by another process
 
     async def create_type(self, payload: MaintenanceTypeCreate) -> MaintenanceType:
         """

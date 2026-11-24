@@ -123,9 +123,9 @@ SmartMaintenance/
 │   ├── tests/                      # Suite de pruebas unitarias y de integración backend (pytest)
 │   ├── uploads/                    # Almacenamiento local de evidencias fotográficas
 │   ├── exports/                    # Reportes generados (PDFs exportados)
-│   ├── Dockerfile                  # Contenedor de producción backend
 │   ├── pyproject.toml              # Metadatos del proyecto y dependencias
-│   ├── requirements.txt            # Dependencias pip fijadas
+│   ├── requirements.txt            # Dependencias de producción
+│   ├── requirements-dev.txt        # + herramientas de prueba (pytest, ruff)
 │   └── README.md                   # Documentación operativa del Backend
 ├── frontend/                       # Aplicación SPA React + TypeScript
 │   ├── src/
@@ -148,7 +148,9 @@ SmartMaintenance/
 │   ├── package.json                # Scripts y dependencias frontend
 │   ├── vite.config.ts              # Configuración de compilación y servidor Vite
 │   └── README.md                   # Documentación operativa del Frontend
+├── Dockerfile                      # Imagen de producción (contexto: raíz del repositorio)
 ├── docker-compose.yml              # Orquestación completa (DB PostgreSQL + Backend API)
+├── .dockerignore                   # Exclusiones del contexto de construcción
 ├── LICENSE                         # Licencia del proyecto
 └── README.md                       # Documentación operativa general (este archivo)
 ```
@@ -178,7 +180,7 @@ cd SmartMaintenance
 cd backend
 python -m venv venv
 .\venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env
 python -m pytest   # Validar que todos los tests pasen
 uvicorn app.main:app --reload --port 8000
@@ -219,14 +221,23 @@ La aplicación web estará disponible en `http://localhost:5173` y la API en `ht
 
 ## Despliegue con Docker y Docker Compose
 
-El repositorio incluye soporte nativo para Docker Compose:
+El `Dockerfile` y el `docker-compose.yml` están en la raíz del repositorio. Ejecuta los comandos desde ahí, después de crear el `.env` a partir de `.env.example`. El compose exige `POSTGRES_PASSWORD` y `JWT_SECRET_KEY`, incluso para levantar solo la base de datos (`docker compose up -d db`).
+
+> **Migración desde el compose anterior (`backend/docker-compose.yml`):** el proyecto ahora se llama `smartmaintenance`, así que se crea un volumen nuevo y vacío, `smartmaintenance_postgres_data`. Para conservar los datos locales del volumen anterior `backend_postgres_data`:
+>
+> ```bash
+> docker volume create smartmaintenance_postgres_data
+> docker run --rm -v backend_postgres_data:/from -v smartmaintenance_postgres_data:/to alpine sh -c "cp -a /from/. /to/"
+> ```
+>
+> Después, usa en `.env` las mismas credenciales de PostgreSQL que tenía el compose anterior.
 
 ```bash
 # Levantar PostgreSQL 17 y la API Backend
 docker compose up --build -d
 
 # Ver logs de la aplicación
-docker compose logs -f api
+docker compose logs -f app
 ```
 
 ---
