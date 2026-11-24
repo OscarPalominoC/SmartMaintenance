@@ -1,0 +1,127 @@
+# SmartMaintenance Lite
+
+SaaS multi-tenant para gestionar mantenimiento de equipos: activos, planes preventivos, órdenes de trabajo (OT), incidentes, evidencias con cámara, firmas digitales y reportes PDF de confiabilidad (MTBF, MTTR, disponibilidad). Monorepo con `backend/` (API) y `frontend/` (SPA).
+
+Idioma de trabajo: español. La UI es bilingüe (es/en).
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Backend | Python 3.13, FastAPI, SQLAlchemy 2 async, Pydantic v2 + pydantic-settings, PyJWT (HS256), pwdlib[argon2], Alembic |
+| Base de datos | PostgreSQL 17 (asyncpg) en dev/prod · SQLite (aiosqlite) en tests |
+| Frontend | React 18, TypeScript, Vite 6, Tailwind CSS 3, react-router-dom v6, react-i18next, Recharts, lucide-react |
+| Pruebas | pytest + pytest-asyncio + httpx · Vitest + React Testing Library + jsdom |
+
+## Comandos
+
+Backend (desde `backend/`, PowerShell):
+
+```powershell
+python -m venv venv; .\venv\Scripts\activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000   # Swagger en /docs
+$env:PYTHONPATH="."; .\venv\Scripts\python -m pytest -v       # 76 pruebas
+ruff check app tests
+docker compose up -d db      # desde la RAÍZ: PostgreSQL local (Dockerfile y docker-compose.yml viven en la raíz)
+```
+
+Docker (desde la **raíz**; `Dockerfile`, `docker-compose.yml`, `.dockerignore` y `.env.example` viven ahí):
+
+```powershell
+Copy-Item .env.example .env       # editar POSTGRES_PASSWORD y JWT_SECRET_KEY
+docker compose up -d --build      # db + app (SPA + API en una sola imagen) en http://localhost:8000
+docker compose logs -f app
+```
+
+- **Una sola imagen (ADR-010):** la etapa Node compila el frontend y FastAPI lo sirve (`app/core/spa.py`) junto con la API. La SPA debe registrarse **después** de todos los routers.
+- **Subruta de producción:** `PUBLIC_BASE_PATH=/smartmaintenance/` y `ROOT_PATH=/smartmaintenance`. `PUBLIC_BASE_PATH` se fija al compilar el frontend, así que hay que reconstruir tras cambiarlo. El proxy del VPS recorta el prefijo.
+- **Sondas:** `/health/live` y `/health/ready` (verifica la BD). Los puertos se publican solo en `127.0.0.1`.
+
+Frontend (desde `frontend/`):
+
+```powershell
+npm install
+npm run dev      # http://localhost:3000, proxy /api -> http://127.0.0.1:8000
+npm test         # vitest run, 88 pruebas
+npm run build    # tsc && vite build
+```
+
+## Configuración
+
+- Backend: `backend/app/core/config.py` (`Settings`) lee variables de entorno o `backend/.env`: `DATABASE_URL`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`, `JWT_REFRESH_TOKEN_EXPIRE_DAYS`. Los valores por defecto son solo para desarrollo. Nunca subas `.env` ni secretos.
+- Los tests fijan `DATABASE_URL=sqlite+aiosqlite:///./test_smartmaintenance.db` en `tests/conftest.py`: todo el código de datos debe funcionar en PostgreSQL **y** en SQLite.
+- El esquema se crea en `lifespan` (`app/main.py`) con `create_all` más algunos `ALTER TABLE` ad hoc. Para cambios nuevos prefiere migraciones Alembic.
+- Frontend: la URL de la API se deriva de la `base` de Vite (`lib/api/basePath.ts`: `<base>/api/v1`); `VITE_API_URL` la sobreescribe. CORS por entorno con `CORS_ORIGINS` (por defecto `localhost:3000` y `localhost:5173`).
+- Alias TS/Vite: `@` → `frontend/src`.
+
+## Arquitectura
+
+**Backend** `backend/app/`: `api/<recurso>/router.py` → `services/<recurso>.py` → `repositories/<recurso>.py` → `models.py`. Los DTOs están en `schemas.py` y los enums en `enums.py`. Las dependencias (`SessionDep`, `CurrentUser`, `require_permission`, `require_owner`, `require_owner_or_admin`) están en `core/dependencies.py`. Todas las rutas van bajo `/api/v1`, salvo las sondas de infraestructura `/health`, `/health/live` y `/health/ready`, que van en la raíz por convención de Docker y monitores.
+
+**Frontend** `frontend/src/`:
+- `app/`: router con `ProtectedRoute` y providers (Auth, Theme, Toast).
+- `features/<dominio>/`: páginas.
+- `components/ui/`: primitivas.
+- `lib/api/`: `client.ts` (`apiClient` sobre fetch) y `services.ts`.
+- `lib/auth/`: `tokenStorage` y `usePermissions`.
+- `lib/i18n/locales/{es,en}.json`.
+- `types/domain.ts` y `test/`.
+
+**Diseño visual:** `backend/app/screens/smartmaintenance_lite/DESIGN.md` + `frontend/tailwind.config.js`. No introduzcas paletas ni estilos externos.
+
+## Reglas del proyecto (innegociables)
+
+1. **Multi-tenant:** toda consulta filtra por el `company_id` del usuario autenticado. Si el recurso pertenece a otra empresa, se responde 404.
+2. **RBAC en servidor:** los endpoints protegidos usan `require_permission(MODULO, accion)`. El frontend solo oculta acciones; la autoridad es el backend.
+   - Roles: `OWNER`, `ADMIN`, `WORKSHOP_MANAGER`, `SUPERVISOR`, `FIELD_TECHNICIAN`, `OPERATOR`, `EXTERNAL_CLIENT`.
+   - Módulos: `USERS`, `ROLES`, `EQUIPMENT`, `MAINTENANCE`, `WORK_ORDERS`, `INCIDENTS`, `REPORTS`, `SIGNATURES`.
+3. **Reglas de negocio:** las OT solo se asignan a técnicos o supervisores (nunca al `OWNER` ni a operadores). El perfil de empresa solo lo edita quien tenga `is_owner === true`. Flujo de OT: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED/CANCELLED`.
+   - **Evidencias:** de 1 a 10 fotos de inicio (`BEFORE`) y de 1 a 10 de fin (`AFTER`). El dispositivo envía la foto original y el servidor la convierte a WebP sin EXIF.
+   - **Solicitud de cierre:** solo el técnico asignado pasa la OT a `IN_REVIEW`, y solo si hay fotos de inicio y de fin.
+   - **Aprobación o rechazo:** solo `SUPERVISOR` o `WORKSHOP_MANAGER`, distinto del técnico asignado. Aprobar exige firma en pantalla y selfie, y deja la OT en `COMPLETED`; rechazar exige un motivo y la devuelve a `IN_PROGRESS`.
+   - Nunca se llega a `COMPLETED` por `PATCH` ni desde el Kanban.
+   - **Selfies:** visibles solo para `OWNER`, `ADMIN`, `SUPERVISOR` y `WORKSHOP_MANAGER`; se conservan indefinidamente.
+4. **Nada de SQL en routers.** La lógica va en `services` y el acceso a datos en `repositories`. Los endpoints declaran `response_model` y el tipo de retorno.
+5. **i18n total:** cero textos hardcodeados en JSX. Toda clave nueva se agrega en `es.json` **y** `en.json`.
+6. **El frontend llama a la API solo vía `lib/api/services.ts`.** Si cambia la forma de una respuesta, actualiza en el mismo cambio `schemas.py`, `types/domain.ts`, `services.ts` y las pruebas.
+7. **TDD:** escribe la prueba primero. No dejes en rojo las suites (76 backend / 88 frontend). Todo endpoint nuevo prueba: caso feliz, 401, 403 por rol, 404 de otra empresa y 422.
+8. **Reportes y descargas** (PDF): requieren permiso `REPORTS`, filtro por tenant, nombre de archivo generado por el servidor y registro en auditoría.
+
+## Deuda técnica conocida (no empeorar)
+
+- Los tokens JWT se guardan en `localStorage` (`lib/auth/tokenStorage.ts`). El objetivo es un refresh token en cookie HttpOnly y el access token en memoria; ese cambio debe coordinarse entre backend y frontend.
+- Hay muchos textos de UI hardcodeados, sin `t()`.
+- `lib/utils/formatters.ts` fija el locale `es-CO` aunque la UI esté en inglés.
+- Los listados devuelven arrays planos sin paginación. Los errores usan `HTTPException.detail`; RFC 7807 queda como objetivo y debe conservar `detail`.
+- Hay `ALTER TABLE` con f-strings en `main.py`; solo interpolan constantes, pero conviene migrarlos a Alembic.
+
+## Skills del proyecto (`.claude/skills/`)
+
+Usa la skill correspondiente **antes** de escribir o auditar código del área:
+
+| Skill | Cuándo usarla |
+|---|---|
+| `backend-python-engineer` | Endpoints, schemas, modelos, repositorios, services, auth JWT y pruebas pytest. Contiene `references/convenciones-api.md` (estado actual vs objetivo). |
+| `frontend-react-engineer` | Vistas, componentes, consumo de API, guardas RBAC, i18n y pruebas Vitest. |
+| `blindaje-codigo-seguridad` | Cambios en auth, permisos, subida de evidencias o firmas, descargas, CORS, Docker; y auditorías de seguridad. |
+| `kpi-dashboard-architect` | Dashboards por rol (`features/dashboard/`), KPIs de confiabilidad, `/api/v1/reports/dashboard` y reportes PDF. |
+| `ux-ui-qol-auditor` | Mejoras de UX: formularios, tablas, modales, flujos del técnico en campo; auditorías QoL/WCAG. |
+| `software-architect-documenter` | Documentación técnica: requisitos, C4, ADRs, STRIDE, RTM. Primero actualiza los documentos existentes (`backend/docs/`, `frontend/docs/`, `Historias de usuario.md`, `SmartMaintenance Backend Plan.md`, README). |
+
+Validadores de las skills (ejecutar antes de entregar):
+
+```powershell
+# desde backend/
+python ..\.claude\skills\backend-python-engineer\scripts\validar_api_conventions.py --path app/
+# desde frontend/
+python ..\.claude\skills\frontend-react-engineer\scripts\validar_frontend_react.py --path src/
+python ..\.claude\skills\ux-ui-qol-auditor\scripts\validar_qol_frontend.py --dir src/components/
+# desde la raíz
+python .claude\skills\blindaje-codigo-seguridad\scripts\auditar_codigo_seguridad.py --path backend/app
+```
+
+## Git
+
+- Rama principal: `main`. Commits con prefijos convencionales (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`).
+- No subas `venv/`, `node_modules/`, `dist/`, `.env`, bases SQLite locales ni capturas de `screens/`.
