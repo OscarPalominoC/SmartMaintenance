@@ -29,6 +29,7 @@ import { cn } from '../../lib/utils/formatters';
 import { GlobalSearchModal } from '../common/GlobalSearchModal';
 import { ContextualHelpDrawer } from '../../features/help/components/ContextualHelpDrawer';
 import { notificationsApi } from '../../lib/api/services';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { NotificationItem } from '../../types/domain';
 
 export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
@@ -42,16 +43,15 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const showApiError = useApiErrorToast();
 
   const loadNotifications = async () => {
     try {
       const res = await notificationsApi.getAll();
       setNotifications(res);
-    } catch {
-      setNotifications([
-        { id: 1, company_id: 1, user_id: 1, title: 'OT #1 Asignada', message: 'Se le ha asignado una nueva orden de trabajo', type: 'WORK_ORDER', read: false, created_at: new Date().toISOString() },
-        { id: 2, company_id: 1, user_id: 1, title: 'Alerta Crítica Motor', message: 'Vibración excesiva detectada en Molino A', type: 'ALERT', read: false, created_at: new Date().toISOString() },
-      ]);
+    } catch (err) {
+      // No invented notifications (C-05). The bell stays empty; the reason is logged.
+      console.error('Notifications could not be loaded', err);
     }
   };
 
@@ -297,8 +297,10 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                           onClick={async () => {
                             try {
                               await notificationsApi.markRead(item.id);
-                              setNotifications(notifications.map(n => n.id === item.id ? { ...n, read: true } : n));
-                            } catch { }
+                              setNotifications((prev) => prev.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
+                            } catch (err) {
+                          showApiError(err);
+                        }
                             setNotifOpen(false);
                             if (item.type === 'WORK_ORDER') navigate('/work-orders');
                             else if (item.type === 'INCIDENT') navigate('/alerts');
@@ -327,8 +329,10 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                       onClick={async () => {
                         try {
                           await notificationsApi.markAllRead();
-                          setNotifications(notifications.map(n => ({ ...n, read: true })));
-                        } catch { }
+                          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                        } catch (err) {
+                              showApiError(err);
+                            }
                       }}
                       data-testid="notification-mark-all-btn"
                       className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-primary hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"

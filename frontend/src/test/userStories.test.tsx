@@ -20,6 +20,7 @@ import { AuditPage } from '../features/audit/AuditPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { AppLayout } from '../components/layout/AppLayout';
 import { mockOwnerSession } from './fixtures/authSession';
+import { mockSampleApi } from './fixtures/sampleApi';
 
 // Spies installed by mockOwnerSession must not leak between tests.
 afterEach(() => vi.restoreAllMocks());
@@ -27,6 +28,7 @@ afterEach(() => vi.restoreAllMocks());
 // Helper wrapper for full provider tree
 const renderWithProviders = (component: React.ReactNode) => {
   mockOwnerSession();
+  mockSampleApi();
   return render(
     <ThemeProvider>
       <AuthProvider>
@@ -116,8 +118,8 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
 describe('TDD-001: Dashboard — alertas críticas abren modal de detalle', () => {
   it('click en alerta crítica abre modal con data-testid="alert-detail-modal"', async () => {
     renderWithProviders(<DashboardPage />);
-    // Buscar el primer item de alerta clickable en el dashboard
-    const alerts = screen.getAllByTestId('critical-alert-item');
+    // Alerts come from the (mocked) incidents API, so they appear asynchronously (C-05)
+    const alerts = await screen.findAllByTestId('critical-alert-item');
     expect(alerts.length).toBeGreaterThan(0);
     fireEvent.click(alerts[0]);
     await waitFor(() => {
@@ -127,7 +129,7 @@ describe('TDD-001: Dashboard — alertas críticas abren modal de detalle', () =
 
   it('el modal de alerta muestra título, descripción y botones de acción', async () => {
     renderWithProviders(<DashboardPage />);
-    const alerts = screen.getAllByTestId('critical-alert-item');
+    const alerts = await screen.findAllByTestId('critical-alert-item');
     fireEvent.click(alerts[0]);
     await waitFor(() => {
       expect(screen.getByTestId('alert-detail-modal')).toBeInTheDocument();
@@ -285,9 +287,10 @@ describe('TDD-010: Reports — modal de generar reporte incluye campo de formato
 });
 
 describe('TDD-011: Reports — KPIs cargados del backend (no hardcodeados)', () => {
-  it('ReportsPage renderiza los KPI cards con data-testid', () => {
+  it('ReportsPage renderiza los KPI cards con data-testid', async () => {
     renderWithProviders(<ReportsPage />);
-    expect(screen.getByTestId('kpi-total-equipment')).toBeInTheDocument();
+    // KPI cards render once the (mocked) metrics arrive; zeros are never shown as data (C-05).
+    expect(await screen.findByTestId('kpi-total-equipment')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-active-equipment')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-pending-maintenance')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-completed-wo')).toBeInTheDocument();

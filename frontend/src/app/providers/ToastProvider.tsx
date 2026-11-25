@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
@@ -42,13 +42,16 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [removeToast]
   );
 
-  const success = (message: string, title?: string) => addToast({ type: 'success', message, title });
-  const error = (message: string, title?: string) => addToast({ type: 'error', message, title });
-  const info = (message: string, title?: string) => addToast({ type: 'info', message, title });
-  const warning = (message: string, title?: string) => addToast({ type: 'warning', message, title });
+  // Stable identities: consumers use these in effect/callback dependencies
+  // (an unstable `error` re-ran data loads every time a toast was shown).
+  const success = useCallback((message: string, title?: string) => addToast({ type: 'success', message, title }), [addToast]);
+  const error = useCallback((message: string, title?: string) => addToast({ type: 'error', message, title }), [addToast]);
+  const info = useCallback((message: string, title?: string) => addToast({ type: 'info', message, title }), [addToast]);
+  const warning = useCallback((message: string, title?: string) => addToast({ type: 'warning', message, title }), [addToast]);
+  const value = useMemo(() => ({ toast: addToast, success, error, info, warning }), [addToast, success, error, info, warning]);
 
   return (
-    <ToastContext.Provider value={{ toast: addToast, success, error, info, warning }}>
+    <ToastContext.Provider value={value}>
       {children}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none p-4">
         {toasts.map((t) => (

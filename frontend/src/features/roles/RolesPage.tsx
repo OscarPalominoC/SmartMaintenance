@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Shield, Plus, Edit2, Trash2, CheckSquare, Square, Loader2, X } from 'lucide-react';
 import { useToast } from '../../app/providers/ToastProvider';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
+import { ErrorState } from '../../components/ui/FeedbackStates';
 import { rolesApi, permissionsApi } from '../../lib/api/services';
 import { Role, Permission, PermissionModule } from '../../types/domain';
 import { PermissionMatrixModal } from './components/PermissionMatrixModal';
@@ -9,6 +11,8 @@ import { PermissionMatrixModal } from './components/PermissionMatrixModal';
 export const RolesPage: React.FC = () => {
   const { t } = useTranslation();
   const { success, error: toastError } = useToast();
+  const showApiError = useApiErrorToast();
+  const [loadError, setLoadError] = useState(false);
 
   const [roles, setRoles] = useState<Role[]>([]);
   const [modules, setModules] = useState<PermissionModule[]>([]);
@@ -31,62 +35,23 @@ export const RolesPage: React.FC = () => {
   const [selectedPermIds, setSelectedPermIds] = useState<number[]>([]);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
+  // Real catalog only (C-05): invented module/permission ids could be saved to a role.
   const loadData = async () => {
-    try {
-      setIsLoading(true);
-      const [rolesRes, modulesRes, permsRes] = await Promise.all([
-        rolesApi.getAll(),
-        permissionsApi.getModules(),
-        permissionsApi.getAll(),
-      ]);
-      setRoles(rolesRes);
-      if (modulesRes && modulesRes.length > 0) {
-        setModules(modulesRes);
-      } else {
-        setModules([
-          { id: 1, code: 'USERS', name: 'Gestión de Usuarios y Personal' },
-          { id: 2, code: 'ROLES', name: 'Gestión de Roles y Permisos' },
-          { id: 3, code: 'EQUIPMENT', name: 'Inventario y Fichas Técnicas' },
-          { id: 4, code: 'MAINTENANCE', name: 'Planes y Calendario Preventivo' },
-          { id: 5, code: 'WORK_ORDERS', name: 'Órdenes de Trabajo y Evidencias' },
-          { id: 6, code: 'REPORTS', name: 'Métricas, KPIs y Reportes' },
-          { id: 7, code: 'INCIDENTS', name: 'Gestión de Incidentes y Fallas' },
-          { id: 8, code: 'SIGNATURES', name: 'Firmas Digitales de Aprobación' },
-        ]);
-      }
-
-      if (permsRes && permsRes.length > 0) {
-        setPermissions(permsRes);
-      } else {
-        const fallbackPerms: Permission[] = [];
-        const mods = [
-          { id: 1, code: 'USERS' },
-          { id: 2, code: 'ROLES' },
-          { id: 3, code: 'EQUIPMENT' },
-          { id: 4, code: 'MAINTENANCE' },
-          { id: 5, code: 'WORK_ORDERS' },
-          { id: 6, code: 'REPORTS' },
-          { id: 7, code: 'INCIDENTS' },
-          { id: 8, code: 'SIGNATURES' },
-        ];
-        let pId = 1;
-        mods.forEach((m) => {
-          ['READ', 'WRITE', 'DELETE', 'APPROVE'].forEach((act) => {
-            fallbackPerms.push({
-              id: pId++,
-              module_id: m.id,
-              code: `${m.code}_${act}`,
-              name: `${act} en ${m.code}`,
-            });
-          });
-        });
-        setPermissions(fallbackPerms);
-      }
-    } catch {
-      toastError(t('rolesPage.messages.loadError'));
-    } finally {
-      setIsLoading(false);
-    }
+    setIsLoading(true);
+    setLoadError(false);
+    // Independent requests: a catalog failure must not hide roles that loaded.
+    const [rolesRes, modulesRes, permsRes] = await Promise.allSettled([
+      rolesApi.getAll(),
+      permissionsApi.getModules(),
+      permissionsApi.getAll(),
+    ]);
+    if (rolesRes.status === 'fulfilled') setRoles(rolesRes.value);
+    else setLoadError(true);
+    if (modulesRes.status === 'fulfilled') setModules(modulesRes.value);
+    if (permsRes.status === 'fulfilled') setPermissions(permsRes.value);
+    const failure = firstRejection([rolesRes, modulesRes, permsRes]);
+    if (failure) showApiError(failure);
+    setIsLoading(false);
   };
 
   useEffect(() => {
@@ -122,8 +87,11 @@ export const RolesPage: React.FC = () => {
     try {
       const assigned = await rolesApi.getPermissions(role.id);
       setSelectedPermIds(assigned.map((p: Permission) => p.id));
-    } catch {
-      setSelectedPermIds([]);
+    } catch (err) {
+      // Never open the editor with an empty selection: saving it would wipe the
+      // role's real permissions (C-05).
+      showApiError(err);
+      return;
     }
     setModalOpen(true);
   };
@@ -141,8 +109,8 @@ export const RolesPage: React.FC = () => {
       await rolesApi.delete(role.id);
       success(t('rolesPage.messages.deleted'));
       loadData();
-    } catch (err: any) {
-      toastError(err?.message || t('rolesPage.messages.loadError'));
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -189,8 +157,8 @@ export const RolesPage: React.FC = () => {
       );
       setModalOpen(false);
       loadData();
-    } catch (err: any) {
-      toastError(err?.message || t('rolesPage.messages.saveError'));
+    } catch (err) {
+      showApiError(err);
     } finally {
       setIsSaving(false);
     }
@@ -230,6 +198,10 @@ export const RolesPage: React.FC = () => {
         {isLoading ? (
           <div className="p-12 flex justify-center items-center">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          </div>
+        ) : loadError ? (
+          <div className="p-6">
+            <ErrorState onRetry={loadData} />
           </div>
         ) : (
           <div className="overflow-x-auto">

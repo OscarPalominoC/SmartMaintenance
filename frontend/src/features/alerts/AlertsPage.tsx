@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { alertsApi } from '../../lib/api/services';
@@ -6,7 +6,8 @@ import { AlertNotification } from '../../types/domain';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { Modal } from '../../components/ui/Modal';
 import { Bell, AlertTriangle, Clock, Filter, Download, CheckCircle2, ShieldAlert } from 'lucide-react';
 
@@ -18,50 +19,26 @@ export const AlertsPage: React.FC = () => {
 
   const [selectedAlert, setSelectedAlert] = useState<AlertNotification | null>(null);
 
-  useEffect(() => {
-    const loadAlerts = async () => {
-      setIsLoading(true);
-      try {
-        const res = await alertsApi.getAll();
-        setAlerts(res);
-      } catch {
-        const mockAlerts: AlertNotification[] = [
-          {
-            id: 1,
-            title: 'CNC Lathe Unit A-12 - Spindle Bearing Failure',
-            message: 'Critical machine shutdown detected. Down for 4h 12m. Immediate technician dispatch required.',
-            type: 'CRITICAL',
-            scheduled_date: '2026-08-16',
-            equipment_code: 'CNC-A12',
-            equipment_name: 'CNC Lathe Unit A-12',
-          },
-          {
-            id: 2,
-            title: 'Main Conveyor Line 2 - Motor Overheat Trip',
-            message: 'Temperature exceeded safety limits. Operational downtime: 1h 45m.',
-            type: 'OVERDUE',
-            scheduled_date: '2026-08-16',
-            equipment_code: 'CNV-002',
-            equipment_name: 'Main Conveyor Line 2',
-          },
-          {
-            id: 3,
-            title: 'PUMP-44A - Quarterly Lubrication Overdue',
-            message: 'Scheduled preventive maintenance is overdue by 14 days.',
-            type: 'UPCOMING',
-            scheduled_date: '2026-08-02',
-            equipment_code: 'PUMP-44A',
-            equipment_name: 'Hydraulic Pump Unit 44A',
-          },
-        ];
-        setAlerts(mockAlerts);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
 
+  // No invented alerts (C-05): real list, empty state or an error with retry.
+  const loadAlerts = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    try {
+      setAlerts(await alertsApi.getAll());
+    } catch (err) {
+      setLoadError(true);
+      showApiError(err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showApiError]);
+
+  useEffect(() => {
     loadAlerts();
-  }, []);
+  }, [loadAlerts]);
 
   useEffect(() => {
     if (alerts.length > 0 && location.state && (location.state as any).selectedAlertId) {
@@ -111,6 +88,8 @@ export const AlertsPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadAlerts} />
       ) : alerts.length === 0 ? (
         <EmptyState title={t('common.noData')} emoji="✅" />
       ) : (

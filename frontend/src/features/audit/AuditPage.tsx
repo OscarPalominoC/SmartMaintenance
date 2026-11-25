@@ -1,39 +1,39 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { auditApi } from '../../lib/api/services';
 import { AuditLog } from '../../types/domain';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDateTime } from '../../lib/utils/formatters';
 import { ShieldCheck, Download, Search } from 'lucide-react';
 
 export const AuditPage: React.FC = () => {
   const { t } = useTranslation();
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    const loadAudit = async () => {
-      setIsLoading(true);
-      try {
-        const res = await auditApi.getAll(100);
-        setLogs(res);
-      } catch {
-        setLogs([
-          { id: 105, user_id: 1, table_name: 'usuarios', record_id: 2, action: 'INSERT', ip: '192.168.1.100', created_at: '2026-08-16T19:00:00' },
-          { id: 106, user_id: 2, table_name: 'ordenes_trabajo', record_id: 10, action: 'UPDATE', ip: '192.168.1.102', created_at: '2026-08-16T19:25:00' },
-          { id: 107, user_id: 1, table_name: 'auth', record_id: 1, action: 'LOGIN', ip: '192.168.1.100', created_at: '2026-08-16T19:40:00' },
-        ]);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const loadLogs = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    try {
+      setLogs(await auditApi.getAll(100));
+    } catch (err) {
+      setLoadError(true);
+      showApiError(err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showApiError]);
 
-    loadAudit();
-  }, []);
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
 
   const filteredLogs = logs.filter(
     (l) =>
@@ -76,6 +76,8 @@ export const AuditPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadLogs} />
       ) : filteredLogs.length === 0 ? (
         <EmptyState title={t('common.noData')} emoji="🛡️" />
       ) : (

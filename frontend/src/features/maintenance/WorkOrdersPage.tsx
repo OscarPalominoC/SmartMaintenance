@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { workOrdersApi, equipmentApi, usersApi, maintenanceApi } from '../../lib/api/services';
 import {
@@ -33,7 +33,8 @@ import {
   List,
   RefreshCw,
 } from 'lucide-react';
-import { Spinner } from '../../components/ui/FeedbackStates';
+import { Spinner, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { SignaturePad } from '../../components/forms/SignaturePad';
@@ -89,6 +90,10 @@ export const WorkOrdersPage: React.FC = () => {
   const [technicians, setTechnicians] = useState<User[]>([]);
   const [maintTypes, setMaintTypes] = useState<MaintenanceType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
+  // Id of the order whose details were requested last (guards against out-of-order responses).
+  const viewRequestRef = useRef<number | null>(null);
 
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
@@ -134,67 +139,37 @@ export const WorkOrdersPage: React.FC = () => {
     scheduled_date: '',
   });
 
+  // No invented data (C-05): real lists, empty states or an error with retry.
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    const [woRes, eqRes, techRes, mtRes] = await Promise.allSettled([
+      workOrdersApi.getAll(),
+      equipmentApi.getAll(),
+      usersApi.getAll(),
+      maintenanceApi.getTypes(),
+    ]);
+
+    if (woRes.status === 'fulfilled') setWorkOrders(woRes.value);
+    else setLoadError(true);
+    if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
+    if (techRes.status === 'fulfilled') {
+      setUsersList(techRes.value);
+      // Business rule: only maintenance technicians/supervisors are assignable (never all users).
+      setTechnicians(techRes.value.filter(isMaintenanceTechnician));
+    }
+    if (mtRes.status === 'fulfilled') setMaintTypes(mtRes.value);
+
+    // The user list is optional: roles without USERS:read get 403 -> treat as empty, no toast.
+    const failures = [woRes, eqRes, mtRes, ...(techRes.status === 'rejected' && isForbidden(techRes.reason) ? [] : [techRes])];
+    const failure = firstRejection(failures);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
+
   useEffect(() => {
-    const loadData = async () => {
-      setIsLoading(true);
-      try {
-        const [woRes, eqRes, techRes, mtRes] = await Promise.allSettled([
-          workOrdersApi.getAll(),
-          equipmentApi.getAll(),
-          usersApi.getAll(),
-          maintenanceApi.getTypes(),
-        ]);
-
-        if (woRes.status === 'fulfilled' && woRes.value.length > 0) {
-          setWorkOrders(woRes.value);
-        } else {
-          setWorkOrders([
-            { id: 1, company_id: 1, equipment_id: 1, maintenance_type_id: 1, technician_id: 4, priority: 'HIGH', status: 'IN_PROGRESS', description: 'Reemplazo preventivo de filtros y verificación de ejes', notes: 'Revisión periódica requerida', created_at: '', scheduled_date: '2026-08-20' },
-            { id: 2, company_id: 1, equipment_id: 2, maintenance_type_id: 2, technician_id: 4, priority: 'CRITICAL', status: 'ASSIGNED', description: 'Sobrecalentamiento excesivo de motor y vibración', notes: 'Posible daño en devanados', created_at: '', scheduled_date: '2026-08-18' },
-            { id: 3, company_id: 1, equipment_id: 3, maintenance_type_id: 1, priority: 'HIGH', status: 'OPEN', description: 'Fuga de refrigerante detectada en torre', notes: 'Verificar sellos mecánicos', created_at: '', scheduled_date: '2026-08-19' },
-          ]);
-        }
-
-        if (eqRes.status === 'fulfilled' && eqRes.value.length > 0) {
-          setEquipmentList(eqRes.value);
-        } else {
-          setEquipmentList([
-            { id: 1, code: 'MAC-001', name: 'Haas VF-2SS', status: 'ACTIVE', criticality: 'HIGH', company_id: 1, created_at: '' },
-            { id: 2, code: 'CNV-102', name: 'Banda Transportadora Principal C2', status: 'MAINTENANCE', criticality: 'HIGH', company_id: 1, created_at: '' },
-            { id: 3, code: 'HVAC-01', name: 'Torre de Enfriamiento Central', status: 'ACTIVE', criticality: 'MEDIUM', company_id: 1, created_at: '' },
-          ]);
-        }
-
-        const allUsers: User[] = (techRes.status === 'fulfilled' && techRes.value.length > 0)
-          ? techRes.value
-          : [
-            { id: 1, first_name: 'Carlos', last_name: 'Gómez', email: 'carlos.gomez@indmetal.com', is_owner: true, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 1, company_id: 1, code: 'OWNER', name: 'Propietario', system: true, active: true }] },
-            { id: 2, first_name: 'Roberto', last_name: 'Sánchez', email: 'jefe.taller@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 3, company_id: 1, code: 'WORKSHOP_MANAGER', name: 'Jefe de Taller / Mantenimiento', system: true, active: true }] },
-            { id: 3, first_name: 'Diana', last_name: 'Restrepo', email: 'supervisor@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 4, company_id: 1, code: 'SUPERVISOR', name: 'Supervisor de Planta', system: true, active: true }] },
-            { id: 4, first_name: 'Mateo', last_name: 'Hernández', email: 'tecnico1@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 5, company_id: 1, code: 'FIELD_TECHNICIAN', name: 'Técnico de Mantenimiento', system: true, active: true }] },
-            { id: 5, first_name: 'Juan', last_name: 'Pérez', email: 'operario1@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 6, company_id: 1, code: 'OPERATOR', name: 'Operario de Maquinaria', system: true, active: true }] },
-          ];
-
-        setUsersList(allUsers);
-        const onlyTechs = allUsers.filter(isMaintenanceTechnician);
-        setTechnicians(onlyTechs.length > 0 ? onlyTechs : allUsers);
-
-        if (mtRes.status === 'fulfilled' && mtRes.value.length > 0) {
-          setMaintTypes(mtRes.value);
-        } else {
-          setMaintTypes([
-            { id: 1, code: 'PREV', name: 'Mantenimiento Preventivo' },
-            { id: 2, code: 'CORR', name: 'Mantenimiento Correctivo' },
-            { id: 3, code: 'PRED', name: 'Mantenimiento Predictivo' },
-          ]);
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     loadData();
-  }, []);
+  }, [loadData]);
 
   const filtered = workOrders.filter((wo) => {
     if (statusFilter && wo.status !== statusFilter) return false;
@@ -226,29 +201,23 @@ export const WorkOrdersPage: React.FC = () => {
     setIsModalOpen(true);
     setIsSigning(false);
 
-    // Fetch related activities, evidences and signatures
-    try {
-      const [acts, evs, sigs] = await Promise.allSettled([
-        workOrdersApi.getActivities(wo.id),
-        workOrdersApi.getEvidences(wo.id),
-        workOrdersApi.getSignatures(wo.id),
-      ]);
-      if (acts.status === 'fulfilled') setActivities(acts.value);
-      else setActivities([
-        { id: 1, order_id: wo.id, description: 'Inspeccionar conexiones eléctricas y térmicas', completed: true, date: '2026-08-20' },
-        { id: 2, order_id: wo.id, description: 'Limpiar filtros de admisión y sustituir junta tórica', completed: false, date: null },
-      ]);
-
-      if (evs.status === 'fulfilled') setEvidences(evs.value);
-      else setEvidences([
-        { id: 1, order_id: wo.id, user_id: 1, file_path: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80', description: 'Estado inicial del rotor', uploaded_at: '2026-08-20' },
-      ]);
-
-      if (sigs.status === 'fulfilled') setSignatures(sigs.value);
-      else setSignatures([]);
-    } catch {
-      // Fallback defaults
-    }
+    // Fetch related activities, evidences and signatures (no invented records on failure).
+    viewRequestRef.current = wo.id;
+    setActivities([]);
+    setEvidences([]);
+    setSignatures([]);
+    const [acts, evs, sigs] = await Promise.allSettled([
+      workOrdersApi.getActivities(wo.id),
+      workOrdersApi.getEvidences(wo.id),
+      workOrdersApi.getSignatures(wo.id),
+    ]);
+    // Another order was opened meanwhile: never show this order's records in its modal.
+    if (viewRequestRef.current !== wo.id) return;
+    if (acts.status === 'fulfilled') setActivities(acts.value);
+    if (evs.status === 'fulfilled') setEvidences(evs.value);
+    if (sigs.status === 'fulfilled') setSignatures(sigs.value);
+    const failure = firstRejection([acts, evs, sigs]);
+    if (failure) showApiError(failure);
   };
 
   const openEditModal = (wo: WorkOrder) => {
@@ -282,28 +251,18 @@ export const WorkOrdersPage: React.FC = () => {
       scheduled_date: woForm.scheduled_date ? new Date(woForm.scheduled_date).toISOString() : null,
     };
 
-    if (modalMode === 'create') {
-      try {
+    try {
+      if (modalMode === 'create') {
         const fresh = await workOrdersApi.create(payload as any);
         setWorkOrders([fresh, ...workOrders]);
-      } catch {
-        const mock: WorkOrder = {
-          id: Date.now(),
-          company_id: 1,
-          ...payload,
-          created_at: new Date().toISOString(),
-        };
-        setWorkOrders([mock, ...workOrders]);
-      }
-    } else if (modalMode === 'edit' && selectedWo) {
-      try {
+      } else if (modalMode === 'edit' && selectedWo) {
         const updated = await workOrdersApi.update(selectedWo.id, payload as any);
         setWorkOrders(workOrders.map((w) => w.id === selectedWo.id ? updated : w));
-      } catch {
-        setWorkOrders(workOrders.map((w) => w.id === selectedWo.id ? { ...w, ...payload } : w));
       }
+      setIsModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open so the user can fix the data
     }
-    setIsModalOpen(false);
   };
 
   const handleToggleArchive = async (wo: WorkOrder) => {
@@ -311,8 +270,8 @@ export const WorkOrdersPage: React.FC = () => {
     try {
       const updated = await workOrdersApi.update(wo.id, { status: nextStatus });
       setWorkOrders(workOrders.map((w) => w.id === wo.id ? updated : w));
-    } catch {
-      setWorkOrders(workOrders.map((w) => w.id === wo.id ? { ...w, status: nextStatus } : w));
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -324,9 +283,8 @@ export const WorkOrdersPage: React.FC = () => {
       const fresh = await workOrdersApi.addActivity(selectedWo.id, { description: newActivityDesc.trim() });
       setActivities([...activities, fresh]);
       setNewActivityDesc('');
-    } catch {
-      setActivities([...activities, { id: Date.now(), order_id: selectedWo.id, description: newActivityDesc.trim(), completed: false, date: null }]);
-      setNewActivityDesc('');
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -336,8 +294,8 @@ export const WorkOrdersPage: React.FC = () => {
     try {
       await workOrdersApi.updateActivity(selectedWo.id, act.id, { completed: nextVal });
       setActivities(activities.map((a) => a.id === act.id ? { ...a, completed: nextVal } : a));
-    } catch {
-      setActivities(activities.map((a) => a.id === act.id ? { ...a, completed: nextVal } : a));
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -352,18 +310,9 @@ export const WorkOrdersPage: React.FC = () => {
         description: evidence.description,
       });
       setEvidences((prev) => [...prev, fresh]);
-    } catch {
-      setEvidences((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          order_id: selectedWo.id,
-          user_id: 1,
-          file_path: evidence.dataUrl,
-          description: evidence.description,
-          uploaded_at: new Date().toISOString(),
-        },
-      ]);
+    } catch (err) {
+      showApiError(err);
+      throw err; // let the camera component keep the captured photo
     } finally {
       setIsUploadingEvidence(false);
     }
@@ -381,17 +330,8 @@ export const WorkOrdersPage: React.FC = () => {
       setEvidences([...evidences, fresh]);
       setNewEvidenceUrl('');
       setNewEvidenceDesc('');
-    } catch {
-      setEvidences([...evidences, {
-        id: Date.now(),
-        order_id: selectedWo.id,
-        user_id: 1,
-        file_path: newEvidenceUrl.trim(),
-        description: newEvidenceDesc.trim(),
-        uploaded_at: new Date().toISOString(),
-      }]);
-      setNewEvidenceUrl('');
-      setNewEvidenceDesc('');
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -405,16 +345,8 @@ export const WorkOrdersPage: React.FC = () => {
       });
       setSignatures([...signatures, fresh]);
       setIsSigning(false);
-    } catch {
-      setSignatures([...signatures, {
-        id: Date.now(),
-        order_id: selectedWo.id,
-        user_id: 1,
-        type: signRole,
-        signature: sigBase64,
-        signed_at: new Date().toISOString(),
-      }]);
-      setIsSigning(false);
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -531,6 +463,10 @@ export const WorkOrdersPage: React.FC = () => {
                       <Spinner size="md" />
                     </td>
                   </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={8} className="py-6 px-4"><ErrorState onRetry={loadData} /></td>
+                  </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-on-surface-variant text-xs">
@@ -639,6 +575,12 @@ export const WorkOrdersPage: React.FC = () => {
             </div>
           </div>
         </div>
+      ) : isLoading ? (
+        <div className="flex justify-center p-12">
+          <Spinner size="lg" />
+        </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadData} />
       ) : (
         /* ─── Interactive Kanban Board (HU-018) ─── */
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4" data-testid="kanban-board">
@@ -847,8 +789,7 @@ export const WorkOrdersPage: React.FC = () => {
                     setWorkOrders(workOrders.map(w => w.id === rescheduleTarget.id ? updated : w));
                     setRescheduleModalOpen(false);
                   } catch (err) {
-                    console.error('Failed to reschedule', err);
-                    setRescheduleModalOpen(false);
+                    showApiError(err); // keep the modal open with the user's input
                   }
                 }}
               >

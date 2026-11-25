@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '../../lib/utils/formatters';
@@ -54,22 +55,19 @@ interface ErrorStateProps {
   onRetry?: () => void;
 }
 
-export const ErrorState: React.FC<ErrorStateProps> = ({
-  title = 'Ocurrió un error',
-  message = 'No se pudo cargar la información solicitada. Por favor intenta de nuevo.',
-  onRetry,
-}) => {
+export const ErrorState: React.FC<ErrorStateProps> = ({ title, message, onRetry }) => {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center justify-center p-8 text-center rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20">
-      <div className="text-3xl mb-2">❌</div>
-      <h4 className="text-sm font-bold text-rose-900 dark:text-rose-200">{title}</h4>
-      <p className="text-xs text-rose-700 dark:text-rose-300 max-w-md mt-1">{message}</p>
+      <div className="text-3xl mb-2" aria-hidden="true">❌</div>
+      <h4 className="text-sm font-bold text-rose-900 dark:text-rose-200">{title ?? t('common.errors.loadFailed')}</h4>
+      <p className="text-xs text-rose-700 dark:text-rose-300 max-w-md mt-1">{message ?? t('common.errors.loadFailedDetail')}</p>
       {onRetry && (
         <button
           onClick={onRetry}
           className="mt-3 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-200 bg-rose-100 dark:bg-rose-900/60 hover:bg-rose-200 rounded-lg transition-colors cursor-pointer"
         >
-          Reintentar
+          {t('common.errors.retry')}
         </button>
       )}
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { usersApi, rolesApi, permissionsApi } from '../../lib/api/services';
 import { User, Role, Permission, PermissionModule } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDate } from '../../lib/utils/formatters';
 import { Users, Plus, Shield, Check, X, ShieldAlert, Key, Eye, Edit } from 'lucide-react';
 import { usePermissions } from '../../lib/auth/usePermissions';
@@ -49,114 +50,32 @@ export const PersonnelPage: React.FC = () => {
   });
 
   const { success, error: toastError } = useToast();
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
 
-  const loadData = async () => {
+  // No invented users/roles/permissions (C-05): real data or an error with retry.
+  const loadData = useCallback(async () => {
     setIsLoading(true);
-    try {
-      const [uRes, rRes, mRes, pRes] = await Promise.allSettled([
-        usersApi.getAll(),
-        rolesApi.getAll(),
-        permissionsApi.getModules(),
-        permissionsApi.getAll(),
-      ]);
-
-      if (uRes.status === 'fulfilled') {
-        setUsers(uRes.value);
-      } else {
-        setUsers([
-          {
-            id: 1,
-            company_id: 1,
-            role_id: 1,
-            first_name: 'Carlos',
-            last_name: 'Gómez',
-            email: 'carlos.gomez@indmetal.com',
-            phone: '+573001234567',
-            is_owner: true,
-            active: true,
-            last_login: '2026-08-16T18:30:00',
-            created_at: '2026-08-01T10:00:00',
-          },
-          {
-            id: 2,
-            company_id: 1,
-            role_id: 3,
-            first_name: 'Andrés',
-            last_name: 'Martínez',
-            email: 'andres.martinez@indmetal.com',
-            phone: '+573123456789',
-            is_owner: false,
-            active: true,
-            last_login: null,
-            created_at: '2026-08-16T19:00:00',
-          },
-        ]);
-      }
-
-      if (rRes.status === 'fulfilled') {
-        setRoles(rRes.value);
-      } else {
-        setRoles([
-          { id: 1, company_id: 1, code: 'OWNER', name: 'Propietario / Director General', description: 'Control administrativo y gerencial total', system: true, active: true },
-          { id: 2, company_id: 1, code: 'ADMIN', name: 'Administrador de Sistema', description: 'Gestión de configuración y usuarios', system: true, active: true },
-          { id: 3, company_id: 1, code: 'WORKSHOP_MANAGER', name: 'Jefe de Taller / Mantenimiento', description: 'Planificación, asignación y supervisión de mantenimiento', system: true, active: true },
-          { id: 4, company_id: 1, code: 'SUPERVISOR', name: 'Supervisor de Planta', description: 'Monitoreo operativo e incidencias', system: true, active: true },
-          { id: 5, company_id: 1, code: 'FIELD_TECHNICIAN', name: 'Técnico / Operario de Mantenimiento', description: 'Ejecución de órdenes de trabajo y reporte de campo', system: true, active: true },
-          { id: 6, company_id: 1, code: 'OPERATOR', name: 'Operario de Maquinaria', description: 'Operación de equipos y reporte de incidencias', system: true, active: true },
-          { id: 7, company_id: 1, code: 'EXTERNAL_CLIENT', name: 'Cliente Externo / Auditor', description: 'Visualización de estado y reportes', system: true, active: true },
-        ]);
-      }
-
-      if (mRes.status === 'fulfilled' && mRes.value.length > 0) {
-        setModules(mRes.value);
-      } else {
-        setModules([
-          { id: 1, code: 'USERS', name: 'Gestión de Usuarios y Personal' },
-          { id: 2, code: 'ROLES', name: 'Gestión de Roles y Permisos' },
-          { id: 3, code: 'EQUIPMENT', name: 'Inventario y Fichas Técnicas' },
-          { id: 4, code: 'MAINTENANCE', name: 'Planes y Calendario Preventivo' },
-          { id: 5, code: 'WORK_ORDERS', name: 'Órdenes de Trabajo y Evidencias' },
-          { id: 6, code: 'REPORTS', name: 'Métricas, KPIs y Reportes' },
-          { id: 7, code: 'INCIDENTS', name: 'Gestión de Incidentes y Fallas' },
-          { id: 8, code: 'SIGNATURES', name: 'Firmas Digitales de Aprobación' },
-        ]);
-      }
-
-      if (pRes.status === 'fulfilled' && pRes.value.length > 0) {
-        setPermissions(pRes.value);
-      } else {
-        const fallbackPerms: Permission[] = [];
-        const mods = [
-          { id: 1, code: 'USERS' },
-          { id: 2, code: 'ROLES' },
-          { id: 3, code: 'EQUIPMENT' },
-          { id: 4, code: 'MAINTENANCE' },
-          { id: 5, code: 'WORK_ORDERS' },
-          { id: 6, code: 'REPORTS' },
-          { id: 7, code: 'INCIDENTS' },
-          { id: 8, code: 'SIGNATURES' },
-        ];
-        let pId = 1;
-        mods.forEach((m) => {
-          ['READ', 'WRITE', 'DELETE', 'APPROVE'].forEach((act) => {
-            fallbackPerms.push({
-              id: pId++,
-              module_id: m.id,
-              code: `${m.code}_${act}`,
-              name: `${act} en ${m.code}`,
-            });
-          });
-        });
-        setPermissions(fallbackPerms);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    setLoadError(false);
+    const [uRes, rRes, mRes, pRes] = await Promise.allSettled([
+      usersApi.getAll(),
+      rolesApi.getAll(),
+      permissionsApi.getModules(),
+      permissionsApi.getAll(),
+    ]);
+    if (uRes.status === 'fulfilled') setUsers(uRes.value);
+    else setLoadError(true);
+    if (rRes.status === 'fulfilled') setRoles(rRes.value);
+    if (mRes.status === 'fulfilled') setModules(mRes.value);
+    if (pRes.status === 'fulfilled') setPermissions(pRes.value);
+    const failure = firstRejection([uRes, rRes, mRes, pRes]);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,21 +92,8 @@ export const PersonnelPage: React.FC = () => {
       setUsers([...users, u]);
       setIsUserModalOpen(false);
       success('Usuario colaborador registrado exitosamente', '👤 Creado');
-    } catch {
-      setUsers([
-        ...users,
-        {
-          id: Date.now(),
-          company_id: 1,
-          ...payload,
-          is_owner: false,
-          active: true,
-          last_login: null,
-          created_at: new Date().toISOString(),
-        },
-      ]);
-      setIsUserModalOpen(false);
-      success('Usuario registrado localmente');
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -198,21 +104,8 @@ export const PersonnelPage: React.FC = () => {
       setRoles([...roles, r]);
       setIsRoleModalOpen(false);
       success('Rol creado exitosamente', '🛡️ Rol');
-    } catch {
-      setRoles([
-        ...roles,
-        {
-          id: Date.now(),
-          company_id: 1,
-          code: roleForm.code.toUpperCase(),
-          name: roleForm.name,
-          description: roleForm.description,
-          system: false,
-          active: true,
-        },
-      ]);
-      setIsRoleModalOpen(false);
-      success('Rol creado localmente');
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -254,9 +147,8 @@ export const PersonnelPage: React.FC = () => {
       }
       setUsers(users.map((usr) => usr.id === u.id ? { ...usr, active: newActive } : usr));
       success(newActive ? 'Colaborador habilitado' : 'Colaborador inhabilitado — ya no podrá iniciar sesión', '👤');
-    } catch {
-      setUsers(users.map((usr) => usr.id === u.id ? { ...usr, active: newActive } : usr));
-      success(newActive ? 'Habilitado localmente' : 'Inhabilitado localmente');
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -273,11 +165,10 @@ export const PersonnelPage: React.FC = () => {
       const updated = await usersApi.update(selectedUser.id, payload as any);
       setUsers(users.map((usr) => usr.id === selectedUser.id ? updated : usr));
       success('Colaborador actualizado exitosamente', '✅');
-    } catch {
-      setUsers(users.map((usr) => usr.id === selectedUser.id ? { ...usr, ...payload } : usr));
-      success('Actualizado localmente');
+      setIsUserModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open with the user's input
     }
-    setIsUserModalOpen(false);
   };
 
   const handleOpenPermissions = (role: Role) => {
@@ -356,6 +247,8 @@ export const PersonnelPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadData} />
       ) : activeTab === 'users' ? (
         <Card>
           <div className="overflow-x-auto">

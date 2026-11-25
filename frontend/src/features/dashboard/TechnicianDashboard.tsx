@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WorkOrder, Equipment } from '../../types/domain';
 import { workOrdersApi } from '../../lib/api/services';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import {
   Wrench,
   PlayCircle,
@@ -36,6 +37,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
   onNavigate,
 }) => {
   const { t } = useTranslation();
+  const showApiError = useApiErrorToast();
   const [activeTab, setActiveTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed'>('today');
 
   // Execution Modal State
@@ -76,7 +78,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
       setSelectedWo({ ...wo, status: 'IN_PROGRESS' });
       setExecModalOpen(true);
     } catch (err) {
-      console.error('Failed to start order', err);
+      showApiError(err);
     }
   };
 
@@ -114,7 +116,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
       setExecModalOpen(false);
       onRefresh();
     } catch (err) {
-      console.error('Failed to complete order', err);
+      showApiError(err);
       setIsSubmitting(false);
     }
   };

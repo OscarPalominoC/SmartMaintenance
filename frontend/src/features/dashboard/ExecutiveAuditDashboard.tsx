@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Equipment, WorkOrder, AuditLog, DashboardMetrics } from '../../types/domain';
 import { auditApi, reportsApi } from '../../lib/api/services';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import {
   FileText,
   ShieldCheck,
@@ -30,6 +31,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
   onNavigate,
 }) => {
   const { t } = useTranslation();
+  const showApiError = useApiErrorToast();
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -39,7 +41,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
         const logs = await auditApi.getAll(20);
         setAuditLogs(logs);
       } catch (err) {
-        console.warn('Could not load audit logs fallback', err);
+        showApiError(err);
       }
     };
     loadAudit();
@@ -54,7 +56,8 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
       });
       await reportsApi.download(rep.id);
       setIsExporting(false);
-    } catch {
+    } catch (err) {
+      showApiError(err);
       setIsExporting(false);
     }
   };

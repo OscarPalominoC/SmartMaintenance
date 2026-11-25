@@ -4,6 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { reportsApi, workOrdersApi, equipmentApi, usersApi, incidentsApi } from '../../lib/api/services';
 import { DashboardMetrics, WorkOrder, Equipment, User, Incident } from '../../types/domain';
+import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
+import { buildStatusData, buildTrendData } from './dashboardCharts';
+import { ErrorState, Spinner } from '../../components/ui/FeedbackStates';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, PieChart, Pie, Cell
@@ -46,40 +49,24 @@ export const DashboardPage: React.FC = () => {
 
   const [selectedAlert, setSelectedAlert] = useState<{ title: string; desc: string } | null>(null);
 
+  // Real KPIs only (C-05): zeros until the API answers, never invented numbers.
   const [metrics, setMetrics] = useState<DashboardMetrics>({
-    total_equipment: 5,
-    active_equipment: 3,
-    open_work_orders: 2,
-    in_progress_work_orders: 1,
-    completed_work_orders: 1,
-    open_incidents: 2,
-    overdue_maintenances: 1,
+    total_equipment: 0,
+    active_equipment: 0,
+    open_work_orders: 0,
+    in_progress_work_orders: 0,
+    completed_work_orders: 0,
+    open_incidents: 0,
+    overdue_maintenances: 0,
   });
   const [recentOrders, setRecentOrders] = useState<WorkOrder[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [technicians, setTechnicians] = useState<User[]>([]);
-  const [incidents, setIncidents] = useState<Incident[]>([
-    {
-      id: 1,
-      company_id: 1,
-      equipment_id: 1,
-      reporter_id: 1,
-      urgency: 'HIGH',
-      status: 'OPEN',
-      description: 'Sobrecalentamiento en banda transportadora principal.',
-      reported_at: new Date().toISOString(),
-    },
-    {
-      id: 2,
-      company_id: 1,
-      equipment_id: 2,
-      reporter_id: 1,
-      urgency: 'HIGH',
-      status: 'IN_PROGRESS',
-      description: 'Falla intermitente en circuito de control eléctrico.',
-      reported_at: new Date().toISOString(),
-    },
-  ]);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const showApiError = useApiErrorToast();
+  const [metricsError, setMetricsError] = useState(false);
+  // KPIs are only rendered once real metrics arrived (zeros are never shown as data).
+  const [metricsLoaded, setMetricsLoaded] = useState(false);
 
   const fetchDashboard = async () => {
     try {
@@ -91,13 +78,21 @@ export const DashboardPage: React.FC = () => {
         incidentsApi.getAll(),
       ]);
 
+      // Empty lists are valid data; failures are shown once (not silently ignored).
+      // The user list is optional: roles without USERS:read get 403 -> empty, no toast.
+      const results = [statsRes, woRes, eqRes, incRes, ...(techRes.status === 'rejected' && isForbidden(techRes.reason) ? [] : [techRes])];
       if (statsRes.status === 'fulfilled') setMetrics(statsRes.value);
-      if (woRes.status === 'fulfilled' && woRes.value.length > 0) setRecentOrders(woRes.value);
-      if (eqRes.status === 'fulfilled' && eqRes.value.length > 0) setEquipmentList(eqRes.value);
-      if (techRes.status === 'fulfilled' && techRes.value.length > 0) setTechnicians(techRes.value);
-      if (incRes.status === 'fulfilled' && incRes.value.length > 0) setIncidents(incRes.value);
+      // Never present zeros as real KPIs when the metrics could not be loaded.
+      setMetricsError(statsRes.status === 'rejected');
+      setMetricsLoaded(statsRes.status === 'fulfilled');
+      if (woRes.status === 'fulfilled') setRecentOrders(woRes.value);
+      if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
+      if (techRes.status === 'fulfilled') setTechnicians(techRes.value);
+      if (incRes.status === 'fulfilled') setIncidents(incRes.value);
+      const failure = firstRejection(results);
+      if (failure) showApiError(failure);
     } catch (err) {
-      console.warn('Dashboard load fallback', err);
+      showApiError(err);
     }
   };
 
@@ -109,23 +104,8 @@ export const DashboardPage: React.FC = () => {
     ? 'Director General (Propietario)'
     : user?.roles?.[0]?.name || (user?.is_owner ? 'Propietario' : 'Colaborador');
 
-  const statusData = [
-    { name: 'Operational', value: metrics.active_equipment || 3, color: '#22C55E' },
-    { name: 'Maintenance', value: metrics.in_progress_work_orders || 1, color: '#F59E0B' },
-    { name: 'Out of Service', value: metrics.open_incidents || 1, color: '#EF4444' },
-  ];
-
-  const trendData =
-    metrics.monthly_trends && metrics.monthly_trends.length > 0
-      ? metrics.monthly_trends
-      : [
-          { name: 'Ene', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Feb', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Mar', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Abr', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'May', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Jun', Completed: metrics.completed_work_orders || 0, Scheduled: (metrics.completed_work_orders || 0) + (metrics.open_work_orders || 0) },
-        ];
+  const statusData = buildStatusData(metrics, t);
+  const trendData = buildTrendData(metrics);
 
   return (
     <div className="space-y-6 font-sans" data-testid="dashboard-page">
@@ -148,6 +128,15 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* ─── KPI Grid (live metrics from backend) ─── */}
+      {!metricsLoaded && !metricsError ? (
+        <div data-testid="dashboard-kpi-loading" className="flex justify-center p-8">
+          <Spinner size="lg" />
+        </div>
+      ) : metricsError ? (
+        <div data-testid="dashboard-kpi-error">
+          <ErrorState onRetry={fetchDashboard} />
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* KPI 1: Total Equipment */}
         {(() => {
@@ -242,6 +231,7 @@ export const DashboardPage: React.FC = () => {
           );
         })()}
       </div>
+      )}
 
       {/* ─── Charts Row ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

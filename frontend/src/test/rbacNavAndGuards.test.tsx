@@ -186,7 +186,7 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
     fireEvent.click(selectAllBtn);
 
     await waitFor(() => {
-      expect(screen.getByTestId('active-perms-counter')).toHaveTextContent('8');
+      expect(screen.getByTestId('active-perms-counter')).toHaveTextContent(/^3$/);
     });
 
     // Save

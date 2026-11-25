@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { equipmentApi, reportsApi, companyApi } from '../../../lib/api/services';
 import { Equipment, ReportGenerateRequest, ReportPreviewData, ReportItem, Company } from '../../../types/domain';
 import { useToast } from '../../../app/providers/ToastProvider';
+import { useApiErrorToast } from '../../../lib/api/apiErrors';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { Badge } from '../../../components/ui/Badge';
@@ -47,6 +48,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const { success, error: toastError } = useToast();
+  const showApiError = useApiErrorToast();
 
   const [company, setCompany] = useState<Company | null>(null);
   const [equipments, setEquipments] = useState<Equipment[]>([]);
@@ -98,7 +100,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
         setEquipments(eqList);
         setSelectedEqIds(eqList.map((e) => e.id));
       } catch (err) {
-        console.error('Error loading report generation dependencies', err);
+        showApiError(err);
       } finally {
         setIsLoading(false);
       }
@@ -191,8 +193,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
       setPreviewData(res);
       setShowPreviewModal(true);
     } catch (err) {
-      console.error(err);
-      toastError('Error al obtener la vista previa del reporte');
+      showApiError(err);
     } finally {
       setIsPreviewLoading(false);
     }
@@ -224,8 +225,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
       setShowPreviewModal(false);
       onClose();
     } catch (err) {
-      console.error(err);
-      toastError('Error al generar el reporte');
+      showApiError(err);
     } finally {
       setIsGenerating(false);
     }

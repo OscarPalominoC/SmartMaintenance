@@ -162,7 +162,8 @@
       "title": "Detalles del Equipo",
       "editDetails": "Editar Detalles",
       "assetId": "ID de Activo"
-    }
+    },
+    "empty": "No hay equipos registrados todavía."
   },
   "workOrders": {
     "title": "Órdenes de Trabajo",
@@ -277,7 +278,14 @@
       "date": "Fecha",
       "severity": "Severidad",
       "status": "Estado"
-    }
+    },
+    "toast": {
+      "created": "Incidente reportado.",
+      "resolved": "Incidencia marcada como resuelta.",
+      "converted": "Orden de trabajo creada para el incidente #{{id}}.",
+      "convertedNotClosed": "Se creó la OT #{{wo}}, pero el incidente #{{id}} no se pudo cerrar. No vuelvas a convertirlo; ciérralo cuando el servidor responda."
+    },
+    "selectEquipment": "Selecciona el equipo..."
   },
   "personnel": {
     "title": "Personal y Roles",
@@ -502,7 +510,23 @@
     "evidence": "Evidencia",
     "checklist": "Lista de Verificación",
     "signature": "Firma Digital",
-    "reportAnomaly": "Reportar Anomalía"
+    "reportAnomaly": "Reportar Anomalía",
+    "errors": {
+      "unauthorized": "Tu sesión expiró. Inicia sesión de nuevo.",
+      "forbidden": "No tienes permiso para realizar esta acción.",
+      "notFound": "El recurso no existe o ya no está disponible.",
+      "conflict": "La operación entra en conflicto con datos existentes.",
+      "validation": "Revisa los datos ingresados.",
+      "server": "Error del servidor. Inténtalo de nuevo en unos minutos.",
+      "network": "No se pudo conectar con el servidor. Verifica tu conexión.",
+      "loadFailed": "No se pudo cargar la información.",
+      "loadFailedDetail": "Ocurrió un error al consultar el servidor. Inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "tooLarge": "El archivo o los datos enviados son demasiado grandes.",
+      "tooManyRequests": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
+      "unexpected": "El servidor rechazó la solicitud. Inténtalo de nuevo."
+    },
+    "searchNoResults": "No se encontraron resultados para \"{{query}}\""
   },
   "roles": {
     "owner": "Propietario / Director General",
@@ -633,7 +657,8 @@
       "allOff": "Todos",
       "cancel": "Cancelar",
       "saveMatrix": "Guardar Matriz de Permisos",
-      "saveSuccess": "Matriz de permisos para \"{{name}}\" guardada exitosamente"
+      "saveSuccess": "Matriz de permisos para \"{{name}}\" guardada exitosamente",
+      "loadError": "No se pudieron cargar los permisos del rol. No es posible guardar cambios hasta recargarlos."
     },
     "actions": {
       "read": "Lectura",

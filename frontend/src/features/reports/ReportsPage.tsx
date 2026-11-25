@@ -5,10 +5,11 @@ import { ReportItem } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
 import { formatDate } from '../../lib/utils/formatters';
 import { GenerateReportModal } from './components/GenerateReportModal';
 import { reportDownloadErrorKey } from './downloadError';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import {
   BarChart3,
   Plus,
@@ -24,6 +25,10 @@ import {
 
 export const ReportsPage: React.FC = () => {
   const { t } = useTranslation();
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
+  const [metricsError, setMetricsError] = useState(false);
+  const [metricsLoaded, setMetricsLoaded] = useState(false);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -46,39 +51,34 @@ export const ReportsPage: React.FC = () => {
       : 0;
 
   const loadReports = async () => {
+    setLoadError(false);
     setIsLoading(true);
     try {
       const res = await reportsApi.getAll();
       setReports(res);
-    } catch {
-      setReports([
-        {
-          id: 1,
-          company_id: 1,
-          user_id: 1,
-          type: 'MAINTENANCE_REPORT',
-          format: 'PDF',
-          start_date: '2026-08-01',
-          end_date: '2026-08-31',
-          file_path: 'reports/report_1_maintenance_report.pdf',
-          generated_at: '2026-08-16T19:30:00',
-        },
-      ]);
+    } catch (err) {
+      setLoadError(true);
+      showApiError(err);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const fetchMetrics = async () => {
+    try {
+      setMetricsError(false);
+      setMetrics(await reportsApi.getDashboardMetrics());
+      setMetricsLoaded(true);
+    } catch (err) {
+      // The list load reports a general outage (one outage -> one toast); the KPI cards
+      // are replaced by an error state instead of showing zeros as real values.
+      console.error('Report KPIs could not be loaded', err);
+      setMetricsError(true);
+    }
+  };
+
   useEffect(() => {
     loadReports();
-    const fetchMetrics = async () => {
-      try {
-        const stats = await reportsApi.getDashboardMetrics();
-        setMetrics(stats);
-      } catch (err) {
-        console.warn('Fallback loading metrics failed', err);
-      }
-    };
     fetchMetrics();
   }, []);
 
@@ -135,7 +135,15 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
-      {(() => {
+      {!metricsLoaded && !metricsError ? (
+        <div data-testid="reports-kpi-loading" className="flex justify-center p-8">
+          <Spinner size="lg" />
+        </div>
+      ) : metricsError ? (
+        <div data-testid="reports-kpi-error">
+          <ErrorState onRetry={fetchMetrics} />
+        </div>
+      ) : (() => {
         const uptimePct =
           metrics.total_equipment > 0
             ? Math.round((metrics.active_equipment / metrics.total_equipment) * 100)
@@ -245,6 +253,8 @@ export const ReportsPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadReports} />
       ) : reports.length === 0 ? (
         <EmptyState title={t('common.noData')} emoji="📊" />
       ) : (

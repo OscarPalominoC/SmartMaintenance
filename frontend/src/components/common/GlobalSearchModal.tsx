@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { searchApi } from '../../lib/api/services';
+import { apiErrorMessage } from '../../lib/api/apiErrors';
 import { GlobalSearchResult } from '../../types/domain';
 import { Search, Wrench, ClipboardList, AlertTriangle, Users, X, ArrowRight, CornerDownLeft } from 'lucide-react';
 
@@ -13,6 +14,7 @@ interface GlobalSearchModalProps {
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, onClose }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GlobalSearchResult>({
     equipments: [],
@@ -29,34 +31,41 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
     } else {
       setQuery('');
       setResults({ equipments: [], work_orders: [], incidents: [], users: [] });
+      setSearchError(null);
+      setIsLoading(false);
     }
   }, [isOpen]);
 
   useEffect(() => {
     if (!query.trim()) {
       setResults({ equipments: [], work_orders: [], incidents: [], users: [] });
+      setSearchError(null);
+      setIsLoading(false); // a request superseded by clearing must not leave the spinner on
       return;
     }
 
+    // A response for an older query (or after closing) must not overwrite the current one.
+    let stale = false;
     const timer = setTimeout(async () => {
       setIsLoading(true);
+      setSearchError(null);
       try {
         const res = await searchApi.search(query);
-        setResults(res as any);
-      } catch {
-        // Fallback dummy results if offline/test
-        setResults({
-          equipments: [{ id: 1, title: `Equipo - ${query}`, subtitle: 'Planta Principal', type: 'EQUIPMENT', url: `/equipment` }],
-          work_orders: [{ id: 1, title: `OT #${query}`, subtitle: 'Mantenimiento preventivo', type: 'WORK_ORDER', url: `/work-orders` }],
-          incidents: [],
-          users: [],
-        });
+        if (!stale) setResults(res as GlobalSearchResult); // service type is loose until C-09
+      } catch (err) {
+        if (stale) return;
+        // No dummy results (C-05): empty results + an inline error (typing would stack toasts).
+        setResults({ equipments: [], work_orders: [], incidents: [], users: [] });
+        setSearchError(apiErrorMessage(err, t));
       } finally {
-        setIsLoading(false);
+        if (!stale) setIsLoading(false);
       }
     }, 250);
 
-    return () => clearTimeout(timer);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [query]);
 
   if (!isOpen) return null;
@@ -109,9 +118,15 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
             <p className="text-xs text-center text-slate-400 py-6">{t('common.loading')}</p>
           )}
 
-          {!isLoading && !hasResults && query && (
+          {!isLoading && searchError && query && (
+            <p role="alert" data-testid="global-search-error" className="text-xs text-center text-rose-600 dark:text-rose-400 py-6">
+              {searchError}
+            </p>
+          )}
+
+          {!isLoading && !searchError && !hasResults && query && (
             <p className="text-xs text-center text-slate-400 py-6">
-              No se encontraron resultados para "{query}"
+              {t('common.searchNoResults', { query })}
             </p>
           )}
 

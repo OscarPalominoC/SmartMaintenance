@@ -56,12 +56,17 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({
     if (!selectedImage) return;
 
     const fullDesc = `[${stage}] ${description}`.trim();
-    await onCapture({
-      dataUrl: selectedImage.dataUrl,
-      description: fullDesc,
-      stage,
-    });
-    handleClear();
+    try {
+      await onCapture({
+        dataUrl: selectedImage.dataUrl,
+        description: fullDesc,
+        stage,
+      });
+      handleClear();
+    } catch {
+      // Upload failed (the parent already showed why): keep the photo for a retry,
+      // it may be impossible to take it again (e.g. the "before" state).
+    }
   };
 
   return (

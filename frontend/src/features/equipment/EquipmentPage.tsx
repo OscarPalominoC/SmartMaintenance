@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { equipmentApi, categoriesApi } from '../../lib/api/services';
 import { Equipment, Category, Criticality, EquipmentStatus, EquipmentSpec } from '../../types/domain';
 import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive, Cpu, Settings2, FileText, CheckCircle2, Wrench } from 'lucide-react';
-import { Spinner } from '../../components/ui/FeedbackStates';
+import { Spinner, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
+import { ApiError } from '../../lib/api/client';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 
@@ -55,6 +57,9 @@ export const EquipmentPage: React.FC = () => {
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
+  const specRequestRef = useRef<number | null>(null);
 
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [locationFilter, setLocationFilter] = useState('');
@@ -79,44 +84,22 @@ export const EquipmentPage: React.FC = () => {
     notes: '',
   });
 
+  // No invented data (C-05): show the real list, an empty state or an error with retry.
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    const [eqData, catData] = await Promise.allSettled([equipmentApi.getAll(), categoriesApi.getAll()]);
+    if (eqData.status === 'fulfilled') setEquipmentList(eqData.value);
+    else setLoadError(true);
+    if (catData.status === 'fulfilled') setCategories(catData.value);
+    const failure = firstRejection([eqData, catData]);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
+
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const [eqData, catData] = await Promise.allSettled([
-          equipmentApi.getAll(),
-          categoriesApi.getAll(),
-        ]);
-
-        if (eqData.status === 'fulfilled' && eqData.value.length > 0) {
-          setEquipmentList(eqData.value);
-        } else {
-          setEquipmentList([
-            { id: 1, company_id: 1, category_id: 1, code: 'MAC-001', name: 'Haas VF-2SS', brand: 'Haas Automation', model: 'VF-2SS', serial_number: 'HAAS-9982', location: 'Taller de Mecanizado', status: 'ACTIVE', criticality: 'HIGH', created_at: '', acquisition_date: '2023-05-12' },
-            { id: 2, company_id: 1, category_id: 2, code: 'CNV-102', name: 'Banda Transportadora C2', brand: 'FlexLink', model: 'X45', serial_number: 'FL-4521', location: 'Línea de Ensamble A', status: 'MAINTENANCE', criticality: 'HIGH', created_at: '', acquisition_date: '2022-11-01' },
-            { id: 3, company_id: 1, category_id: 3, code: 'HVAC-004', name: 'Torre de Enfriamiento Unit 4', brand: 'Trane', model: 'CTA-500', serial_number: 'TR-0043', location: 'Terraza Sector Este', status: 'OUT_OF_SERVICE', criticality: 'MEDIUM', created_at: '', acquisition_date: '2021-08-20' },
-            { id: 4, company_id: 1, category_id: 4, code: 'VEH-041', name: 'Montacargas Eléctrico F-01', brand: 'Toyota', model: '8FBE20', serial_number: 'TY-8831', location: 'Almacén Central', status: 'ACTIVE', criticality: 'MEDIUM', created_at: '', acquisition_date: '2024-02-10' },
-            { id: 5, company_id: 1, category_id: 1, code: 'PMP-002', name: 'Bomba de Alta Presión P-2', brand: 'Grundfos', model: 'CRN 32-4', serial_number: 'GF-3200', location: 'Sala de Calderas', status: 'DECOMMISSIONED', criticality: 'LOW', created_at: '', acquisition_date: '2020-03-15' },
-          ]);
-        }
-
-        if (catData.status === 'fulfilled' && catData.value.length > 0) {
-          setCategories(catData.value);
-        } else {
-          setCategories([
-            { id: 1, company_id: 1, code: 'CNC', name: 'Máquinas CNC' },
-            { id: 2, company_id: 1, code: 'CNV', name: 'Transportadores' },
-            { id: 3, company_id: 1, code: 'HVAC', name: 'Climatización y Frío' },
-            { id: 4, company_id: 1, code: 'VEH', name: 'Vehículos de Planta' },
-          ]);
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   const filtered = equipmentList.filter((eq) => {
     if (locationFilter && !eq.location?.toLowerCase().includes(locationFilter.toLowerCase())) return false;
@@ -163,22 +146,16 @@ export const EquipmentPage: React.FC = () => {
     setModalMode('view');
     setSelectedEq(eq);
     setIsModalOpen(true);
+    setCurrentSpec(null);
+    specRequestRef.current = eq.id;
     try {
       const spec = await equipmentApi.getSpec(eq.id);
-      setCurrentSpec(spec);
-    } catch {
-      setCurrentSpec({
-        id: 1,
-        equipment_id: eq.id,
-        manufacturer: eq.brand || 'Fabricante Industrial',
-        power: '15 kW (20 HP)',
-        voltage: '220V / 440V Trifásico',
-        current: '45 A',
-        capacity: '500 kg/h',
-        weight: '1,250 kg',
-        manual_url: 'https://docs.smartmaintenance.io/manuals/sample.pdf',
-        notes: 'Requiere lubricación ISO VG 68 cada 500 horas.',
-      });
+      // Another equipment was opened meanwhile: never show this sheet in its modal.
+      if (specRequestRef.current === eq.id) setCurrentSpec(spec);
+    } catch (err) {
+      if (specRequestRef.current !== eq.id) return;
+      // 404 = no technical sheet yet: show the empty section instead of invented specs.
+      if (!(err instanceof ApiError && err.status === 404)) showApiError(err);
     }
   };
 
@@ -221,14 +198,10 @@ export const EquipmentPage: React.FC = () => {
     try {
       const updated = await equipmentApi.upsertSpec(selectedEq.id, specForm);
       setCurrentSpec(updated);
-    } catch {
-      setCurrentSpec({
-        id: Date.now(),
-        equipment_id: selectedEq.id,
-        ...specForm,
-      });
+      setIsSpecModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open with the user's input
     }
-    setIsSpecModalOpen(false);
   };
 
   const handleCreateCategory = async (e: React.FormEvent) => {
@@ -238,11 +211,8 @@ export const EquipmentPage: React.FC = () => {
       setCategories([...categories, fresh]);
       setCatForm({ code: '', name: '', description: '' });
       setIsCatModalOpen(false);
-    } catch {
-      const mock: Category = { id: Date.now(), company_id: 1, ...catForm };
-      setCategories([...categories, mock]);
-      setCatForm({ code: '', name: '', description: '' });
-      setIsCatModalOpen(false);
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -261,28 +231,18 @@ export const EquipmentPage: React.FC = () => {
       status: eqForm.status,
     };
 
-    if (modalMode === 'create') {
-      try {
+    try {
+      if (modalMode === 'create') {
         const fresh = await equipmentApi.create(payload as any);
         setEquipmentList([fresh, ...equipmentList]);
-      } catch {
-        const mock: Equipment = {
-          id: Date.now(),
-          company_id: 1,
-          ...payload,
-          created_at: new Date().toISOString(),
-        };
-        setEquipmentList([mock, ...equipmentList]);
-      }
-    } else if (modalMode === 'edit' && selectedEq) {
-      try {
+      } else if (modalMode === 'edit' && selectedEq) {
         const updated = await equipmentApi.update(selectedEq.id, payload as any);
         setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? updated : e));
-      } catch {
-        setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? { ...e, ...payload } : e));
       }
+      setIsModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open so the user can fix the data
     }
-    setIsModalOpen(false);
   };
 
   const handleToggleActive = async (eq: Equipment) => {
@@ -290,8 +250,8 @@ export const EquipmentPage: React.FC = () => {
     try {
       const updated = await equipmentApi.update(eq.id, { status: nextStatus });
       setEquipmentList(equipmentList.map((e) => e.id === eq.id ? updated : e));
-    } catch {
-      setEquipmentList(equipmentList.map((e) => e.id === eq.id ? { ...e, status: nextStatus } : e));
+    } catch (err) {
+      showApiError(err);
     }
   };
 
@@ -387,6 +347,7 @@ export const EquipmentPage: React.FC = () => {
             <List className="w-5 h-5" />
           </button>
           <button
+            data-testid="eq-view-grid-btn"
             onClick={() => setViewMode('grid')}
             className={`p-1.5 rounded transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-surface-container-low text-primary border border-border-light' : 'text-outline-variant hover:bg-surface-container-low'}`}
           >
@@ -416,9 +377,13 @@ export const EquipmentPage: React.FC = () => {
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-secondary"><Spinner size="md" /></td>
                   </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={7} className="py-6 px-4"><ErrorState onRetry={fetchData} /></td>
+                  </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-secondary">No se encontraron equipos registrados.</td>
+                    <td colSpan={7} className="py-12 text-center text-secondary">{t('equipment.empty')}</td>
                   </tr>
                 ) : (
                   filtered.map((eq) => {
@@ -491,6 +456,12 @@ export const EquipmentPage: React.FC = () => {
             </table>
           </div>
         </div>
+      ) : isLoading ? (
+        <div className="flex justify-center p-12">
+          <Spinner size="lg" />
+        </div>
+      ) : loadError ? (
+        <ErrorState onRetry={fetchData} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((eq) => (

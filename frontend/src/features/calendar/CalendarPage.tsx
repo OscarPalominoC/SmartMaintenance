@@ -8,7 +8,8 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDate } from '../../lib/utils/formatters';
 import { useTranslation } from 'react-i18next';
 import {
@@ -48,57 +49,28 @@ export const CalendarPage: React.FC = () => {
   });
 
   const { success } = useToast();
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
 
+  // No invented plans/events (C-05): real data, empty states or an error with retry.
   const loadData = async () => {
     setIsLoading(true);
-    try {
-      const [evRes, plRes, eqRes, tpRes] = await Promise.allSettled([
-        maintenanceApi.getCalendar(),
-        maintenanceApi.getPlans(),
-        equipmentApi.getAll(),
-        maintenanceApi.getTypes(),
-      ]);
-
-      if (evRes.status === 'fulfilled') {
-        setEvents(evRes.value);
-      } else {
-        setEvents([
-          { id: 1, plan_id: 1, scheduled_date: '2026-09-01', status: 'PENDING' },
-          { id: 2, plan_id: 1, scheduled_date: '2026-08-15', status: 'OVERDUE' },
-          { id: 3, plan_id: 2, scheduled_date: '2026-08-10', status: 'COMPLETED' },
-        ]);
-      }
-
-      if (plRes.status === 'fulfilled') {
-        setPlans(plRes.value);
-      } else {
-        setPlans([
-          { id: 1, equipment_id: 1, maintenance_type_id: 1, frequency_days: 60, description: 'Inspección periódica de bombas', active: true },
-          { id: 2, equipment_id: 2, maintenance_type_id: 1, frequency_days: 30, description: 'Cambio de filtros compresor', active: true },
-        ]);
-      }
-
-      if (eqRes.status === 'fulfilled') {
-        setEquipmentList(eqRes.value);
-      } else {
-        setEquipmentList([
-          { id: 1, company_id: 1, code: 'BMB-001', name: 'Bomba Centrífuga Principal', status: 'ACTIVE', criticality: 'HIGH', created_at: '' },
-          { id: 2, company_id: 1, code: 'CMP-001', name: 'Compresor de Aire', status: 'ACTIVE', criticality: 'MEDIUM', created_at: '' },
-        ]);
-      }
-
-      if (tpRes.status === 'fulfilled') {
-        setTypes(tpRes.value);
-      } else {
-        setTypes([
-          { id: 1, code: 'PREV', name: 'Mantenimiento Preventivo' },
-          { id: 2, code: 'CORR', name: 'Mantenimiento Correctivo' },
-          { id: 3, code: 'PRED', name: 'Mantenimiento Predictivo' },
-        ]);
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    setLoadError(false);
+    const [evRes, plRes, eqRes, tpRes] = await Promise.allSettled([
+      maintenanceApi.getCalendar(),
+      maintenanceApi.getPlans(),
+      equipmentApi.getAll(),
+      maintenanceApi.getTypes(),
+    ]);
+    if (evRes.status === 'fulfilled') setEvents(evRes.value);
+    if (plRes.status === 'fulfilled') setPlans(plRes.value);
+    if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
+    if (tpRes.status === 'fulfilled') setTypes(tpRes.value);
+    // The grid needs the events; other failures are reported but keep what loaded.
+    if (evRes.status === 'rejected') setLoadError(true);
+    const failure = firstRejection([evRes, plRes, eqRes, tpRes]);
+    if (failure) showApiError(failure);
+    setIsLoading(false);
   };
 
   useEffect(() => {
@@ -107,30 +79,20 @@ export const CalendarPage: React.FC = () => {
 
   const handleCreatePlan = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Required fields are also enforced here (not only by HTML `required`).
+    if (!planForm.equipment_id || !planForm.maintenance_type_id) return;
     try {
       const p = await maintenanceApi.createPlan({
         equipment_id: parseInt(planForm.equipment_id),
-        maintenance_type_id: parseInt(planForm.maintenance_type_id) || 1,
+        maintenance_type_id: parseInt(planForm.maintenance_type_id),
         frequency_days: Number(planForm.frequency_days),
         description: planForm.description,
       });
       setPlans([...plans, p]);
       setIsPlanModalOpen(false);
       success('Plan periódico configurado correctamente', '📅 Plan Creado');
-    } catch {
-      setPlans([
-        ...plans,
-        {
-          id: Date.now(),
-          equipment_id: parseInt(planForm.equipment_id) || 1,
-          maintenance_type_id: parseInt(planForm.maintenance_type_id) || 1,
-          frequency_days: Number(planForm.frequency_days),
-          description: planForm.description,
-          active: true,
-        },
-      ]);
-      setIsPlanModalOpen(false);
-      success('Plan creado en modo local', '📅 Creado');
+    } catch (err) {
+      showApiError(err); // keep the modal/state as it was
     }
   };
 
@@ -144,18 +106,8 @@ export const CalendarPage: React.FC = () => {
       setEvents([...events, ev]);
       setIsScheduleModalOpen(false);
       success('Fecha de mantenimiento agendada en calendario', '📅 Agendado');
-    } catch {
-      setEvents([
-        ...events,
-        {
-          id: Date.now(),
-          plan_id: parseInt(scheduleForm.plan_id) || 1,
-          scheduled_date: scheduleForm.scheduled_date,
-          status: 'PENDING',
-        },
-      ]);
-      setIsScheduleModalOpen(false);
-      success('Evento añadido localmente al calendario');
+    } catch (err) {
+      showApiError(err); // keep the modal/state as it was
     }
   };
 
@@ -164,8 +116,8 @@ export const CalendarPage: React.FC = () => {
       await maintenanceApi.updateCalendarStatus(eventId, newStatus);
       setEvents(events.map((ev) => (ev.id === eventId ? { ...ev, status: newStatus as any } : ev)));
       success('Estado del evento actualizado');
-    } catch {
-      setEvents(events.map((ev) => (ev.id === eventId ? { ...ev, status: newStatus as any } : ev)));
+    } catch (err) {
+      showApiError(err); // keep the modal/state as it was
     }
   };
 
@@ -204,6 +156,8 @@ export const CalendarPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadData} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Calendar Events Timeline */}
@@ -318,6 +272,7 @@ export const CalendarPage: React.FC = () => {
             onChange={(e) => setPlanForm({ ...planForm, maintenance_type_id: e.target.value })}
             options={types.map((t) => ({ value: t.id, label: t.name }))}
             placeholder="Seleccionar tipo..."
+            required
           />
           <Input
             label="Frecuencia de Intervención (en días) *"

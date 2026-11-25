@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Equipment, Incident } from '../../types/domain';
 import { incidentsApi } from '../../lib/api/services';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import {
   Cpu,
   AlertTriangle,
@@ -27,14 +28,19 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
   onRefresh,
 }) => {
   const { t } = useTranslation();
-  const [selectedEqId, setSelectedEqId] = useState<number>(equipments[0]?.id || 1);
+  const showApiError = useApiErrorToast();
+  // No invented id: preselect only a real equipment from the list (C-05).
+  const [selectedEqId, setSelectedEqId] = useState<number | null>(equipments[0]?.id ?? null);
+  useEffect(() => {
+    if (selectedEqId === null && equipments.length > 0) setSelectedEqId(equipments[0].id);
+  }, [equipments, selectedEqId]);
   const [urgency, setUrgency] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
   const [description, setDescription] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
 
-  const currentMachine = equipments.find(e => e.id === Number(selectedEqId)) || equipments[0];
+  const currentMachine = equipments.find((e) => e.id === selectedEqId);
 
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +60,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
       onRefresh();
       setTimeout(() => setSuccessMsg(false), 5000);
     } catch (err) {
-      console.error('Failed to submit failure report', err);
+      showApiError(err);
       setIsSubmitting(false);
     }
   };
@@ -87,7 +93,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
               {t('operator.myMachine')}
             </h3>
             <select
-              value={selectedEqId}
+              value={selectedEqId ?? ''}
               onChange={e => setSelectedEqId(Number(e.target.value))}
               className="text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2 font-medium"
             >

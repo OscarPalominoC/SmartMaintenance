@@ -73,6 +73,7 @@ export async function apiClient<T>(endpoint: string, options: RequestOptions = {
     if (error instanceof ApiError) {
       throw error;
     }
-    throw new ApiError(500, (error as Error).message || 'Error de conexión con el servidor');
+    // No HTTP response at all (offline, DNS, timeout, CORS): status 0, never a fake 500.
+    throw new ApiError(0, (error as Error).message || 'Network error');
   }
 }

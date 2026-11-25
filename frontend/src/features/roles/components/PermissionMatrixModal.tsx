@@ -4,6 +4,7 @@ import { Shield, CheckSquare, Square, Loader2, X, Check } from 'lucide-react';
 import { Role, PermissionModule, Permission } from '../../../types/domain';
 import { rolesApi, permissionsApi } from '../../../lib/api/services';
 import { useToast } from '../../../app/providers/ToastProvider';
+import { apiErrorMessage } from '../../../lib/api/apiErrors';
 
 interface PermissionMatrixModalProps {
   isOpen: boolean;
@@ -12,16 +13,6 @@ interface PermissionMatrixModalProps {
   onSaveSuccess?: () => void;
 }
 
-const DEFAULT_MODULES: PermissionModule[] = [
-  { id: 1, code: 'USERS', name: 'Personal y Usuarios' },
-  { id: 2, code: 'ROLES', name: 'Roles y Permisos' },
-  { id: 3, code: 'EQUIPMENT', name: 'Inventario y Fichas Técnicas' },
-  { id: 4, code: 'MAINTENANCE', name: 'Planes y Calendario Preventivo' },
-  { id: 5, code: 'WORK_ORDERS', name: 'Órdenes de Trabajo' },
-  { id: 6, code: 'REPORTS', name: 'Reportes y Métricas' },
-  { id: 7, code: 'INCIDENTS', name: 'Gestión de Incidentes' },
-  { id: 8, code: 'SIGNATURES', name: 'Firmas y Aprobaciones' },
-];
 
 export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
   isOpen,
@@ -40,7 +31,9 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
     // Fallback if rendered outside ToastProvider
   }
 
-  const [modules, setModules] = useState<PermissionModule[]>(DEFAULT_MODULES);
+  const [modules, setModules] = useState<PermissionModule[]>([]);
+  // Saving is only allowed when the real catalog AND the role's real assignment loaded (C-05).
+  const [loadFailed, setLoadFailed] = useState<boolean>(false);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [selectedPermIds, setSelectedPermIds] = useState<number[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -48,97 +41,57 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !role) return;
+    // Responses for a previous role (modal reopened for another one) must be ignored:
+    // they would let one role's permissions be saved onto another.
+    let cancelled = false;
 
     const loadCatalogAndRolePermissions = async () => {
       try {
         setIsLoading(true);
+        setLoadFailed(false);
         const [modRes, permRes, assignedRes] = await Promise.allSettled([
           permissionsApi.getModules(),
           permissionsApi.getAll(),
           rolesApi.getPermissions(role.id),
         ]);
+        if (cancelled) return;
 
-        const loadedModules =
-          modRes.status === 'fulfilled' && modRes.value.length > 0
-            ? modRes.value
-            : DEFAULT_MODULES;
-        setModules(loadedModules);
-
-        let allPerms: Permission[] = [];
-        if (permRes.status === 'fulfilled' && permRes.value.length > 0) {
-          allPerms = permRes.value;
-        } else {
-          // Generate fallback permissions list for all 8 modules
-          let pid = 1;
-          loadedModules.forEach((m) => {
-            ['READ', 'WRITE', 'DELETE', 'APPROVE'].forEach((act) => {
-              allPerms.push({
-                id: pid++,
-                module_id: m.id,
-                code: `${m.code}_${act}`,
-                read: act === 'READ',
-                write: act === 'WRITE',
-                delete: act === 'DELETE',
-                approve: act === 'APPROVE',
-              });
-            });
-          });
+        if (modRes.status !== 'fulfilled' || permRes.status !== 'fulfilled' || assignedRes.status !== 'fulfilled') {
+          // Never invent modules/permission ids or pre-select defaults: a save from
+          // that state would grant or wipe real permissions.
+          setLoadFailed(true);
+          return;
         }
-        setPermissions(allPerms);
-
-        if (assignedRes.status === 'fulfilled' && assignedRes.value.length > 0) {
-          setSelectedPermIds(assignedRes.value.map((p: Permission) => p.id));
-        } else {
-          // Default selection based on role if no permissions currently assigned
-          const defaultRolePermMap: Record<string, string[]> = {
-            OWNER: ['USERS_ALL', 'ROLES_ALL', 'EQUIPMENT_ALL', 'MAINTENANCE_ALL', 'WORK_ORDERS_ALL', 'REPORTS_ALL', 'INCIDENTS_ALL', 'SIGNATURES_ALL'],
-            ADMIN: ['USERS_ALL', 'ROLES_READ', 'EQUIPMENT_ALL', 'MAINTENANCE_ALL', 'WORK_ORDERS_ALL', 'REPORTS_ALL', 'INCIDENTS_ALL', 'SIGNATURES_ALL'],
-            WORKSHOP_MANAGER: ['USERS_READ', 'ROLES_READ', 'EQUIPMENT_WRITE', 'MAINTENANCE_APPROVE', 'WORK_ORDERS_APPROVE', 'REPORTS_ALL', 'INCIDENTS_APPROVE', 'SIGNATURES_APPROVE'],
-            SUPERVISOR: ['USERS_READ', 'EQUIPMENT_READ', 'MAINTENANCE_WRITE', 'WORK_ORDERS_APPROVE', 'REPORTS_READ', 'INCIDENTS_APPROVE', 'SIGNATURES_APPROVE'],
-            FIELD_TECHNICIAN: ['EQUIPMENT_READ', 'MAINTENANCE_READ', 'WORK_ORDERS_WRITE', 'REPORTS_READ', 'INCIDENTS_WRITE', 'SIGNATURES_WRITE'],
-            OPERATOR: ['EQUIPMENT_READ', 'MAINTENANCE_READ', 'WORK_ORDERS_READ', 'INCIDENTS_WRITE'],
-            EXTERNAL_CLIENT: ['EQUIPMENT_READ', 'MAINTENANCE_READ', 'WORK_ORDERS_READ', 'REPORTS_READ', 'INCIDENTS_READ', 'SIGNATURES_READ'],
-          };
-
-          const matchedCodes = defaultRolePermMap[role.code] || [];
-          const matchedIds = allPerms
-            .filter((p) => matchedCodes.includes(p.code))
-            .map((p) => p.id);
-
-          setSelectedPermIds(matchedIds);
-        }
-      } catch (err: any) {
-        console.warn('Fallback loading permissions catalog:', err);
+        setModules(modRes.value);
+        setPermissions(permRes.value);
+        // The real assignment, even when empty.
+        setSelectedPermIds(assignedRes.value.map((p: Permission) => p.id));
+      } catch {
+        if (!cancelled) setLoadFailed(true);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     loadCatalogAndRolePermissions();
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, role]);
 
   if (!isOpen || !role) return null;
 
   // Resolve permission for a given module and action safely
-  const getModulePermission = (mod: PermissionModule, action: 'READ' | 'WRITE' | 'DELETE' | 'APPROVE'): Permission => {
+  const getModulePermission = (mod: PermissionModule, action: 'READ' | 'WRITE' | 'DELETE' | 'APPROVE'): Permission | null => {
     // 1. Check in all permissions by code pattern or flags
     const matched =
       permissions.find((p) => p.code === `${mod.code}_${action}`) ||
       permissions.find((p) => p.code.toUpperCase().endsWith(`_${action}`) && (p.module_id === mod.id || p.code.startsWith(mod.code))) ||
       permissions.find((p) => p.module_id === mod.id && (action === 'READ' ? p.read : action === 'WRITE' ? p.write : action === 'DELETE' ? p.delete : p.approve));
 
-    if (matched) return matched;
-
-    // 2. Synthesize virtual permission entry
-    return {
-      id: mod.id * 100 + (action === 'READ' ? 1 : action === 'WRITE' ? 2 : action === 'DELETE' ? 3 : 4),
-      module_id: mod.id,
-      code: `${mod.code}_${action}`,
-      read: action === 'READ',
-      write: action === 'WRITE',
-      delete: action === 'DELETE',
-      approve: action === 'APPROVE',
-    };
+    // No synthesized "virtual" permission: a missing catalog entry is a disabled cell,
+    // never an invented id that could be saved (C-05).
+    return matched ?? null;
   };
 
   const togglePermission = (permId: number) => {
@@ -152,7 +105,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
     modules.forEach((mod) => {
       (['READ', 'WRITE', 'DELETE', 'APPROVE'] as const).forEach((act) => {
         const p = getModulePermission(mod, act);
-        allIds.push(p.id);
+        if (p) allIds.push(p.id);
       });
     });
     setSelectedPermIds(Array.from(new Set(allIds)));
@@ -163,9 +116,9 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
   };
 
   const handleToggleModuleAll = (mod: PermissionModule) => {
-    const modPermIds = (['READ', 'WRITE', 'DELETE', 'APPROVE'] as const).map(
-      (act) => getModulePermission(mod, act).id
-    );
+    const modPermIds = (['READ', 'WRITE', 'DELETE', 'APPROVE'] as const)
+      .map((act) => getModulePermission(mod, act)?.id)
+      .filter((id): id is number => id !== undefined);
     const allSelected = modPermIds.every((id) => selectedPermIds.includes(id));
 
     if (allSelected) {
@@ -177,14 +130,15 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loadFailed) return;
     try {
       setIsSaving(true);
       await rolesApi.assignPermissions(role.id, selectedPermIds);
       success(t('rolesPage.matrix.saveSuccess', { name: role.name, defaultValue: `Matriz de permisos para "${role.name}" guardada exitosamente` }));
       if (onSaveSuccess) onSaveSuccess();
       onClose();
-    } catch (err: any) {
-      toastError(err?.message || t('rolesPage.messages.saveError', { defaultValue: 'Error al guardar los permisos del rol' }));
+    } catch (err) {
+      toastError(apiErrorMessage(err, t));
     } finally {
       setIsSaving(false);
     }
@@ -270,6 +224,10 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
             <div className="py-12 flex justify-center items-center">
               <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
             </div>
+          ) : loadFailed ? (
+            <p role="alert" className="py-8 text-center text-sm text-rose-700 dark:text-rose-300">
+              {t('rolesPage.matrix.loadError')}
+            </p>
           ) : (
             <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
               <div className="overflow-x-auto max-h-[380px]">
@@ -291,13 +249,13 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                       const deletePerm = getModulePermission(mod, 'DELETE');
                       const approvePerm = getModulePermission(mod, 'APPROVE');
 
-                      const isReadChecked = selectedPermIds.includes(readPerm.id);
-                      const isWriteChecked = selectedPermIds.includes(writePerm.id);
-                      const isDeleteChecked = selectedPermIds.includes(deletePerm.id);
-                      const isApproveChecked = selectedPermIds.includes(approvePerm.id);
+                      const isReadChecked = !!readPerm && selectedPermIds.includes(readPerm.id);
+                      const isWriteChecked = !!writePerm && selectedPermIds.includes(writePerm.id);
+                      const isDeleteChecked = !!deletePerm && selectedPermIds.includes(deletePerm.id);
+                      const isApproveChecked = !!approvePerm && selectedPermIds.includes(approvePerm.id);
 
-                      const allModIds = [readPerm.id, writePerm.id, deletePerm.id, approvePerm.id];
-                      const isModAllChecked = allModIds.every((id) => selectedPermIds.includes(id));
+                      const allModIds = [readPerm, writePerm, deletePerm, approvePerm].filter((p): p is Permission => !!p).map((p) => p.id);
+                      const isModAllChecked = allModIds.length > 0 && allModIds.every((id) => selectedPermIds.includes(id));
 
                       return (
                         <tr
@@ -314,7 +272,8 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => togglePermission(readPerm.id)}
+                              onClick={() => readPerm && togglePermission(readPerm.id)}
+                              disabled={!readPerm}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isReadChecked
                                   ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 text-blue-600 dark:text-blue-400 shadow-xs'
@@ -331,7 +290,8 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => togglePermission(writePerm.id)}
+                              onClick={() => writePerm && togglePermission(writePerm.id)}
+                              disabled={!writePerm}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isWriteChecked
                                   ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 text-blue-600 dark:text-blue-400 shadow-xs'
@@ -348,7 +308,8 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => togglePermission(deletePerm.id)}
+                              onClick={() => deletePerm && togglePermission(deletePerm.id)}
+                              disabled={!deletePerm}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isDeleteChecked
                                   ? 'bg-red-50 dark:bg-red-950/50 border-red-400 dark:border-red-700 text-red-600 dark:text-red-400 shadow-xs'
@@ -365,7 +326,8 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => togglePermission(approvePerm.id)}
+                              onClick={() => approvePerm && togglePermission(approvePerm.id)}
+                              disabled={!approvePerm}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isApproveChecked
                                   ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400 shadow-xs'
@@ -413,7 +375,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || isLoading || loadFailed}
               className="px-6 py-2.5 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               data-testid="save-permissions-matrix-btn"
             >

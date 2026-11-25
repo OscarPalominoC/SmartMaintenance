@@ -12,6 +12,7 @@ import { WorkOrdersPage } from '../features/maintenance/WorkOrdersPage';
 import { PersonnelPage } from '../features/personnel/PersonnelPage';
 import { IncidentsPage } from '../features/incidents/IncidentsPage';
 import { mockOwnerSession } from './fixtures/authSession';
+import { mockSampleApi } from './fixtures/sampleApi';
 
 // Spies installed by mockOwnerSession must not leak between tests.
 afterEach(() => vi.restoreAllMocks());
@@ -19,6 +20,7 @@ afterEach(() => vi.restoreAllMocks());
 // Helper wrapper for full provider tree
 const renderWithProviders = (component: React.ReactNode) => {
   mockOwnerSession();
+  mockSampleApi();
   return render(
     <ThemeProvider>
       <AuthProvider>

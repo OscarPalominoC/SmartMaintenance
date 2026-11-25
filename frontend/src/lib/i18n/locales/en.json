@@ -162,7 +162,8 @@
       "title": "Equipment Details",
       "editDetails": "Edit Details",
       "assetId": "Asset ID"
-    }
+    },
+    "empty": "No equipment registered yet."
   },
   "workOrders": {
     "title": "Work Orders",
@@ -277,7 +278,14 @@
       "date": "Date",
       "severity": "Severity",
       "status": "Status"
-    }
+    },
+    "toast": {
+      "created": "Incident reported.",
+      "resolved": "Incident marked as resolved.",
+      "converted": "Work order created for incident #{{id}}.",
+      "convertedNotClosed": "Work order #{{wo}} was created, but incident #{{id}} could not be closed. Do not convert it again; close it once the server responds."
+    },
+    "selectEquipment": "Select the equipment..."
   },
   "personnel": {
     "title": "Personnel & Roles",
@@ -502,7 +510,23 @@
     "evidence": "Evidence",
     "checklist": "Checklist",
     "signature": "Digital Signature",
-    "reportAnomaly": "Report Anomaly"
+    "reportAnomaly": "Report Anomaly",
+    "errors": {
+      "unauthorized": "Your session expired. Please sign in again.",
+      "forbidden": "You do not have permission to perform this action.",
+      "notFound": "The resource does not exist or is no longer available.",
+      "conflict": "The operation conflicts with existing data.",
+      "validation": "Please review the data you entered.",
+      "server": "Server error. Please try again in a few minutes.",
+      "network": "Could not reach the server. Check your connection.",
+      "loadFailed": "The information could not be loaded.",
+      "loadFailedDetail": "Something went wrong while contacting the server. Please try again.",
+      "retry": "Retry",
+      "tooLarge": "The file or data sent is too large.",
+      "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+      "unexpected": "The server rejected the request. Please try again."
+    },
+    "searchNoResults": "No results found for \"{{query}}\""
   },
   "roles": {
     "owner": "Owner / General Manager",
@@ -633,7 +657,8 @@
       "allOff": "All",
       "cancel": "Cancel",
       "saveMatrix": "Save Permission Matrix",
-      "saveSuccess": "Permission matrix for \"{{name}}\" saved successfully"
+      "saveSuccess": "Permission matrix for \"{{name}}\" saved successfully",
+      "loadError": "The role's permissions could not be loaded. Changes cannot be saved until they reload."
     },
     "actions": {
       "read": "Read",

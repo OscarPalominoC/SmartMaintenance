@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { incidentsApi, equipmentApi, workOrdersApi } from '../../lib/api/services';
 import { Incident, Equipment } from '../../types/domain';
@@ -9,7 +9,8 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDate } from '../../lib/utils/formatters';
 import { AlertTriangle, Plus, CheckCircle2, Clock, Wrench } from 'lucide-react';
 
@@ -18,6 +19,8 @@ export const IncidentsPage: React.FC = () => {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [form, setForm] = useState({
@@ -27,107 +30,93 @@ export const IncidentsPage: React.FC = () => {
     photo: '',
   });
 
-  const { success } = useToast();
+  const { success, error: toastError } = useToast();
+  // Incidents already converted in this session (prevents duplicate work orders).
+  const [convertedIds, setConvertedIds] = useState<Set<number>>(new Set());
+  const convertingRef = useRef<Set<number>>(new Set());
+  const [convertingIds, setConvertingIds] = useState<Set<number>>(new Set());
 
-  const loadData = async () => {
+  // No invented data (C-05): real lists, empty state or an error with retry.
+  const loadData = useCallback(async () => {
     setIsLoading(true);
-    try {
-      const [incRes, eqRes] = await Promise.allSettled([
-        incidentsApi.getAll(),
-        equipmentApi.getAll(),
-      ]);
-
-      if (incRes.status === 'fulfilled') {
-        setIncidents(incRes.value);
-      } else {
-        setIncidents([
-          {
-            id: 4,
-            company_id: 1,
-            equipment_id: 1,
-            reporter_id: 2,
-            urgency: 'HIGH',
-            status: 'OPEN',
-            description: 'Sobrecalentamiento excesivo del motor con disparo térmico',
-            photo: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
-            reported_at: '2026-08-16T19:30:00',
-          },
-        ]);
-      }
-
-      if (eqRes.status === 'fulfilled') {
-        setEquipmentList(eqRes.value);
-      } else {
-        setEquipmentList([
-          { id: 1, company_id: 1, code: 'BMB-001', name: 'Bomba Centrífuga Principal', status: 'ACTIVE', criticality: 'HIGH', created_at: '' },
-          { id: 2, company_id: 1, code: 'CMP-001', name: 'Compresor de Aire Industrial', status: 'ACTIVE', criticality: 'HIGH', created_at: '' },
-        ]);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    setLoadError(false);
+    const [incRes, eqRes] = await Promise.allSettled([incidentsApi.getAll(), equipmentApi.getAll()]);
+    if (incRes.status === 'fulfilled') setIncidents(incRes.value);
+    else setLoadError(true);
+    if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
+    const failure = firstRejection([incRes, eqRes]);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const equipmentId = Number(form.equipment_id);
+    if (!Number.isInteger(equipmentId) || equipmentId <= 0) return; // explicit choice required
     try {
       const newInc = await incidentsApi.create({
-        equipment_id: Number(form.equipment_id) || 1,
+        // No silent default equipment: the select is required.
+        equipment_id: equipmentId,
         urgency: form.urgency as any,
         description: form.description,
         photo: form.photo,
       });
-      setIncidents([newInc, ...incidents]);
+      setIncidents((prev) => [newInc, ...prev]);
       setIsModalOpen(false);
-      success('Incidente reportado exitosamente', '⚠️ Alerta');
-    } catch {
-      const mockInc: Incident = {
-        id: Date.now(),
-        company_id: 1,
-        equipment_id: Number(form.equipment_id) || 1,
-        reporter_id: 1,
-        urgency: form.urgency as any,
-        status: 'OPEN',
-        description: form.description,
-        photo: form.photo,
-        reported_at: new Date().toISOString(),
-      };
-      setIncidents([mockInc, ...incidents]);
-      setIsModalOpen(false);
-      success('Incidente registrado en el sistema', '⚠️ Registrado');
+      success(t('incidents.toast.created'), t('common.success'));
+    } catch (err) {
+      showApiError(err); // keep the modal open with the user's input
     }
   };
 
   const handleResolve = async (id: number) => {
     try {
-      await incidentsApi.update(id, { status: 'CLOSED' });
-      setIncidents(incidents.map((inc) => (inc.id === id ? { ...inc, status: 'CLOSED' } : inc)));
-      success('Incidencia marcada como resuelta', '✅ Resuelto');
-    } catch {
-      setIncidents(incidents.map((inc) => (inc.id === id ? { ...inc, status: 'CLOSED' } : inc)));
-      success('Incidencia cerrada localmente', '✅ Resuelto');
+      const updated = await incidentsApi.update(id, { status: 'CLOSED' });
+      setIncidents((prev) => prev.map((inc) => (inc.id === id ? updated : inc)));
+      success(t('incidents.toast.resolved'), t('common.success'));
+    } catch (err) {
+      showApiError(err);
     }
   };
 
   const handleConvertToWorkOrder = async (inc: Incident) => {
+    // Guard set synchronously: a double click must not send a second create.
+    if (convertedIds.has(inc.id) || convertingRef.current.has(inc.id)) return;
+    convertingRef.current.add(inc.id);
+    setConvertingIds((prev) => new Set(prev).add(inc.id));
+    let createdWoId: number | null = null;
     try {
-      await workOrdersApi.create({
+      const wo = await workOrdersApi.create({
         equipment_id: inc.equipment_id,
         priority: inc.urgency as any,
         description: `[Incidente #${inc.id}] ${inc.description}`,
         status: 'OPEN',
         notes: `Generado automáticamente desde Incidente #${inc.id}`,
       });
-      await incidentsApi.update(inc.id, { status: 'CLOSED' });
-      setIncidents(incidents.map((i) => (i.id === inc.id ? { ...i, status: 'CLOSED' } : i)));
-      success(`Orden de Trabajo creada exitosamente para el Incidente #${inc.id}`, '🛠️ Orden Creada');
-    } catch {
-      setIncidents(incidents.map((i) => (i.id === inc.id ? { ...i, status: 'CLOSED' } : i)));
-      success(`Orden de Trabajo creada para Incidente #${inc.id}`, '🛠️');
+      createdWoId = wo.id;
+      setConvertedIds((prev) => new Set(prev).add(inc.id));
+      const closed = await incidentsApi.update(inc.id, { status: 'CLOSED' });
+      setIncidents((prev) => prev.map((i) => (i.id === inc.id ? closed : i)));
+      success(t('incidents.toast.converted', { id: inc.id }), t('common.success'));
+    } catch (err) {
+      if (createdWoId !== null) {
+        // Not atomic yet (two requests): say clearly that the work order exists so the
+        // user does not convert again and duplicate it.
+        toastError(t('incidents.toast.convertedNotClosed', { wo: createdWoId, id: inc.id }), t('common.error'));
+      } else {
+        showApiError(err);
+      }
+    } finally {
+      convertingRef.current.delete(inc.id);
+      setConvertingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(inc.id);
+        return next;
+      });
     }
   };
 
@@ -153,6 +142,8 @@ export const IncidentsPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadData} />
       ) : incidents.length === 0 ? (
         <EmptyState title={t('common.noData')} emoji="✅" />
       ) : (
@@ -199,6 +190,7 @@ export const IncidentsPage: React.FC = () => {
                           size="sm"
                           data-testid={`convert-to-wo-btn-${inc.id}`}
                           onClick={() => handleConvertToWorkOrder(inc)}
+                          disabled={convertedIds.has(inc.id) || convertingIds.has(inc.id)}
                           className="text-xs py-1 h-auto flex items-center gap-1"
                         >
                           <Wrench className="w-3.5 h-3.5" />
@@ -234,6 +226,7 @@ export const IncidentsPage: React.FC = () => {
               value: String(eq.id),
               label: `${eq.code} - ${eq.name}`,
             }))}
+            placeholder={t('incidents.selectEquipment')}
             required
           />
           <Select
