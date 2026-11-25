@@ -54,14 +54,15 @@ class AuditService:
         await self.audit.save()
         return await self.audit.refresh(log_item)
 
-    async def list_audit_logs(self, limit: int = 100) -> Sequence[AuditLog]:
+    async def list_audit_logs(self, company_id: int, limit: int = 100) -> Sequence[AuditLog]:
         """
-        Read-only access to audit logs for administrators.
+        Read-only access to a company's audit logs.
 
         Args:
+            company_id: Tenant of the requesting user.
             limit: Maximum log records to return.
 
         Returns:
-            Sequence of AuditLog records.
+            Sequence of AuditLog records of that company.
         """
-        return await self.audit.list_logs(limit)
+        return await self.audit.list_logs(company_id, limit)

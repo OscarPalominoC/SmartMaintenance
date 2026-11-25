@@ -1,9 +1,12 @@
 """Reporting and executive dashboard KPIs service use cases with professional maintenance report generation."""
 
+import asyncio
 import os
+import re
 import csv
 import io
-import tempfile
+from pathlib import Path
+from uuid import uuid4
 from datetime import date, datetime, timezone
 from collections.abc import Sequence
 
@@ -11,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, or_
 from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
+
+from app.core.config import get_settings
 from fpdf import FPDF
 from PIL import Image, ImageDraw, ImageFont
 import openpyxl
@@ -26,7 +31,6 @@ from app.enums import (
     WorkOrderStatus,
 )
 from app.models import (
-    AuditLog,
     Company,
     DigitalSignature,
     Equipment,
@@ -40,6 +44,7 @@ from app.models import (
     WorkOrder,
     WorkOrderActivity,
 )
+from app.repositories.audit import AuditRepository
 from app.repositories.companies import CompanyRepository
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.incidents import IncidentRepository
@@ -90,8 +95,10 @@ class SmartMaintenancePDF(FPDF):
         self.cell(90, 8, f"Página {self.page_no()} / {{nb}}", align="R")
 
 
-def _create_bar_chart(title: str, labels: list[str], values: list[float], colors: list[tuple[int, int, int]]) -> str:
-    """Helper to generate a clean chart image using Pillow and return temp file path."""
+def _create_bar_chart(
+    title: str, labels: list[str], values: list[float], colors: list[tuple[int, int, int]]
+) -> Image.Image:
+    """Render a clean bar chart in memory with Pillow (embedded directly by fpdf2, no temp files)."""
     img_w, img_h = 600, 300
     img = Image.new("RGB", (img_w, img_h), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
@@ -104,9 +111,7 @@ def _create_bar_chart(title: str, labels: list[str], values: list[float], colors
 
     if not labels or not values or sum(values) == 0:
         draw.text((200, 140), "Sin datos registrados en el período", fill=(148, 163, 184))
-        tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-        img.save(tmp.name, "PNG")
-        return tmp.name
+        return img
 
     max_val = max(values) if max(values) > 0 else 1
     chart_x = 40
@@ -140,9 +145,37 @@ def _create_bar_chart(title: str, labels: list[str], values: list[float], colors
         short_lbl = label[:12] + ".." if len(label) > 13 else label
         draw.text((bx + bar_w / 2 - len(short_lbl) * 3, chart_y + chart_h + 8), short_lbl, fill=(71, 85, 105))
 
-    tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-    img.save(tmp.name, "PNG")
-    return tmp.name
+    return img
+
+
+def _exports_dir() -> Path:
+    """Return the configured exports directory (EXPORTS_DIR), creating it if needed."""
+    exports_dir = get_settings().exports_dir
+    exports_dir.mkdir(parents=True, exist_ok=True)
+    return exports_dir
+
+
+_EXPORT_EXTENSIONS = {"PDF": "pdf", "XLSX": "xlsx", "CSV": "csv"}
+
+
+def _export_filename(company_id: int, report_format: str) -> str:
+    """
+    Build a server-generated export file name.
+
+    Never derived from client input (anti path-traversal). The company id and a
+    random token make it unique, so a file left on the volume by a previous
+    database (restarted ids) can never be served for a new report. It does not
+    need the report id, so the file can be rendered before the row exists.
+    """
+    ext = _EXPORT_EXTENSIONS[report_format]
+    return f"report_{company_id}_{uuid4().hex}.{ext}"
+
+
+def _download_name(report_id: int, report_type: str | None, report_format: str) -> str:
+    """User-facing file name: readable, without the on-disk tenant id or token."""
+    slug = re.sub(r"[^a-z0-9]+", "_", (report_type or "report").lower()).strip("_") or "report"
+    ext = _EXPORT_EXTENSIONS[report_format]
+    return f"report_{report_id}_{slug[:40]}.{ext}"
 
 
 def _to_date(dt: datetime | date | None) -> date | None:
@@ -248,9 +281,8 @@ class ReportService:
             p_end = payload.end_date
             matched_incidents = [i for i in matched_incidents if _to_date(i.reported_at) and _to_date(i.reported_at) <= p_end]
 
-        # 6. Audit Trail for company
-        audit_stmt = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(30)
-        recent_audits = (await self.session.scalars(audit_stmt)).all()
+        # 6. Audit Trail for company (tenant-scoped: never other companies' actions)
+        recent_audits = await AuditRepository(self.session).list_logs(actor.company_id, limit=30)
 
         # 7. Calculate Aggregations & KPIs
         active_eq = [e for e in selected_equipment if e.status == EquipmentStatus.ACTIVE]
@@ -485,26 +517,56 @@ class ReportService:
             start_date=payload.start_date,
             end_date=payload.end_date,
         )
-        await self.reports.add(report)
-        await self.reports.save()
-        report = await self.reports.refresh(report)
+        # 1) Render first, with no open write transaction (the row does not exist
+        #    yet), so a slow PDF never holds a database lock.
+        filename = _export_filename(actor.company_id, payload.format)
+        final_path = _exports_dir() / filename
+        render = asyncio.ensure_future(
+            # CPU-bound and synchronous: keep it off the event loop.
+            asyncio.to_thread(self._write_report_file, final_path, report, actor, dataset, payload)
+        )
+        try:
+            await asyncio.shield(render)
+        except asyncio.CancelledError:
+            # Client disconnected: the thread cannot be stopped, so delete its file
+            # as soon as it finishes instead of leaving an orphan in the volume.
+            render.add_done_callback(lambda _: final_path.unlink(missing_ok=True))
+            raise
 
-        ext = payload.format.lower()
-        filename = f"report_{report.id}_{payload.type.lower()}.{ext}"
-        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "exports"))
-        os.makedirs(base_dir, exist_ok=True)
-        file_path = os.path.join(base_dir, filename)
-
-        if payload.format == "PDF":
-            self._generate_pdf_report(file_path, report, actor, dataset, payload)
-        elif payload.format == "XLSX":
-            self._generate_xlsx_report(file_path, report, actor, dataset)
-        elif payload.format == "CSV":
-            self._generate_csv_report(file_path, report, actor, dataset)
-
+        # 2) Short transaction: the row only becomes visible with its file in place.
         report.file_path = f"/exports/{filename}"
-        await self.reports.save()
-        return report
+        try:
+            await self.reports.add(report)
+            await self.reports.save()
+        except Exception:
+            # The commit definitely failed: no row points to the file.
+            final_path.unlink(missing_ok=True)
+            await self.session.rollback()
+            raise
+        # CancelledError is deliberately not handled here: the COMMIT may already
+        # have succeeded, and deleting the file would leave a row that always 410s.
+        return await self.reports.refresh(report)
+
+    def _write_report_file(
+        self, final_path: Path, report: Report, actor: User, dataset: dict, payload: ReportCreate
+    ) -> None:
+        """
+        Render the report into a temporary file and atomically move it into place.
+
+        Concurrent downloads never read a half-written file; a failed render
+        leaves no partial file behind.
+        """
+        tmp_path = final_path.with_name(f".{final_path.name}.{uuid4().hex}.tmp")
+        try:
+            if payload.format == "PDF":
+                self._generate_pdf_report(str(tmp_path), report, actor, dataset, payload)
+            elif payload.format == "XLSX":
+                self._generate_xlsx_report(str(tmp_path), report, actor, dataset)
+            else:
+                self._generate_csv_report(str(tmp_path), report, actor, dataset)
+            os.replace(tmp_path, final_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
     def _generate_pdf_report(
         self, file_path: str, report: Report, actor: User, dataset: dict, payload: ReportCreate
@@ -655,7 +717,7 @@ class ReportService:
 
             # Generate Chart 1: Mantenimientos por Tipo
             type_data = dataset["trend_charts"]["by_type"]
-            chart1_path = _create_bar_chart(
+            chart1 = _create_bar_chart(
                 "Mantenimientos por Tipo",
                 [t["label"] for t in type_data],
                 [float(t["value"]) for t in type_data],
@@ -664,7 +726,7 @@ class ReportService:
 
             # Generate Chart 2: Intervenciones por Equipo
             interv_data = dataset["trend_charts"]["interventions_by_equipment"]
-            chart2_path = _create_bar_chart(
+            chart2 = _create_bar_chart(
                 "Intervenciones por Equipo",
                 [t["label"] for t in interv_data],
                 [float(t["value"]) for t in interv_data],
@@ -672,17 +734,9 @@ class ReportService:
             )
 
             y_pos = pdf.get_y()
-            pdf.image(chart1_path, x=10, y=y_pos, w=92, h=46)
-            pdf.image(chart2_path, x=108, y=y_pos, w=92, h=46)
+            pdf.image(chart1, x=10, y=y_pos, w=92, h=46)
+            pdf.image(chart2, x=108, y=y_pos, w=92, h=46)
             pdf.set_y(y_pos + 50)
-
-            # Clean up temp files
-            for p in [chart1_path, chart2_path]:
-                if os.path.exists(p):
-                    try:
-                        os.remove(p)
-                    except Exception:
-                        pass
 
             pdf.ln(4)
 
@@ -942,35 +996,33 @@ class ReportService:
                 detail="Report not found",
             )
 
-        filename = os.path.basename(report.file_path)
-        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "exports"))
-        file_path = os.path.join(base_dir, filename)
-
-        if not os.path.exists(file_path):
-            os.makedirs(base_dir, exist_ok=True)
-            payload = ReportCreate(
-                type=report.type or "MAINTENANCE_REPORT",
-                format=report.format or "PDF",
-                start_date=report.start_date,
-                end_date=report.end_date,
+        report_format = (report.format or "PDF").strip().upper()
+        if report_format not in _EXPORT_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Unsupported report format"
             )
-            dataset = await self._build_report_dataset(payload, actor)
-            if report.format == "PDF":
-                self._generate_pdf_report(file_path, report, actor, dataset, payload)
-            elif report.format == "XLSX":
-                self._generate_xlsx_report(file_path, report, actor, dataset)
-            elif report.format == "CSV":
-                self._generate_csv_report(file_path, report, actor, dataset)
+        exports_dir = _exports_dir().resolve()
+        filename = os.path.basename(report.file_path or "")
+        target = (exports_dir / filename).resolve() if filename else None
+        if target is not None and target.parent != exports_dir:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+        if target is None or not target.is_file():
+            # Rebuilding would lose the original filters, sections and author, so the
+            # same id would serve a different document. Ask for a new report instead.
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="The report file is no longer available. Generate the report again.",
+            )
 
         media_type = "application/pdf"
-        if report.format == "XLSX":
+        if report_format == "XLSX":
             media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        elif report.format == "CSV":
+        elif report_format == "CSV":
             media_type = "text/csv"
 
         return FileResponse(
-            path=file_path,
-            filename=filename,
+            path=target,
+            filename=_download_name(report.id, report.type, report_format),
             media_type=media_type,
         )
 

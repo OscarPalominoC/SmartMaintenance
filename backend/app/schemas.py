@@ -1,8 +1,9 @@
 """Pydantic request and response schemas for SmartMaintenance."""
 
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.enums import (
     AuditAction,
@@ -559,12 +560,18 @@ class ReportCreate(BaseModel):
     """Payload to generate a report."""
 
     type: str = Field(default="MAINTENANCE_REPORT", min_length=1, max_length=50)
-    format: str = "PDF"
+    format: Literal["PDF", "XLSX", "CSV"] = "PDF"
     equipment_ids: list[int] | None = None
     start_date: date | None = None
     end_date: date | None = None
     sections: list[str] | None = None
     include_charts: bool = True
+
+    @field_validator("format", mode="before")
+    @classmethod
+    def _uppercase_format(cls, value: object) -> object:
+        """Accept 'pdf'/'xlsx'/'csv' in any case; anything else fails the Literal (422)."""
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class ReportRead(ORMModel):
@@ -577,6 +584,7 @@ class ReportRead(ORMModel):
     format: str | None = "PDF"
     start_date: date | None
     end_date: date | None
+    # Logical name ("/exports/<file>"), not a public URL: download via /reports/{id}/download.
     file_path: str | None
     generated_at: datetime
 

@@ -232,6 +232,8 @@ El `Dockerfile` y el `docker-compose.yml` están en la raíz del repositorio. Ej
 >
 > Después, usa en `.env` las mismas credenciales de PostgreSQL que tenía el compose anterior.
 
+> **Reportes generados antes de este cambio:** sus archivos estaban versionados en `backend/exports/` y ya no lo están. Al descargarlos, la API responde `410 Gone` y la interfaz pide generarlos de nuevo. No se regeneran automáticamente, porque se perderían los filtros originales: equipos, secciones y autor.
+
 ```bash
 # Levantar PostgreSQL 17 y la API Backend
 docker compose up --build -d

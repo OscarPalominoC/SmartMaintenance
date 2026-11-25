@@ -213,6 +213,8 @@
     "generated": "Generated",
     "completed": "Completed",
     "download": "Download",
+    "fileGone": "This report's file is no longer available. Please generate the report again.",
+    "downloadError": "Error downloading the report file.",
     "recentReports": "Recent Maintenance Reports",
     "kpi": {
       "totalEquipment": "Total Equipment",

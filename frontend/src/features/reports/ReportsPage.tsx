@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
 import { formatDate } from '../../lib/utils/formatters';
 import { GenerateReportModal } from './components/GenerateReportModal';
+import { reportDownloadErrorKey } from './downloadError';
 import {
   BarChart3,
   Plus,
@@ -87,7 +88,7 @@ export const ReportsPage: React.FC = () => {
       await reportsApi.download(r.id);
     } catch (err) {
       console.error(err);
-      toastError('Error al descargar el archivo del reporte');
+      toastError(t(reportDownloadErrorKey(err)));
     }
   };
 

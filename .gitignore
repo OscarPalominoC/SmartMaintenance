@@ -6,6 +6,9 @@ backend/venv/
 .env
 !.env.example
 backend/static/
+# Local data and generated files: never versioned (C-02)
+*.db
+backend/exports/
 .claude/
 .agents/
 

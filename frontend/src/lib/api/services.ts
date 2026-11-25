@@ -212,7 +212,12 @@ export const reportsApi = {
     const res = await fetch(`${base}/reports/${id}/download`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-    if (!res.ok) throw new Error('Download failed');
+    if (!res.ok) {
+      const { ApiError } = await import('./client');
+      const data = await res.json().catch(() => ({}));
+      const message = typeof data?.detail === 'string' ? data.detail : `HTTP Error ${res.status}`;
+      throw new ApiError(res.status, message, data);
+    }
     const blob = await res.blob();
     const localUrl = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
