@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Module, Permission, Role, RolePermission, UserRole
+from app.models import Module, Permission, Role, RolePermission, User, UserRole
 from app.repositories.base import Repository
 
 
@@ -138,7 +138,9 @@ class RoleRepository(Repository[Role]):
             .join(Permission, Module.id == Permission.module_id)
             .join(RolePermission, Permission.id == RolePermission.permission_id)
             .join(UserRole, RolePermission.role_id == UserRole.role_id)
-            .where(UserRole.user_id == user_id)
+            .join(Role, Role.id == UserRole.role_id)
+            # A deactivated role grants nothing (C-07).
+            .where(UserRole.user_id == user_id, Role.active.is_(True))
         )
         rows = (await self.session.execute(stmt)).all()
         result: dict[str, dict[str, bool]] = {}
@@ -154,6 +156,12 @@ class RoleRepository(Repository[Role]):
             if a:
                 result[mod_code]["approve"] = True
         return result
+
+    async def can_view_audit(self, user: User) -> bool:
+        """Audit trail access: the company owner or an active ADMIN role."""
+        if user.is_owner:
+            return True
+        return any(role.code == "ADMIN" and role.active for role in await self.get_user_roles(user.id))
 
     async def get_user_roles(self, user_id: int) -> Sequence[Role]:
         """

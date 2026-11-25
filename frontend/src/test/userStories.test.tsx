@@ -93,10 +93,11 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
     expect(screen.getByRole('heading', { name: /Alerts & Notifications|Alertas y Notificaciones/i })).toBeInTheDocument();
   });
 
-  it('HU-010: Genera reportes analíticos con exportación PDF/Excel', () => {
+  it('HU-010: Genera reportes analíticos con exportación PDF/Excel', async () => {
     renderWithProviders(<ReportsPage />);
     expect(screen.getByRole('heading', { name: /Reports & Analytics|Reportes y Analítica/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Generate Report|Generar Reporte/i })).toBeInTheDocument();
+    // The generate action depends on REPORTS:write, known once the session loads (C-07).
+    expect(await screen.findByRole('button', { name: /Generate Report|Generar Reporte/i })).toBeInTheDocument();
   });
 
   it('HU-018: Consulta bitácora inmutable de auditoría', () => {
@@ -231,9 +232,9 @@ describe('TDD-008: NavBar — ítem de navegación correcto para Alertas', () =>
     expect(inventoryItem).toBeUndefined();
   });
 
-  it('sidebar muestra enlace que apunta a /alerts', () => {
+  it('sidebar muestra enlace que apunta a /alerts', async () => {
     renderWithProviders(<AppLayout />);
-    const alertsLink = screen.getByTestId('nav-alerts-link');
+    const alertsLink = await screen.findByTestId('nav-alerts-link'); // gated by MAINTENANCE:read (C-07)
     expect(alertsLink).toBeInTheDocument();
     expect(alertsLink).toHaveAttribute('href', '/alerts');
   });
@@ -266,7 +267,7 @@ describe('TDD-009: NavBar Bell — dropdown de notificaciones', () => {
 describe('TDD-010: Reports — modal de generar reporte incluye campo de formato', () => {
   it('modal de generar reporte tiene selector de formato PDF/XLSX/CSV', async () => {
     renderWithProviders(<ReportsPage />);
-    const generateBtn = screen.getByRole('button', { name: /Generate Report|Generar Reporte/i });
+    const generateBtn = await screen.findByRole('button', { name: /Generate Report|Generar Reporte/i });
     fireEvent.click(generateBtn);
     await waitFor(() => {
       expect(screen.getByTestId('report-format-select')).toBeInTheDocument();
@@ -275,7 +276,7 @@ describe('TDD-010: Reports — modal de generar reporte incluye campo de formato
 
   it('selector de formato incluye las opciones PDF, XLSX y CSV', async () => {
     renderWithProviders(<ReportsPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Report|Generar Reporte/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Generate Report|Generar Reporte/i }));
     await waitFor(() => {
       const formatSelect = screen.getByTestId('report-format-select');
       expect(formatSelect).toBeInTheDocument();
@@ -329,8 +330,8 @@ describe('TDD-013: i18n — Dashboard usa claves i18n (no texto hardcodeado)', (
 });
 
 describe('TDD-014: Reports — botón Exportar PDF activa descarga', () => {
-  it('botón "Export PDF" tiene data-testid="export-pdf-btn"', () => {
+  it('botón "Export PDF" tiene data-testid="export-pdf-btn"', async () => {
     renderWithProviders(<ReportsPage />);
-    expect(screen.getByTestId('export-pdf-btn')).toBeInTheDocument();
+    expect(await screen.findByTestId('export-pdf-btn')).toBeInTheDocument();
   });
 });

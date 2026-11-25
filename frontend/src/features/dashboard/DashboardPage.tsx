@@ -5,6 +5,7 @@ import { useAuth } from '../../app/providers/AuthProvider';
 import { reportsApi, workOrdersApi, equipmentApi, usersApi, incidentsApi } from '../../lib/api/services';
 import { DashboardMetrics, WorkOrder, Equipment, User, Incident } from '../../types/domain';
 import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
+import { usePermissions } from '../../lib/auth/usePermissions';
 import { buildStatusData, buildTrendData } from './dashboardCharts';
 import { ErrorState, Spinner } from '../../components/ui/FeedbackStates';
 import {
@@ -64,9 +65,11 @@ export const DashboardPage: React.FC = () => {
   const [technicians, setTechnicians] = useState<User[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const showApiError = useApiErrorToast();
+  const { hasPermission } = usePermissions();
   const [metricsError, setMetricsError] = useState(false);
   // KPIs are only rendered once real metrics arrived (zeros are never shown as data).
   const [metricsLoaded, setMetricsLoaded] = useState(false);
+  const [metricsHidden, setMetricsHidden] = useState(false);
 
   const fetchDashboard = async () => {
     try {
@@ -80,10 +83,13 @@ export const DashboardPage: React.FC = () => {
 
       // Empty lists are valid data; failures are shown once (not silently ignored).
       // The user list is optional: roles without USERS:read get 403 -> empty, no toast.
-      const results = [statsRes, woRes, eqRes, incRes, ...(techRes.status === 'rejected' && isForbidden(techRes.reason) ? [] : [techRes])];
+      const results = [...(statsRes.status === 'rejected' && isForbidden(statsRes.reason) ? [] : [statsRes]), woRes, eqRes, incRes, ...(techRes.status === 'rejected' && isForbidden(techRes.reason) ? [] : [techRes])];
       if (statsRes.status === 'fulfilled') setMetrics(statsRes.value);
       // Never present zeros as real KPIs when the metrics could not be loaded.
-      setMetricsError(statsRes.status === 'rejected');
+      // Roles without REPORTS:read (e.g. OPERATOR) simply do not get KPIs: no error, no toast.
+      const kpisForbidden = statsRes.status === 'rejected' && isForbidden(statsRes.reason);
+      setMetricsHidden(kpisForbidden);
+      setMetricsError(statsRes.status === 'rejected' && !kpisForbidden);
       setMetricsLoaded(statsRes.status === 'fulfilled');
       if (woRes.status === 'fulfilled') setRecentOrders(woRes.value);
       if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
@@ -128,7 +134,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* ─── KPI Grid (live metrics from backend) ─── */}
-      {!metricsLoaded && !metricsError ? (
+      {metricsHidden ? null : !metricsLoaded && !metricsError ? (
         <div data-testid="dashboard-kpi-loading" className="flex justify-center p-8">
           <Spinner size="lg" />
         </div>
@@ -233,7 +239,9 @@ export const DashboardPage: React.FC = () => {
       </div>
       )}
 
-      {/* ─── Charts Row ─── */}
+      {/* ─── Charts Row (only with real metrics; hidden without REPORTS:read) ─── */}
+      {metricsLoaded && (
+        <>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Line chart — Maintenance Trends */}
         <div className="lg:col-span-2 bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft">
@@ -284,6 +292,8 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* ─── Lower Grid: Alerts + Work Orders Table ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -292,7 +302,8 @@ export const DashboardPage: React.FC = () => {
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-semibold text-on-surface dark:text-white">{t('dashboard.criticalAlerts')}</h2>
             <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-semibold">
-              {metrics.open_incidents} {t('dashboard.urgent')}
+              {/* Real open incidents (available to every role), never a placeholder metric. */}
+              {incidents.filter((i) => i.status !== 'CLOSED').length} {t('dashboard.urgent')}
             </span>
           </div>
           <div className="space-y-3 flex-1">
@@ -336,12 +347,14 @@ export const DashboardPage: React.FC = () => {
                 })
             )}
           </div>
+          {hasPermission('MAINTENANCE', 'read') && (
           <button
             onClick={() => navigate('/alerts')}
             className="w-full mt-4 py-2 border border-border-light rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-low transition-colors cursor-pointer"
           >
             {t('dashboard.viewAllAlerts')}
           </button>
+          )}
         </div>
 
         {/* Recent Work Orders Table */}

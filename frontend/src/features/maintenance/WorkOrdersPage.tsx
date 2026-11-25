@@ -82,7 +82,10 @@ const isMaintenanceTechnician = (user: User): boolean => {
 
 export const WorkOrdersPage: React.FC = () => {
   const { t } = useTranslation();
-  const { canWrite, canDelete, canApprove } = usePermissions();
+  const { canWrite, canDelete, canApprove, canRead } = usePermissions();
+  // Evidence and signatures belong to the SIGNATURES module on the server (C-07).
+  const canSeeEvidence = canRead('SIGNATURES');
+  const canAddEvidence = canWrite('SIGNATURES');
 
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
@@ -216,7 +219,8 @@ export const WorkOrdersPage: React.FC = () => {
     if (acts.status === 'fulfilled') setActivities(acts.value);
     if (evs.status === 'fulfilled') setEvidences(evs.value);
     if (sigs.status === 'fulfilled') setSignatures(sigs.value);
-    const failure = firstRejection([acts, evs, sigs]);
+    // Roles without SIGNATURES:read (e.g. OPERATOR) simply see no evidence/signatures.
+    const failure = firstRejection([acts, ...[evs, sigs].filter((r) => !(r.status === 'rejected' && isForbidden(r.reason)))]);
     if (failure) showApiError(failure);
   };
 
@@ -842,6 +846,8 @@ export const WorkOrdersPage: React.FC = () => {
                 <ListTodo className="w-4 h-4" />
                 Actividades ({activities.length})
               </button>
+              {canSeeEvidence && (
+                <>
               <button
                 data-testid="wo-tab-evidences"
                 onClick={() => setViewTab('evidences')}
@@ -862,6 +868,8 @@ export const WorkOrdersPage: React.FC = () => {
                 <PenTool className="w-4 h-4" />
                 Firmas ({signatures.length})
               </button>
+                </>
+              )}
             </div>
 
             {/* Tab: Details */}
@@ -970,7 +978,7 @@ export const WorkOrdersPage: React.FC = () => {
             {/* Tab: Evidences with Mobile Camera Capture & Compression */}
             {viewTab === 'evidences' && (
               <div className="space-y-4">
-                {canWrite('WORK_ORDERS') && (
+                {canAddEvidence && (
                   <CameraEvidenceCapture
                     onCapture={handleCaptureEvidence}
                     isLoading={isUploadingEvidence}
@@ -1033,9 +1041,11 @@ export const WorkOrdersPage: React.FC = () => {
                           <option value="SUPERVISOR">Firma Supervisor</option>
                           <option value="CLIENT">Firma Cliente</option>
                         </select>
-                        <Button size="sm" variant="primary" onClick={() => setIsSigning(true)}>
-                          Firmar en Pantalla
-                        </Button>
+                        {canAddEvidence && (
+                          <Button size="sm" variant="primary" onClick={() => setIsSigning(true)}>
+                            Firmar en Pantalla
+                          </Button>
+                        )}
                       </div>
                     </div>
 

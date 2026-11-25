@@ -50,6 +50,7 @@ from app.repositories.equipment import EquipmentRepository
 from app.repositories.incidents import IncidentRepository
 from app.repositories.maintenance import MaintenanceCalendarRepository
 from app.repositories.reports import ReportRepository
+from app.repositories.roles import RoleRepository
 from app.repositories.work_orders import WorkOrderRepository
 from app.schemas import (
     DashboardStats,
@@ -156,6 +157,9 @@ def _exports_dir() -> Path:
 
 
 _EXPORT_EXTENSIONS = {"PDF": "pdf", "XLSX": "xlsx", "CSV": "csv"}
+
+
+AUDIT_PACKAGE = "AUDIT_PACKAGE"
 
 
 def _export_filename(company_id: int, report_format: str) -> str:
@@ -282,7 +286,14 @@ class ReportService:
             matched_incidents = [i for i in matched_incidents if _to_date(i.reported_at) and _to_date(i.reported_at) <= p_end]
 
         # 6. Audit Trail for company (tenant-scoped: never other companies' actions)
-        recent_audits = await AuditRepository(self.session).list_logs(actor.company_id, limit=30)
+        # Same rule as GET /audit: reports must not be a side door to the audit trail.
+        # Audit rows only go into AUDIT_PACKAGE reports, and only for the owner or an
+        # ADMIN: other reports are readable by every REPORTS:read role (C-07).
+        recent_audits = (
+            await AuditRepository(self.session).list_logs(actor.company_id, limit=30)
+            if payload.type == AUDIT_PACKAGE and await RoleRepository(self.session).can_view_audit(actor)
+            else []
+        )
 
         # 7. Calculate Aggregations & KPIs
         active_eq = [e for e in selected_equipment if e.status == EquipmentStatus.ACTIVE]
@@ -990,7 +1001,11 @@ class ReportService:
 
     async def download_report(self, report_id: int, actor: User) -> FileResponse:
         report = await self.reports.get(report_id)
-        if not report or report.company_id != actor.company_id:
+        if (
+            not report
+            or report.company_id != actor.company_id
+            or (report.type == AUDIT_PACKAGE and not await RoleRepository(self.session).can_view_audit(actor))
+        ):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Report not found",
@@ -1027,7 +1042,11 @@ class ReportService:
         )
 
     async def list_reports(self, actor: User) -> Sequence[Report]:
-        return await self.reports.list_by_company(actor.company_id)
+        reports = await self.reports.list_by_company(actor.company_id)
+        if await RoleRepository(self.session).can_view_audit(actor):
+            return reports
+        # AUDIT_PACKAGE reports contain the audit trail: owner/ADMIN only (same rule as GET /audit).
+        return [r for r in reports if r.type != AUDIT_PACKAGE]
 
     async def get_dashboard_stats(self, actor: User) -> DashboardStats:
         all_equipment = await self.equipment.list_by_company(actor.company_id)
@@ -1049,7 +1068,8 @@ class ReportService:
         completed_cal = [c for c in cal_items if c.status == CalendarStatus.COMPLETED]
 
         total_cal = len(cal_items)
-        compliance_rate = (len(completed_cal) / total_cal * 100.0) if total_cal > 0 else 88.5
+        # No calendar data -> 0%, never an invented rate.
+        compliance_rate = (len(completed_cal) / total_cal * 100.0) if total_cal > 0 else 0.0
 
         durations = []
         for o in comp_orders:

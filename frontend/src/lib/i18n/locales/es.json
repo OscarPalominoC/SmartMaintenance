@@ -12,7 +12,8 @@
     "helpCenter": "Centro de Ayuda",
     "signOut": "Cerrar Sesión",
     "newWorkOrder": "Nueva Orden de Trabajo",
-    "roles": "Roles y Permisos"
+    "roles": "Roles y Permisos",
+    "audit": "Auditoría"
   },
   "auth": {
     "login": {

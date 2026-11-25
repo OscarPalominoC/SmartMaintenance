@@ -53,15 +53,15 @@ def require_owner() -> Callable[..., object]:
 
 
 def require_owner_or_admin() -> Callable[..., object]:
-    """Require the company owner or active user."""
+    """Require the company owner or a user holding the ADMIN role."""
 
-    async def dependency(user: CurrentUser) -> User:
-        if not user.is_owner:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Owner permission required",
-            )
-        return user
+    async def dependency(user: CurrentUser, session: SessionDep) -> User:
+        if await RoleRepository(session).can_view_audit(user):
+            return user
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Owner or administrator permission required",
+        )
 
     return dependency
 

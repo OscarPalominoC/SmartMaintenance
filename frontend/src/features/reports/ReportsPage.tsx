@@ -10,6 +10,7 @@ import { formatDate } from '../../lib/utils/formatters';
 import { GenerateReportModal } from './components/GenerateReportModal';
 import { reportDownloadErrorKey } from './downloadError';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
+import { usePermissions } from '../../lib/auth/usePermissions';
 import {
   BarChart3,
   Plus,
@@ -27,6 +28,8 @@ export const ReportsPage: React.FC = () => {
   const { t } = useTranslation();
   const [loadError, setLoadError] = useState(false);
   const showApiError = useApiErrorToast();
+  // Generating writes a report: REPORTS:write (mirrors the server, C-07).
+  const canGenerate = usePermissions().canWrite('REPORTS');
   const [metricsError, setMetricsError] = useState(false);
   const [metricsLoaded, setMetricsLoaded] = useState(false);
   const [reports, setReports] = useState<ReportItem[]>([]);
@@ -114,6 +117,8 @@ export const ReportsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {canGenerate && (
+          <>
           <Button
             data-testid="export-pdf-btn"
             variant="outline"
@@ -131,6 +136,8 @@ export const ReportsPage: React.FC = () => {
             <Plus className="w-4 h-4" />
             {t('reports.generate')}
           </Button>
+          </>
+          )}
         </div>
       </div>
 

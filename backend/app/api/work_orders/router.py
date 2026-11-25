@@ -144,7 +144,7 @@ async def update_activity(
     "/{order_id}/evidences",
     response_model=EvidenceRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
+    dependencies=[Depends(require_permission("SIGNATURES", "write"))],
 )
 async def add_evidence(
     order_id: int, payload: EvidenceCreate, actor: CurrentUser, session: SessionDep
@@ -158,7 +158,7 @@ async def add_evidence(
 @router.get(
     "/{order_id}/evidences",
     response_model=list[EvidenceRead],
-    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
+    dependencies=[Depends(require_permission("SIGNATURES", "read"))],
 )
 async def list_evidences(
     order_id: int, actor: CurrentUser, session: SessionDep
@@ -172,7 +172,7 @@ async def list_evidences(
 @router.delete(
     "/{order_id}/evidences/{evidence_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
+    dependencies=[Depends(require_permission("SIGNATURES", "delete"))],
 )
 async def delete_evidence(
     order_id: int, evidence_id: int, actor: CurrentUser, session: SessionDep
@@ -190,7 +190,7 @@ async def delete_evidence(
     "/{order_id}/signatures",
     response_model=SignatureRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
+    dependencies=[Depends(require_permission("SIGNATURES", "write"))],
 )
 async def add_signature(
     order_id: int, payload: SignatureCreate, actor: CurrentUser, session: SessionDep
@@ -204,7 +204,7 @@ async def add_signature(
 @router.get(
     "/{order_id}/signatures",
     response_model=list[SignatureRead],
-    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
+    dependencies=[Depends(require_permission("SIGNATURES", "read"))],
 )
 async def list_signatures(
     order_id: int, actor: CurrentUser, session: SessionDep

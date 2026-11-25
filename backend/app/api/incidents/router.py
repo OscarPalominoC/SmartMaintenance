@@ -2,16 +2,16 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import IncidentCreate, IncidentRead, IncidentUpdate
 from app.services.incidents import IncidentService
 
 router = APIRouter(prefix="/incidents", tags=["Incidents"])
 
 
-@router.post("", response_model=IncidentRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=IncidentRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_permission("INCIDENTS", "write"))])
 async def create_incident(
     payload: IncidentCreate, actor: CurrentUser, session: SessionDep
 ) -> IncidentRead:
@@ -29,7 +29,7 @@ async def create_incident(
     return await IncidentService(session).create(payload, actor)
 
 
-@router.get("", response_model=list[IncidentRead])
+@router.get("", response_model=list[IncidentRead], dependencies=[Depends(require_permission("INCIDENTS", "read"))])
 async def list_incidents(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[IncidentRead]:
@@ -46,7 +46,7 @@ async def list_incidents(
     return await IncidentService(session).list(actor)
 
 
-@router.get("/{incident_id}", response_model=IncidentRead)
+@router.get("/{incident_id}", response_model=IncidentRead, dependencies=[Depends(require_permission("INCIDENTS", "read"))])
 async def get_incident(
     incident_id: int, actor: CurrentUser, session: SessionDep
 ) -> IncidentRead:
@@ -64,7 +64,7 @@ async def get_incident(
     return await IncidentService(session).get(incident_id, actor)
 
 
-@router.patch("/{incident_id}", response_model=IncidentRead)
+@router.patch("/{incident_id}", response_model=IncidentRead, dependencies=[Depends(require_permission("INCIDENTS", "write"))])
 async def update_incident(
     incident_id: int,
     payload: IncidentUpdate,

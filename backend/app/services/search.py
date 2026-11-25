@@ -4,6 +4,7 @@ from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Equipment, WorkOrder, Incident, User
+from app.repositories.roles import RoleRepository
 from app.schemas import GlobalSearchItem, GlobalSearchResponse
 
 
@@ -17,6 +18,9 @@ class GlobalSearchService:
         """Search query across multiple entities within tenant."""
         q = f"%{query.strip()}%"
         cid = actor.company_id
+        # Only query modules the actor may read (C-07): an OPERATOR without USERS:read
+        # must not get the user directory, and the query is not even executed.
+        can_read = await self._readable_modules(actor)
 
         # 1. Equipments
         eq_stmt = (
@@ -32,7 +36,7 @@ class GlobalSearchService:
             )
             .limit(10)
         )
-        eq_res = (await self.session.scalars(eq_stmt)).all()
+        eq_res = (await self.session.scalars(eq_stmt)).all() if "EQUIPMENT" in can_read else []
         equipments = [
             GlobalSearchItem(
                 id=e.id,
@@ -56,7 +60,7 @@ class GlobalSearchService:
             )
             .limit(10)
         )
-        wo_res = (await self.session.scalars(wo_stmt)).all()
+        wo_res = (await self.session.scalars(wo_stmt)).all() if "WORK_ORDERS" in can_read else []
         work_orders = [
             GlobalSearchItem(
                 id=w.id,
@@ -77,7 +81,7 @@ class GlobalSearchService:
             )
             .limit(10)
         )
-        inc_res = (await self.session.scalars(inc_stmt)).all()
+        inc_res = (await self.session.scalars(inc_stmt)).all() if "INCIDENTS" in can_read else []
         incidents = [
             GlobalSearchItem(
                 id=i.id,
@@ -102,7 +106,7 @@ class GlobalSearchService:
             )
             .limit(10)
         )
-        u_res = (await self.session.scalars(u_stmt)).all()
+        u_res = (await self.session.scalars(u_stmt)).all() if "USERS" in can_read else []
         users = [
             GlobalSearchItem(
                 id=u.id,
@@ -120,3 +124,11 @@ class GlobalSearchService:
             incidents=incidents,
             users=users,
         )
+
+    async def _readable_modules(self, actor: User) -> set[str]:
+        """Module codes the actor has read access to (the owner reads everything)."""
+        modules = {"EQUIPMENT", "WORK_ORDERS", "INCIDENTS", "USERS"}
+        if actor.is_owner:
+            return modules
+        perms = await RoleRepository(self.session).get_user_permissions(actor.id)
+        return {m for m in modules if perms.get(m, {}).get("read", False)}

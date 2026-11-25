@@ -29,6 +29,8 @@ interface ProtectedRouteProps {
   module?: string;
   action?: PermissionAction;
   ownerOnly?: boolean;
+  /** Owner or ADMIN role (mirrors require_owner_or_admin on the server). */
+  ownerOrAdmin?: boolean;
 }
 
 // Protected Route Wrapper with RBAC & 403 Forbidden Screen
@@ -37,9 +39,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   module,
   action = 'read',
   ownerOnly = false,
+  ownerOrAdmin = false,
 }) => {
   const { isAuthenticated, isLoading, sessionError, retrySession, logout } = useAuth();
-  const { hasPermission, isOwner } = usePermissions();
+  const { hasPermission, isOwner, canViewAudit } = usePermissions();
   const { t } = useTranslation();
 
   if (isLoading) {
@@ -80,8 +83,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/login" replace />;
   }
 
-  // Owner only route protection
-  if (ownerOnly && !isOwner) {
+  // Owner only route protection (and owner-or-admin)
+  if ((ownerOnly && !isOwner) || (ownerOrAdmin && !canViewAudit)) {
     return (
       <AppLayout>
         <Forbidden403Page />
@@ -202,7 +205,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/alerts"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="MAINTENANCE" action="read">
             <AlertsPage />
           </ProtectedRoute>
         }
@@ -218,7 +221,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/audit"
         element={
-          <ProtectedRoute ownerOnly={true}>
+          <ProtectedRoute ownerOrAdmin={true}>
             <AuditPage />
           </ProtectedRoute>
         }

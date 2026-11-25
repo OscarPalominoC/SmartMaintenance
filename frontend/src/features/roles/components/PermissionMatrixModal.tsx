@@ -6,6 +6,9 @@ import { rolesApi, permissionsApi } from '../../../lib/api/services';
 import { useToast } from '../../../app/providers/ToastProvider';
 import { apiErrorMessage } from '../../../lib/api/apiErrors';
 
+type MatrixAction = 'READ' | 'WRITE' | 'DELETE' | 'APPROVE';
+const MATRIX_ACTIONS: MatrixAction[] = ['READ', 'WRITE', 'DELETE', 'APPROVE'];
+
 interface PermissionMatrixModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -94,14 +97,52 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
     return matched ?? null;
   };
 
-  const togglePermission = (permId: number) => {
-    setSelectedPermIds((prev) =>
-      prev.includes(permId) ? prev.filter((id) => id !== permId) : [...prev, permId]
-    );
+  /** The module's catch-all permission (e.g. USERS_ALL, seeded for OWNER/ADMIN). */
+  const getAllPermission = (mod: PermissionModule): Permission | null =>
+    permissions.find((p) => p.code === `${mod.code}_ALL`) ?? null;
+
+  /**
+   * Server-side permissions are cumulative (X_WRITE also grants read, X_DELETE and
+   * X_APPROVE also grant read+write): an action is granted by itself, by any action
+   * that implies it, or by the module's *_ALL.
+   */
+  const IMPLIED_BY: Record<MatrixAction, MatrixAction[]> = {
+    READ: ['READ', 'WRITE', 'DELETE', 'APPROVE'],
+    WRITE: ['WRITE', 'DELETE', 'APPROVE'],
+    DELETE: ['DELETE'],
+    APPROVE: ['APPROVE'],
+  };
+
+  const isSelected = (perm: Permission | null): boolean => !!perm && selectedPermIds.includes(perm.id);
+
+  const isCellChecked = (mod: PermissionModule, action: MatrixAction): boolean =>
+    isSelected(getAllPermission(mod)) || IMPLIED_BY[action].some((a) => isSelected(getModulePermission(mod, a)));
+
+  /**
+   * Toggle one cell. Removing an action also removes every grant that implies it
+   * (and *_ALL), so the saved selection really revokes the access shown as revoked.
+   */
+  const toggleCell = (mod: PermissionModule, action: MatrixAction) => {
+    const modulePerms = MATRIX_ACTIONS.map((a) => getModulePermission(mod, a)).filter((p): p is Permission => !!p);
+    const allPerm = getAllPermission(mod);
+    const moduleIds = new Set([...modulePerms.map((p) => p.id), ...(allPerm ? [allPerm.id] : [])]);
+    if (isCellChecked(mod, action)) {
+      const remaining = MATRIX_ACTIONS.filter((a) => isCellChecked(mod, a) && !IMPLIED_BY[action].includes(a));
+      const remainingIds = remaining
+        .map((a) => getModulePermission(mod, a)?.id)
+        .filter((id): id is number => id !== undefined);
+      setSelectedPermIds((prev) => [...prev.filter((id) => !moduleIds.has(id)), ...remainingIds]);
+      return;
+    }
+    const perm = getModulePermission(mod, action);
+    if (perm) setSelectedPermIds((prev) => Array.from(new Set([...prev, perm.id])));
   };
 
   const handleSelectAll = () => {
-    const allIds: number[] = [];
+    // Keep existing *_ALL grants so "select all" does not silently rewrite them.
+    const allIds: number[] = selectedPermIds.filter((id) =>
+      permissions.some((p) => p.id === id && p.code.endsWith('_ALL'))
+    );
     modules.forEach((mod) => {
       (['READ', 'WRITE', 'DELETE', 'APPROVE'] as const).forEach((act) => {
         const p = getModulePermission(mod, act);
@@ -119,10 +160,12 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
     const modPermIds = (['READ', 'WRITE', 'DELETE', 'APPROVE'] as const)
       .map((act) => getModulePermission(mod, act)?.id)
       .filter((id): id is number => id !== undefined);
-    const allSelected = modPermIds.every((id) => selectedPermIds.includes(id));
+    const allPerm = getAllPermission(mod);
+    const allSelected = MATRIX_ACTIONS.every((a) => !getModulePermission(mod, a) || isCellChecked(mod, a));
 
     if (allSelected) {
-      setSelectedPermIds((prev) => prev.filter((id) => !modPermIds.includes(id)));
+      // Removing the module also removes its *_ALL grant.
+      setSelectedPermIds((prev) => prev.filter((id) => !modPermIds.includes(id) && id !== allPerm?.id));
     } else {
       setSelectedPermIds((prev) => Array.from(new Set([...prev, ...modPermIds])));
     }
@@ -249,13 +292,13 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                       const deletePerm = getModulePermission(mod, 'DELETE');
                       const approvePerm = getModulePermission(mod, 'APPROVE');
 
-                      const isReadChecked = !!readPerm && selectedPermIds.includes(readPerm.id);
-                      const isWriteChecked = !!writePerm && selectedPermIds.includes(writePerm.id);
-                      const isDeleteChecked = !!deletePerm && selectedPermIds.includes(deletePerm.id);
-                      const isApproveChecked = !!approvePerm && selectedPermIds.includes(approvePerm.id);
+                      const isReadChecked = isCellChecked(mod, 'READ');
+                      const isWriteChecked = isCellChecked(mod, 'WRITE');
+                      const isDeleteChecked = isCellChecked(mod, 'DELETE');
+                      const isApproveChecked = isCellChecked(mod, 'APPROVE');
 
                       const allModIds = [readPerm, writePerm, deletePerm, approvePerm].filter((p): p is Permission => !!p).map((p) => p.id);
-                      const isModAllChecked = allModIds.length > 0 && allModIds.every((id) => selectedPermIds.includes(id));
+                      const isModAllChecked = allModIds.length > 0 && MATRIX_ACTIONS.every((a) => !getModulePermission(mod, a) || isCellChecked(mod, a));
 
                       return (
                         <tr
@@ -272,8 +315,9 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => readPerm && togglePermission(readPerm.id)}
+                              onClick={() => readPerm && toggleCell(mod, 'READ')}
                               disabled={!readPerm}
+                              aria-pressed={isReadChecked}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isReadChecked
                                   ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 text-blue-600 dark:text-blue-400 shadow-xs'
@@ -290,8 +334,9 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => writePerm && togglePermission(writePerm.id)}
+                              onClick={() => writePerm && toggleCell(mod, 'WRITE')}
                               disabled={!writePerm}
+                              aria-pressed={isWriteChecked}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isWriteChecked
                                   ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 text-blue-600 dark:text-blue-400 shadow-xs'
@@ -308,8 +353,9 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => deletePerm && togglePermission(deletePerm.id)}
+                              onClick={() => deletePerm && toggleCell(mod, 'DELETE')}
                               disabled={!deletePerm}
+                              aria-pressed={isDeleteChecked}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isDeleteChecked
                                   ? 'bg-red-50 dark:bg-red-950/50 border-red-400 dark:border-red-700 text-red-600 dark:text-red-400 shadow-xs'
@@ -326,8 +372,9 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           <td className="p-3.5 text-center">
                             <button
                               type="button"
-                              onClick={() => approvePerm && togglePermission(approvePerm.id)}
+                              onClick={() => approvePerm && toggleCell(mod, 'APPROVE')}
                               disabled={!approvePerm}
+                              aria-pressed={isApproveChecked}
                               className={`inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
                                 isApproveChecked
                                   ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400 shadow-xs'

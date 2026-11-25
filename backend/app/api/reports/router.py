@@ -2,16 +2,17 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
+from fastapi.responses import FileResponse
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import DashboardStats, ReportCreate, ReportPreviewResponse, ReportRead
 from app.services.reports import ReportService
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
-@router.post("/preview", response_model=ReportPreviewResponse)
+@router.post("/preview", response_model=ReportPreviewResponse, dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def preview_report(
     payload: ReportCreate, actor: CurrentUser, session: SessionDep
 ) -> ReportPreviewResponse:
@@ -29,7 +30,13 @@ async def preview_report(
     return await ReportService(session).get_preview(payload, actor)
 
 
-@router.post("", response_model=ReportRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ReportRead,
+    status_code=status.HTTP_201_CREATED,
+    # Generation writes a file and a row: REPORTS:write (read-only roles only list/download).
+    dependencies=[Depends(require_permission("REPORTS", "write"))],
+)
 async def generate_report(
     payload: ReportCreate, actor: CurrentUser, session: SessionDep
 ) -> ReportRead:
@@ -47,7 +54,7 @@ async def generate_report(
     return await ReportService(session).generate_report(payload, actor)
 
 
-@router.get("", response_model=list[ReportRead])
+@router.get("", response_model=list[ReportRead], dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def list_reports(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[ReportRead]:
@@ -64,7 +71,7 @@ async def list_reports(
     return await ReportService(session).list_reports(actor)
 
 
-@router.get("/dashboard", response_model=DashboardStats)
+@router.get("/dashboard", response_model=DashboardStats, dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def get_dashboard_stats(
     actor: CurrentUser, session: SessionDep
 ) -> DashboardStats:
@@ -81,10 +88,10 @@ async def get_dashboard_stats(
     return await ReportService(session).get_dashboard_stats(actor)
 
 
-@router.get("/{report_id}/download")
+@router.get("/{report_id}/download", response_class=FileResponse, dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def download_report(
     report_id: int, actor: CurrentUser, session: SessionDep
-):
+) -> FileResponse:
     """
     Download the generated report file.
     """

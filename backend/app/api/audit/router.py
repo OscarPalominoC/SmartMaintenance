@@ -2,16 +2,16 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_owner_or_admin
 from app.schemas import AuditLogRead
 from app.services.audit import AuditService
 
 router = APIRouter(prefix="/audit", tags=["Audit"])
 
 
-@router.get("", response_model=list[AuditLogRead])
+@router.get("", response_model=list[AuditLogRead], dependencies=[Depends(require_owner_or_admin())])
 async def list_audit_logs(
     actor: CurrentUser, session: SessionDep, limit: int = Query(100, ge=1, le=500)
 ) -> Sequence[AuditLogRead]:

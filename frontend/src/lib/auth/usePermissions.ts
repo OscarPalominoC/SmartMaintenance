@@ -18,8 +18,15 @@ export const usePermissions = () => {
     return !!modulePerms[action];
   };
 
+  /** True when the user holds the given role code (e.g. 'ADMIN'). */
+  // A deactivated role grants nothing (mirrors the server check).
+  const hasRole = (code: string): boolean => !!user?.roles?.some((r) => r.code === code && r.active !== false);
+
   return {
     isOwner,
+    hasRole,
+    // Mirrors the server rule for GET /audit: owner or ADMIN role (C-07).
+    canViewAudit: isOwner || hasRole('ADMIN'),
     hasPermission,
     can: hasPermission,
     canRead: (module: string) => hasPermission(module, 'read'),

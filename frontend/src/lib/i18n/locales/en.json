@@ -12,7 +12,8 @@
     "helpCenter": "Help Center",
     "signOut": "Sign Out",
     "newWorkOrder": "New Work Order",
-    "roles": "Roles & Permissions"
+    "roles": "Roles & Permissions",
+    "audit": "Audit Log"
   },
   "auth": {
     "login": {

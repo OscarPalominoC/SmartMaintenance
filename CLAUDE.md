@@ -76,6 +76,9 @@ npm run build    # tsc && vite build
 2. **RBAC en servidor:** los endpoints protegidos usan `require_permission(MODULO, accion)`. El frontend solo oculta acciones; la autoridad es el backend.
    - Roles: `OWNER`, `ADMIN`, `WORKSHOP_MANAGER`, `SUPERVISOR`, `FIELD_TECHNICIAN`, `OPERATOR`, `EXTERNAL_CLIENT`.
    - Módulos: `USERS`, `ROLES`, `EQUIPMENT`, `MAINTENANCE`, `WORK_ORDERS`, `INCIDENTS`, `REPORTS`, `SIGNATURES`.
+   - Los permisos son acumulativos (`*_WRITE` incluye lectura; `*_DELETE` y `*_APPROVE` incluyen escritura; `*_ALL` incluye todo). Un rol desactivado no otorga nada.
+   - La auditoría (`GET /audit` y los reportes `AUDIT_PACKAGE`) es solo para el propietario o un rol `ADMIN` activo (`RoleRepository.can_view_audit`); no depende de la matriz.
+   - Las evidencias y las firmas de las OT se rigen por el módulo `SIGNATURES` (borrar evidencia exige `SIGNATURES:delete`).
 3. **Reglas de negocio:** las OT solo se asignan a técnicos o supervisores (nunca al `OWNER` ni a operadores). El perfil de empresa solo lo edita quien tenga `is_owner === true`. Flujo de OT: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED/CANCELLED`.
    - **Evidencias:** de 1 a 10 fotos de inicio (`BEFORE`) y de 1 a 10 de fin (`AFTER`). El dispositivo envía la foto original y el servidor la convierte a WebP sin EXIF.
    - **Solicitud de cierre:** solo el técnico asignado pasa la OT a `IN_REVIEW`, y solo si hay fotos de inicio y de fin.

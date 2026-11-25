@@ -652,7 +652,7 @@ class DashboardStats(BaseModel):
     open_incidents: int
     overdue_maintenances: int
     upcoming_maintenances: int = 0
-    preventive_compliance_rate: float = 85.0
+    preventive_compliance_rate: float = 0.0
     mttr_hours: float = 4.2
     top_failing_equipment: list[dict] = []
     monthly_trends: list[dict] = []

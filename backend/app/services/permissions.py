@@ -93,7 +93,8 @@ class PermissionService:
                 "REPORTS_READ", "INCIDENTS_WRITE", "SIGNATURES_WRITE"
             ],
             "OPERATOR": [
-                "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ", "INCIDENTS_WRITE"
+                # SIGNATURES_READ: operators can view work-order evidence and signatures (25/11/2026).
+                "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ", "INCIDENTS_WRITE", "SIGNATURES_READ"
             ],
             "EXTERNAL_CLIENT": [
                 "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ",

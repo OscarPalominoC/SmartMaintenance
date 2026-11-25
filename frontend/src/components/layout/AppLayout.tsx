@@ -84,7 +84,8 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
     navigate('/login');
   };
 
-  const { hasPermission, isOwner, canWrite } = usePermissions();
+  const { hasPermission, isOwner, canWrite, canViewAudit } = usePermissions();
+  const canOpenAlerts = hasPermission('MAINTENANCE', 'read');
 
   // Declarative navigation items with permission & owner requirements
   const navItems = [
@@ -94,7 +95,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
     { label: t('nav.workOrders'), path: '/work-orders', icon: ClipboardList, module: 'WORK_ORDERS', action: 'read' as const },
     { label: t('nav.technicians'), path: '/personnel', icon: Users, module: 'USERS', action: 'read' as const },
     { label: t('nav.roles'), path: '/roles', icon: ShieldCheck, ownerOnly: true },
-    { label: t('nav.alerts'), path: '/alerts', icon: Bell },
+    { label: t('nav.alerts'), path: '/alerts', icon: Bell, module: 'MAINTENANCE', action: 'read' as const },
     { label: t('nav.reports'), path: '/reports', icon: BarChart3, module: 'REPORTS', action: 'read' as const },
     { label: t('nav.settings'), path: '/settings', icon: Settings },
   ];
@@ -180,13 +181,15 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
 
         {/* Footer links — Help Center + Sign Out (from screens) */}
         <div className="px-4 mt-4 space-y-1 text-xs font-semibold border-t border-border-dark pt-4">
-          <NavLink
-            to="/audit"
-            className="flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-white hover:bg-white/10 transition-all"
-          >
-            <ShieldCheck className="w-5 h-5" />
-            <span>Audit Log</span>
-          </NavLink>
+          {canViewAudit && (
+            <NavLink
+              to="/audit"
+              className="flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-white hover:bg-white/10 transition-all"
+            >
+              <ShieldCheck className="w-5 h-5" />
+              <span>{t('nav.audit')}</span>
+            </NavLink>
+          )}
           <button
             onClick={() => navigate('/help')}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-white hover:bg-white/10 transition-all cursor-pointer"
@@ -299,11 +302,11 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                               await notificationsApi.markRead(item.id);
                               setNotifications((prev) => prev.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
                             } catch (err) {
-                          showApiError(err);
-                        }
+                              showApiError(err);
+                            }
                             setNotifOpen(false);
                             if (item.type === 'WORK_ORDER') navigate('/work-orders');
-                            else if (item.type === 'INCIDENT') navigate('/alerts');
+                            else if (item.type === 'INCIDENT') navigate(canOpenAlerts ? '/alerts' : '/incidents');
                           }}
                           className={`w-full text-left px-4 py-3 hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer ${!item.read ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''
                             }`}
@@ -339,6 +342,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                     >
                       Marcar leídas
                     </button>
+                    {canOpenAlerts && (
                     <button
                       onClick={() => {
                         setNotifOpen(false);
@@ -349,6 +353,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                     >
                       Ver Alertas →
                     </button>
+                    )}
                   </div>
                 </div>
               )}

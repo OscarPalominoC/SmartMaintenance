@@ -2,9 +2,9 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import (
     EquipmentCreate,
     EquipmentHistoryRead,
@@ -19,7 +19,7 @@ from app.services.equipment import EquipmentService
 router = APIRouter(prefix="/equipment", tags=["Equipment"])
 
 
-@router.post("", response_model=EquipmentRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=EquipmentRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def create_equipment(
     payload: EquipmentCreate, actor: CurrentUser, session: SessionDep
 ) -> EquipmentRead:
@@ -37,7 +37,7 @@ async def create_equipment(
     return await EquipmentService(session).create(payload, actor)
 
 
-@router.get("", response_model=list[EquipmentRead])
+@router.get("", response_model=list[EquipmentRead], dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def list_equipment(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[EquipmentRead]:
@@ -54,7 +54,7 @@ async def list_equipment(
     return await EquipmentService(session).list(actor)
 
 
-@router.get("/{equipment_id}", response_model=EquipmentRead)
+@router.get("/{equipment_id}", response_model=EquipmentRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_equipment(
     equipment_id: int, actor: CurrentUser, session: SessionDep
 ) -> EquipmentRead:
@@ -72,7 +72,7 @@ async def get_equipment(
     return await EquipmentService(session).get(equipment_id, actor)
 
 
-@router.patch("/{equipment_id}", response_model=EquipmentRead)
+@router.patch("/{equipment_id}", response_model=EquipmentRead, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def update_equipment(
     equipment_id: int,
     payload: EquipmentUpdate,
@@ -94,7 +94,7 @@ async def update_equipment(
     return await EquipmentService(session).update(equipment_id, payload, actor)
 
 
-@router.delete("/{equipment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{equipment_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_permission("EQUIPMENT", "delete"))])
 async def delete_equipment(
     equipment_id: int, actor: CurrentUser, session: SessionDep
 ) -> None:
@@ -112,7 +112,7 @@ async def delete_equipment(
 # --- Technical Specs (Fichas Técnicas) ---
 
 
-@router.get("/{equipment_id}/spec", response_model=TechnicalSpecRead)
+@router.get("/{equipment_id}/spec", response_model=TechnicalSpecRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_equipment_spec(
     equipment_id: int, actor: CurrentUser, session: SessionDep
 ) -> TechnicalSpecRead:
@@ -130,7 +130,7 @@ async def get_equipment_spec(
     return await EquipmentService(session).get_spec(equipment_id, actor)
 
 
-@router.put("/{equipment_id}/spec", response_model=TechnicalSpecRead)
+@router.put("/{equipment_id}/spec", response_model=TechnicalSpecRead, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def update_equipment_spec(
     equipment_id: int,
     payload: TechnicalSpecCreate | TechnicalSpecUpdate,
@@ -154,7 +154,7 @@ async def update_equipment_spec(
     )
 
 
-@router.get("/{equipment_id}/history", response_model=EquipmentHistoryRead)
+@router.get("/{equipment_id}/history", response_model=EquipmentHistoryRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_equipment_history(
     equipment_id: int, actor: CurrentUser, session: SessionDep
 ) -> EquipmentHistoryRead:
