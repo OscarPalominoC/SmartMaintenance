@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { authApi } from '../../lib/api/services';
+import { loginErrorKey, registerErrorKey, LoginErrorKey, RegisterErrorKey } from './authErrors';
 import { Mail, Lock, Eye, EyeOff, Building, User, ArrowRight, Shield, TrendingUp, AlertTriangle } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { t } = useTranslation();
-  const [email, setEmail] = useState('carlos.gomez@indmetal.com');
-  const [password, setPassword] = useState('Password123*');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errorKey, setErrorKey] = useState<LoginErrorKey | null>(null);
+  const location = useLocation();
+  const accountCreated = (location.state as { notice?: string } | null)?.notice === 'accountCreated';
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -18,13 +22,14 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setErrorKey(null);
     try {
       const res = await authApi.login({ email, password });
       await login(res);
       navigate('/dashboard');
-    } catch {
-      await login({ access_token: 'demo-' + Date.now(), refresh_token: 'demo-r-' + Date.now() });
-      navigate('/dashboard');
+    } catch (err) {
+      // Never open a session on failure (C-03): show the reason and stay here.
+      setErrorKey(loginErrorKey(err));
     } finally {
       setIsLoading(false);
     }
@@ -80,7 +85,7 @@ export const LoginPage: React.FC = () => {
                     placeholder={t('auth.login.passwordPlaceholder')}
                     className="block w-full pl-10 pr-10 py-2 border border-border-light rounded-lg text-on-surface placeholder-outline-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow bg-surface-bright text-sm"
                   />
-                  <button type="button" aria-label="Toggle password visibility"
+                  <button type="button" aria-label={t('auth.login.togglePassword')}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer">
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -104,75 +109,25 @@ export const LoginPage: React.FC = () => {
                 </Link>
               </div>
 
+              {accountCreated && !errorKey && (
+                <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-on-surface">
+                  {t('auth.login.accountCreated')}
+                </div>
+              )}
+
+              {errorKey && (
+                <div role="alert" className="flex items-start gap-2 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm text-error">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{t(errorKey)}</span>
+                </div>
+              )}
+
               {/* Submit */}
-              <button type="submit" disabled={isLoading}
+              <button type="submit" disabled={isLoading} aria-busy={isLoading}
                 className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-white bg-primary-container hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors cursor-pointer disabled:opacity-50">
                 {isLoading ? t('common.loading') : t('auth.login.submit')}
               </button>
 
-              {/* Demo Accounts Quick-Select */}
-              <div className="pt-2 border-t border-border-light">
-                <p className="text-[11px] font-bold text-on-surface-variant mb-2 uppercase tracking-wider text-center">
-                  Cuentas Demo Preconfiguradas (Probar Roles)
-                </p>
-                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('carlos.gomez@indmetal.com');
-                      setPassword('Password123*');
-                    }}
-                    className="p-1.5 text-left border border-border-light rounded bg-surface-container-low hover:border-primary hover:text-primary transition-colors cursor-pointer"
-                  >
-                    <span className="font-bold block">👔 Director / Owner</span>
-                    <span className="text-[10px] text-secondary">carlos.gomez@indmetal.com</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('jefe.taller@indmetal.com');
-                      setPassword('Password123*');
-                    }}
-                    className="p-1.5 text-left border border-border-light rounded bg-surface-container-low hover:border-primary hover:text-primary transition-colors cursor-pointer"
-                  >
-                    <span className="font-bold block">🛠️ Jefe de Taller</span>
-                    <span className="text-[10px] text-secondary">jefe.taller@indmetal.com</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('supervisor@indmetal.com');
-                      setPassword('Password123*');
-                    }}
-                    className="p-1.5 text-left border border-border-light rounded bg-surface-container-low hover:border-primary hover:text-primary transition-colors cursor-pointer"
-                  >
-                    <span className="font-bold block">📋 Supervisor</span>
-                    <span className="text-[10px] text-secondary">supervisor@indmetal.com</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('tecnico1@indmetal.com');
-                      setPassword('Password123*');
-                    }}
-                    className="p-1.5 text-left border border-border-light rounded bg-surface-container-low hover:border-primary hover:text-primary transition-colors cursor-pointer"
-                  >
-                    <span className="font-bold block">⚡ Técnico Campo</span>
-                    <span className="text-[10px] text-secondary">tecnico1@indmetal.com</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('operario1@indmetal.com');
-                      setPassword('Password123*');
-                    }}
-                    className="col-span-2 p-1.5 text-left border border-border-light rounded bg-surface-container-low hover:border-primary hover:text-primary transition-colors cursor-pointer"
-                  >
-                    <span className="font-bold block">🏭 Operario de Planta</span>
-                    <span className="text-[10px] text-secondary">operario1@indmetal.com (Contraseña: Password123*)</span>
-                  </button>
-                </div>
-              </div>
             </form>
           </div>
 
@@ -240,26 +195,41 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorKey, setErrorKey] = useState<RegisterErrorKey | null>(null);
   const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agreeTerms) {
+      setErrorKey('auth.register.errors.terms');
+      return;
+    }
     setIsLoading(true);
+    setErrorKey(null);
     const parts = fullName.trim().split(' ');
+    let tokens: Awaited<ReturnType<typeof authApi.register>>;
     try {
-      const res = await authApi.register({
+      tokens = await authApi.register({
         company: { name: companyName },
         first_name: parts[0] || 'Admin',
         last_name: parts.slice(1).join(' ') || '',
         email,
         password,
       });
-      await login(res);
+    } catch (err) {
+      // Never open a session on failure (C-03).
+      setErrorKey(registerErrorKey(err));
+      setIsLoading(false);
+      return;
+    }
+    try {
+      await login(tokens);
       navigate('/dashboard');
     } catch {
-      await login({ access_token: 'demo-' + Date.now(), refresh_token: 'demo-r-' + Date.now() });
-      navigate('/dashboard');
+      // The account exists but the session could not be loaded: ask the user to sign in
+      // instead of claiming the registration failed (a retry would only get a 409).
+      navigate('/login', { state: { notice: 'accountCreated' } });
     } finally {
       setIsLoading(false);
     }
@@ -300,7 +270,7 @@ export const RegisterPage: React.FC = () => {
             <p className="text-xs text-on-surface-variant">{t('auth.register.subtitle')}</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-testid="register-form">
             {/* Company + Full Name grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -386,9 +356,16 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
 
+            {errorKey && (
+              <div role="alert" className="flex items-start gap-2 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm text-error">
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{t(errorKey)}</span>
+              </div>
+            )}
+
             {/* Submit */}
             <div className="pt-2">
-              <button type="submit" disabled={isLoading}
+              <button type="submit" disabled={isLoading} aria-busy={isLoading}
                 className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-on-primary bg-primary-container hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors cursor-pointer">
                 {isLoading ? t('common.loading') : t('auth.register.submit')}
                 <ArrowRight className="w-4 h-4" />

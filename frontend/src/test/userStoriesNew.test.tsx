@@ -20,6 +20,17 @@ import { GlobalSearchModal } from '../components/common/GlobalSearchModal';
 
 // Mock API services for deterministic unit testing
 vi.mock('../lib/api/services', () => ({
+  // Explicit authenticated owner (C-03: the app no longer fabricates one from a demo token).
+  authApi: {
+    getMe: vi.fn().mockResolvedValue({
+      id: 1, company_id: 1, first_name: 'Carlos', last_name: 'Gómez', email: 'owner@test.local',
+      is_owner: true, active: true, created_at: '2026-08-01T10:00:00',
+    }),
+    logout: vi.fn().mockResolvedValue(undefined),
+  },
+  companyApi: {
+    getMe: vi.fn().mockResolvedValue({ id: 1, name: 'Empresa de Pruebas S.A.S.', active: true, created_at: '' }),
+  },
   reportsApi: {
     getDashboardMetrics: vi.fn().mockResolvedValue({
       total_equipment: 10,
@@ -92,7 +103,7 @@ vi.mock('../lib/api/services', () => ({
 }));
 
 const renderWithProviders = (component: React.ReactNode) => {
-  localStorage.setItem('sm_access_token', 'demo-test-token');
+  localStorage.setItem('sm_access_token', 'test-access-token');
   return render(
     <ThemeProvider>
       <AuthProvider>

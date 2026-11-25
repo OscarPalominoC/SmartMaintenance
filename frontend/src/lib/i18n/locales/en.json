@@ -36,7 +36,13 @@
         "footer": "© 2026 SmartMaintenance Lite.",
         "privacy": "Privacy Policy",
         "support": "Support"
-      }
+      },
+      "errors": {
+        "invalidCredentials": "Incorrect email or password.",
+        "generic": "Could not sign in. Check your connection and try again."
+      },
+      "togglePassword": "Show or hide the password",
+      "accountCreated": "Your account was created. Please sign in to continue."
     },
     "register": {
       "title": "Create an Account",
@@ -62,7 +68,19 @@
         "subtitle": "Streamline your operations, manage work orders, and keep your equipment running at peak performance.",
         "badge": "ENTERPRISE SECURE",
         "badgeSub": "SOC2 Type II Compliant"
+      },
+      "errors": {
+        "emailTaken": "An account with that email already exists.",
+        "invalidData": "Please review the form fields.",
+        "generic": "Could not create the account. Please try again.",
+        "companyTaken": "A company with that name or tax ID is already registered.",
+        "terms": "You must accept the terms and conditions to create the account."
       }
+    },
+    "session": {
+      "unavailable": "We could not verify your session. The server is not responding right now.",
+      "retry": "Retry",
+      "signOut": "Sign out and sign in again"
     }
   },
   "dashboard": {

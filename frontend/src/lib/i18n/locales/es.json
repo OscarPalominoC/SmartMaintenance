@@ -36,7 +36,13 @@
         "footer": "© 2026 SmartMaintenance Lite.",
         "privacy": "Política de Privacidad",
         "support": "Soporte"
-      }
+      },
+      "errors": {
+        "invalidCredentials": "Correo o contraseña incorrectos.",
+        "generic": "No se pudo iniciar sesión. Verifica tu conexión e inténtalo de nuevo."
+      },
+      "togglePassword": "Mostrar u ocultar la contraseña",
+      "accountCreated": "Tu cuenta fue creada. Inicia sesión para continuar."
     },
     "register": {
       "title": "Crear una Cuenta",
@@ -62,7 +68,19 @@
         "subtitle": "Optimiza tus operaciones, gestiona órdenes de trabajo y mantén tus equipos funcionando al máximo rendimiento.",
         "badge": "SEGURIDAD EMPRESARIAL",
         "badgeSub": "Cumplimiento SOC2 Tipo II"
+      },
+      "errors": {
+        "emailTaken": "Ya existe una cuenta con ese correo.",
+        "invalidData": "Revisa los datos del formulario.",
+        "generic": "No se pudo crear la cuenta. Inténtalo de nuevo.",
+        "companyTaken": "Ya existe una empresa registrada con ese nombre o NIT.",
+        "terms": "Debes aceptar los términos y condiciones para crear la cuenta."
       }
+    },
+    "session": {
+      "unavailable": "No se pudo verificar tu sesión. El servidor no responde en este momento.",
+      "retry": "Reintentar",
+      "signOut": "Cerrar sesión e ingresar de nuevo"
     }
   },
   "dashboard": {

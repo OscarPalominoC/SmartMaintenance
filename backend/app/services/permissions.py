@@ -61,7 +61,9 @@ class PermissionService:
                     await self.session.flush()
                     existing_perms[code] = p
 
-        await self.session.commit()
+        # Flush, not commit: callers own the transaction. Committing here made
+        # company registration non-atomic (C-03 code review).
+        await self.session.flush()
         return existing_modules, existing_perms
 
     async def assign_default_role_permissions(self, roles: Sequence[Role]) -> None:
@@ -113,7 +115,7 @@ class PermissionService:
         Returns:
             Sequence of functional modules.
         """
-        await self.ensure_system_catalog()
+        # Read-only: the catalog is ensured (and committed) at startup in lifespan.
         return await self.roles.list_modules()
 
     async def list_permissions(self) -> Sequence[Permission]:
@@ -123,5 +125,5 @@ class PermissionService:
         Returns:
             Sequence of permissions.
         """
-        await self.ensure_system_catalog()
+        # Read-only: the catalog is ensured (and committed) at startup in lifespan.
         return await self.roles.list_permissions()

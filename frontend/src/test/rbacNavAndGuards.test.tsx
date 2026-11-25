@@ -42,6 +42,8 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
       login: vi.fn(),
       logout: vi.fn(),
       refreshUserData: vi.fn(),
+      sessionError: false,
+      retrySession: vi.fn(),
     });
 
     const TestComponent = () => {
@@ -88,6 +90,8 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
       login: vi.fn(),
       logout: vi.fn(),
       refreshUserData: vi.fn(),
+      sessionError: false,
+      retrySession: vi.fn(),
     });
 
     const TestComponent = () => {
@@ -215,6 +219,8 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
       login: vi.fn(),
       logout: vi.fn(),
       refreshUserData: vi.fn(),
+      sessionError: false,
+      retrySession: vi.fn(),
     });
 
     render(

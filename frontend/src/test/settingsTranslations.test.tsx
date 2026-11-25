@@ -48,6 +48,8 @@ describe('SettingsPage Bilingual i18n Translations (ES & EN)', () => {
       login: vi.fn(),
       logout: vi.fn(),
       refreshUserData: vi.fn(),
+      sessionError: false,
+      retrySession: vi.fn(),
     });
   });
 

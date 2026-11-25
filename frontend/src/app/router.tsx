@@ -1,5 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from './providers/AuthProvider';
 import { usePermissions, PermissionAction } from '../lib/auth/usePermissions';
 import { AppLayout } from '../components/layout/AppLayout';
@@ -31,19 +32,46 @@ interface ProtectedRouteProps {
 }
 
 // Protected Route Wrapper with RBAC & 403 Forbidden Screen
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   module,
   action = 'read',
   ownerOnly = false,
 }) => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, sessionError, retrySession, logout } = useAuth();
   const { hasPermission, isOwner } = usePermissions();
+  const { t } = useTranslation();
 
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
         <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated && sessionError) {
+    // Token kept after a transient failure: offer a retry instead of a forced sign-in.
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 dark:bg-slate-900 p-6 text-center">
+        <p className="text-sm text-on-surface" role="alert">{t('auth.session.unavailable')}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => retrySession()}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-primary-container hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {t('auth.session.retry')}
+          </button>
+          {/* Escape hatch when the check keeps failing (e.g. a persistent 5xx). */}
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-on-surface border border-border-light hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {t('auth.session.signOut')}
+          </button>
+        </div>
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
@@ -11,10 +11,14 @@ import { EquipmentPage } from '../features/equipment/EquipmentPage';
 import { WorkOrdersPage } from '../features/maintenance/WorkOrdersPage';
 import { PersonnelPage } from '../features/personnel/PersonnelPage';
 import { IncidentsPage } from '../features/incidents/IncidentsPage';
+import { mockOwnerSession } from './fixtures/authSession';
+
+// Spies installed by mockOwnerSession must not leak between tests.
+afterEach(() => vi.restoreAllMocks());
 
 // Helper wrapper for full provider tree
 const renderWithProviders = (component: React.ReactNode) => {
-  localStorage.setItem('sm_access_token', 'demo-test-token');
+  mockOwnerSession();
   return render(
     <ThemeProvider>
       <AuthProvider>
