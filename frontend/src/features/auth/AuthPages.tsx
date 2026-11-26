@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -12,12 +12,23 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [errorKey, setErrorKey] = useState<LoginErrorKey | null>(null);
   const location = useLocation();
-  const accountCreated = (location.state as { notice?: string } | null)?.notice === 'accountCreated';
+  const navigate = useNavigate();
+  // Read the notice once, then drop it from history so a reload does not show it again.
+  const [notice] = useState((location.state as { notice?: string } | null)?.notice);
+  useEffect(() => {
+    if ((location.state as { notice?: string } | null)?.notice) {
+      navigate(
+        { pathname: location.pathname, search: location.search, hash: location.hash },
+        { replace: true, state: null },
+      );
+    }
+  }, [location.pathname, location.search, location.hash, location.state, navigate]);
+  const accountCreated = notice === 'accountCreated';
+  const sessionExpired = notice === 'sessionExpired';
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
-  const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,6 +123,12 @@ export const LoginPage: React.FC = () => {
               {accountCreated && !errorKey && (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-on-surface">
                   {t('auth.login.accountCreated')}
+                </div>
+              )}
+
+              {sessionExpired && !errorKey && (
+                <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-on-surface">
+                  {t('auth.login.sessionExpired')}
                 </div>
               )}
 

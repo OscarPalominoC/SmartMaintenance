@@ -1,51 +1,21 @@
 """Authentication routes without direct persistence access."""
 
-from datetime import timedelta
+from fastapi import APIRouter, status
 
-from fastapi import APIRouter, HTTPException, status
-
-from app.core.config import get_settings
 from app.core.dependencies import CurrentUser, SessionDep
-from app.core.security import create_token
 from app.schemas import (
     LoginRequest,
+    LogoutRequest,
+    MessageResponse,
     RefreshRequest,
     RegisterRequest,
     RoleRead,
     TokenPair,
     UserRead,
 )
-from app.services.auth import AuthService
+from app.services.auth import AuthService, issue_tokens
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-
-def issue_tokens(user_id: int, company_id: int) -> TokenPair:
-    """
-    Generate access and refresh JWT pair.
-
-    Args:
-        user_id: User identifier.
-        company_id: Tenant company ID.
-
-    Returns:
-        TokenPair model.
-    """
-    settings = get_settings()
-    return TokenPair(
-        access_token=create_token(
-            user_id,
-            company_id,
-            "access",
-            timedelta(minutes=settings.jwt_access_token_expire_minutes),
-        ),
-        refresh_token=create_token(
-            user_id,
-            company_id,
-            "refresh",
-            timedelta(days=settings.jwt_refresh_token_expire_days),
-        ),
-    )
 
 
 @router.post("/register", response_model=TokenPair, status_code=status.HTTP_201_CREATED)
@@ -91,7 +61,7 @@ async def login(payload: LoginRequest, session: SessionDep) -> TokenPair:
 @router.post("/refresh", response_model=TokenPair)
 async def refresh_tokens(payload: RefreshRequest, session: SessionDep) -> TokenPair:
     """
-    Issue fresh token pair using valid refresh token.
+    Rotate a refresh token: the presented one is revoked and a new pair is issued.
 
     Args:
         payload: Refresh token payload.
@@ -100,38 +70,29 @@ async def refresh_tokens(payload: RefreshRequest, session: SessionDep) -> TokenP
     Returns:
         TokenPair model.
     """
-    from app.core.security import decode_token
-
-    try:
-        data = decode_token(payload.refresh_token)
-        if data.get("type") != "refresh":
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token type",
-            )
-        user_id = int(str(data["sub"]))
-        company_id = int(str(data["company_id"]))
-    except Exception as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token",
-        ) from error
-
-    return issue_tokens(user_id, company_id)
+    return await AuthService(session).rotate_refresh_token(payload.refresh_token)
 
 
-@router.post("/logout", status_code=status.HTTP_200_OK)
-async def logout(actor: CurrentUser) -> dict[str, str]:
+@router.post("/logout", response_model=MessageResponse, status_code=status.HTTP_200_OK)
+async def logout(session: SessionDep, payload: LogoutRequest | None = None) -> MessageResponse:
     """
-    Logout current user session.
+    End the session: revoke the given refresh token (C-04).
+
+    No access token is required: it may already be expired, and the refresh token
+    is the credential being given up. Idempotent.
 
     Args:
-        actor: Active user model.
+        session: Async database session.
+        payload: Optional refresh token to revoke.
 
     Returns:
-        Status message dict.
+        Confirmation message.
     """
-    return {"message": "Successfully logged out"}
+    if payload and payload.refresh_token:
+        await AuthService(session).revoke_refresh_token(
+            payload.refresh_token, end_family=not payload.only_this_token
+        )
+    return MessageResponse(message="Successfully logged out")
 
 
 @router.get("/me", response_model=UserRead)

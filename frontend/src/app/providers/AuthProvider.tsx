@@ -2,7 +2,14 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { User, Company } from '../../types/domain';
 import { tokenStorage } from '../../lib/auth/tokenStorage';
 import { authApi, companyApi } from '../../lib/api/services';
-import { ApiError } from '../../lib/api/client';
+import {
+  ApiError,
+  AUTH_CHANGED_EVENT,
+  AUTH_EXPIRED_EVENT,
+  sameSessionOwner,
+  settlePendingRefresh,
+  settlePendingSessionChange,
+} from '../../lib/api/client';
 
 interface AuthContextType {
   user: User | null;
@@ -11,6 +18,8 @@ interface AuthContextType {
   isLoading: boolean;
   /** True when the session check failed transiently (network/5xx) and a token is kept. */
   sessionError: boolean;
+  /** True after the session could not be renewed (C-04); the login page explains it. */
+  sessionExpired: boolean;
   login: (tokens: { access_token: string; refresh_token?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUserData: () => Promise<void>;
@@ -24,8 +33,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [company, setCompany] = useState<Company | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [sessionError, setSessionError] = useState<boolean>(false);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   // Latest loaded user, readable inside async callbacks without stale closures.
   const userRef = useRef<User | null>(null);
+  // Bumped by login/logout/expiry only: a token renewed by apiClient mid-call is the
+  // same session, so results are matched by generation, not by the raw token.
+  const sessionGen = useRef(0);
   useEffect(() => {
     userRef.current = user;
   }, [user]);
@@ -38,7 +51,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
    */
   const fetchUserAndCompany = async (): Promise<boolean> => {
     const requestToken = tokenStorage.getAccessToken();
-    const isCurrent = () => tokenStorage.getAccessToken() === requestToken;
+    const gen = sessionGen.current;
+    const startRefresh = tokenStorage.getRefreshToken();
+    // Current = no login/logout/expiry since, and storage still holds this session
+    // (a renewal of the same user's tokens counts as the same session).
+    const isCurrent = () => {
+      if (sessionGen.current !== gen) return false;
+      const nowRefresh = tokenStorage.getRefreshToken();
+      return nowRefresh === startRefresh || sameSessionOwner(nowRefresh, startRefresh);
+    };
 
     if (!requestToken) {
       setUser(null);
@@ -68,7 +89,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // a transient failure (network, 5xx) keeps it and exposes `sessionError`.
       const rejected = error instanceof ApiError && (error.status === 401 || error.status === 403);
       if (rejected) {
-        tokenStorage.clearTokens();
+        // Only remove the tokens this check used: another tab may have stored a newer session.
+        // Clear unless another session is stored now (a renewal of this one counts as ours).
+        const nowRefresh = tokenStorage.getRefreshToken();
+        if (
+          tokenStorage.getAccessToken() === requestToken ||
+          nowRefresh === startRefresh ||
+          sameSessionOwner(nowRefresh, startRefresh)
+        ) {
+          tokenStorage.clearTokens();
+        }
         setSessionError(false);
         setUser(null);
         setCompany(null);
@@ -93,8 +123,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchUserAndCompany();
   }, []);
 
+  // apiClient could not renew the token: end the session (C-04).
+  useEffect(() => {
+    const onExpired = (event: Event) => {
+      const wasSignedIn = !!userRef.current;
+      const reason = (event as CustomEvent<{ reason?: string }>).detail?.reason;
+      sessionGen.current += 1;
+      setUser(null);
+      setCompany(null);
+      setSessionError(false);
+      // Only a session that existed can "expire" (no notice on the login page itself).
+      // (nor after a deliberate logout, possibly in another tab).
+      if (wasSignedIn && reason !== 'logout') setSessionExpired(true);
+    };
+    // Another tab replaced the stored session: load whoever is signed in now.
+    // No generation bump: a login in progress must not be invalidated; fetches whose
+    // session no longer matches storage discard themselves (isCurrent).
+    const onChanged = () => {
+      fetchUserAndCompany();
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    window.addEventListener(AUTH_CHANGED_EVENT, onChanged);
+    return () => {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+      window.removeEventListener(AUTH_CHANGED_EVENT, onChanged);
+    };
+  }, []);
+
   const login = async (tokens: { access_token: string; refresh_token?: string }) => {
+    sessionGen.current += 1;
     tokenStorage.setTokens(tokens.access_token, tokens.refresh_token);
+    setSessionExpired(false);
     if (!(await fetchUserAndCompany())) {
       // Tokens were issued but the session could not be loaded: report it to the caller.
       // Only remove *our* tokens: another tab may have stored a newer session meanwhile.
@@ -102,17 +161,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         tokenStorage.clearTokens();
         setSessionError(false);
       }
+      // The issued pair is abandoned: revoke it so it cannot be used for its lifetime.
+      if (tokens.refresh_token) authApi.revokePair(tokens.refresh_token);
       throw new Error('Session could not be established');
     }
   };
 
   const logout = async () => {
     try {
-      await authApi.logout();
+      // A renewal in flight would otherwise leave its new refresh token alive.
+      await settlePendingRefresh();
+      await settlePendingSessionChange();
+      await authApi.logout(tokenStorage.getRefreshToken());
     } catch (e) {
       console.error('Logout error:', e);
     } finally {
-      tokenStorage.clearTokens();
+      sessionGen.current += 1;
+      tokenStorage.clearTokens({ loggedOut: true });
+      setSessionExpired(false);
       setUser(null);
       setCompany(null);
       setSessionError(false);
@@ -136,6 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!user,
         isLoading,
         sessionError,
+        sessionExpired,
         login,
         logout,
         refreshUserData,

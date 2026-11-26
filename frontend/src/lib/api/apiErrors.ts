@@ -76,6 +76,11 @@ export function firstRejection(results: PromiseSettledResult<unknown>[]): unknow
   return rejected ? rejected.reason : undefined;
 }
 
+/** True for the 401 of a request whose session could not be renewed (C-04). */
+export function isSessionEnded(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401 && !!error.data?.sessionEnded;
+}
+
 /**
  * Hook: show an API failure as an error toast.
  *
@@ -92,6 +97,8 @@ export function useApiErrorToast(): (error: unknown) => void {
   }, [t, showError]);
   return useCallback((error: unknown) => {
     console.error(error);
+    // The login page already explains an ended session.
+    if (isSessionEnded(error)) return;
     const { t: translate, showError: show } = latest.current;
     show(apiErrorMessage(error, translate), translate('common.error'));
   }, []);

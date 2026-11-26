@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import decode_token
 from app.database.session import get_session
 from app.models import User
+from app.repositories.revoked_tokens import RevokedTokenRepository
 from app.repositories.roles import RoleRepository
 from app.repositories.users import UserRepository
 
@@ -27,11 +28,17 @@ async def get_current_user(
         if payload.get("type") != "access":
             raise InvalidTokenError("wrong token type")
         user_id = int(str(payload["sub"]))
+        issued_us = int(str(payload.get("ts") or 0))
+        family = str(payload["fam"]) if payload.get("fam") else None
     except (InvalidTokenError, KeyError, ValueError) as error:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from error
     user = await UserRepository(session).get(user_id)
     if not user or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Inactive or invalid user")
+    # Logout (family revoked) and password change or deactivation (cut-off) end access
+    # tokens at once, not when they expire (C-04). One query per request.
+    if await RevokedTokenRepository(session).session_ended(user.id, issued_us, family):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
     return user
 
 

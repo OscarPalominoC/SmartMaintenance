@@ -8,7 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import hash_password, verify_password
 from app.models import User
 from app.repositories.users import UserRepository
-from app.schemas import PasswordChangeRequest, TechnicianWorkloadRead, UserCreate, UserUpdate
+from app.schemas import (
+    PasswordChangeRequest,
+    TechnicianWorkloadRead,
+    TokenPair,
+    UserCreate,
+    UserUpdate,
+)
 
 
 class UserService:
@@ -154,23 +160,27 @@ class UserService:
         dump = payload.model_dump(exclude_unset=True)
         role_ids = dump.pop("role_ids", None)
         role_id = dump.pop("role_id", None)
+        # Deactivation ends every session at once: never lock out the owner or yourself.
+        if dump.get("active") is False and (user.is_owner or user.id == actor.id):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The company owner or your own account cannot be deactivated",
+            )
+        # Authorise the whole request before changing anything (no partial updates on 403).
+        if (role_ids is not None or role_id is not None) and not actor.is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the company owner can assign or modify user roles",
+            )
 
-        for field, value in dump.items():
-            setattr(user, field, value)
-        await self.users.save()
+        from app.repositories.roles import RoleRepository
 
+        roles_repo = RoleRepository(self.session)
+        target_role_ids: list[int] | None = None
         if role_ids is not None or role_id is not None:
-            if not actor.is_owner:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Only the company owner can assign or modify user roles",
-                )
-            from app.repositories.roles import RoleRepository
-            roles_repo = RoleRepository(self.session)
             target_role_ids = list(role_ids or [])
             if role_id and role_id not in target_role_ids:
                 target_role_ids.append(role_id)
-
             for r_id in target_role_ids:
                 role = await roles_repo.get(r_id)
                 if not role or role.company_id != actor.company_id:
@@ -179,8 +189,14 @@ class UserService:
                         detail=f"Role {r_id} does not belong to this company",
                     )
 
+        for field, value in dump.items():
+            setattr(user, field, value)
+        await self.users.save()
+        if target_role_ids is not None:
             await roles_repo.set_user_roles(user.id, target_role_ids)
             await self.session.commit()
+        if dump.get("active") is False:
+            await self._end_sessions(user.id)
 
         user = await self.users.refresh(user)
         return await self._attach_roles(user)
@@ -199,6 +215,9 @@ class UserService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Company owner cannot be deleted",
             )
+        from app.repositories.revoked_tokens import RevokedTokenRepository
+
+        await RevokedTokenRepository(self.session).delete_for_user(user.id)
         await self.users.delete(user)
         await self.users.save()
 
@@ -210,14 +229,21 @@ class UserService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Company owner cannot be deactivated",
             )
+        if user.id == actor.id:
+            # Deactivation ends every session at once: never lock yourself out.
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot deactivate your own account",
+            )
         user.active = False
         await self.users.save()
+        await self._end_sessions(user.id)
         user = await self.users.refresh(user)
         return await self._attach_roles(user)
 
     async def change_password(
         self, payload: PasswordChangeRequest, actor: User
-    ) -> None:
+    ) -> TokenPair:
         """
         Change authenticated user password.
 
@@ -230,8 +256,20 @@ class UserService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Current password verification failed",
             )
+        # The new hash and the cut-off commit in one transaction (_end_sessions commits):
+        # never a changed password with the old tokens still alive (C-04).
+        user_id, company_id = actor.id, actor.company_id
         actor.password_hash = hash_password(payload.new_password)
-        await self.users.save()
+        await self._end_sessions(user_id)
+        from app.services.auth import issue_tokens
+
+        return issue_tokens(user_id, company_id)
+
+    async def _end_sessions(self, user_id: int) -> None:
+        """Invalidate every refresh token issued to the user so far."""
+        from app.repositories.revoked_tokens import RevokedTokenRepository
+
+        await RevokedTokenRepository(self.session).cut_off(user_id)
 
     async def get_technicians_workload(
         self, actor: User

@@ -1,15 +1,21 @@
 """Authentication business operations."""
 
-from datetime import UTC, datetime
+import hashlib
+import logging
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_password, verify_password
+from app.core.config import get_settings
+from app.core.security import create_token, hash_password, next_issue_us, verify_password
 from app.models import Company, Role, User, UserRole
 from app.repositories.companies import CompanyRepository
 from app.repositories.users import UserRepository
+from app.schemas import TokenPair
 
 # Stable 409 details: the frontend maps them to specific messages (authErrors.ts).
 EMAIL_TAKEN_DETAIL = "Email already registered"
@@ -30,6 +36,48 @@ def conflict_detail_for(driver_message: str) -> str | None:
     if "unique" in message and any(name in message for name in _COMPANY_CONSTRAINTS):
         return COMPANY_TAKEN_DETAIL
     return None
+
+
+logger = logging.getLogger(__name__)
+
+INVALID_REFRESH_DETAIL = "Invalid or expired refresh token"
+# Distinct detail: the client waits for another tab's rotated pair only in this case.
+REFRESH_REUSED_DETAIL = "Refresh token already used"
+# A token spent by a rotation can be presented again, once, for this long (a response
+# lost on a weak network, or two tabs racing). Accepted risk: a token stolen within this
+# window can fork the family until logout; every grace use is logged for detection.
+REUSE_GRACE_SECONDS = 60
+
+
+def issue_tokens(
+    user_id: int, company_id: int, issued_us: int | None = None, family: str | None = None
+) -> TokenPair:
+    """Generate an access/refresh JWT pair; a new login starts a new session family."""
+    settings = get_settings()
+    stamp = issued_us if issued_us is not None else next_issue_us()
+    family = family or uuid4().hex
+    return TokenPair(
+        access_token=create_token(
+            user_id, company_id, "access",
+            timedelta(minutes=settings.jwt_access_token_expire_minutes), stamp, family,
+        ),
+        refresh_token=create_token(
+            user_id, company_id, "refresh",
+            timedelta(days=settings.jwt_refresh_token_expire_days), stamp, family,
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class RefreshClaims:
+    """Validated claims of a refresh token."""
+
+    jti: str
+    user_id: int
+    company_id: int
+    expires_at: datetime
+    issued_us: int
+    family: str | None
 
 
 class AuthService:
@@ -174,3 +222,109 @@ class AuthService:
 
         await self.session.refresh(owner)
         return owner
+
+    def _refresh_claims(self, token: str) -> RefreshClaims:
+        """Decode a refresh token or raise 401."""
+        from app.core.security import decode_token
+
+        try:
+            data = decode_token(token)
+            if data.get("type") != "refresh":
+                raise ValueError("not a refresh token")
+            # Tokens issued before the jti claim (C-04) are keyed by their hash, so a
+            # deploy does not sign everyone out and they are still single use.
+            return RefreshClaims(
+                jti=str(data.get("jti") or hashlib.sha256(token.encode()).hexdigest()),
+                user_id=int(str(data["sub"])),
+                company_id=int(str(data["company_id"])),
+                expires_at=datetime.fromtimestamp(int(str(data["exp"])), UTC),
+                issued_us=int(str(data.get("ts") or 0)),
+                family=str(data["fam"]) if data.get("fam") else None,
+            )
+        except Exception as error:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_REFRESH_DETAIL
+            ) from error
+
+    async def rotate_refresh_token(self, token: str) -> TokenPair:
+        """
+        Consume a refresh token and issue a new pair.
+
+        401 for invalid, expired, cut-off or logged-out tokens, inactive users and a
+        tenant mismatch. A token spent by a rotation less than REUSE_GRACE_SECONDS ago
+        is accepted again: the earlier answer may have been lost on a weak network
+        (or two tabs raced), and refusing it would sign field users out. Later reuse
+        is rejected with REFRESH_REUSED_DETAIL; it never ends other sessions (C-04).
+        """
+        from app.repositories.revoked_tokens import RevokedTokenRepository
+
+        claims = self._refresh_claims(token)
+        tokens = RevokedTokenRepository(self.session)
+        user = await self.users.get(claims.user_id)
+        if (
+            not user
+            or not user.active
+            or user.company_id != claims.company_id
+            or await tokens.is_cut_off(user.id, claims.issued_us)
+            or (claims.family is not None and await tokens.family_revoked(claims.family))
+        ):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_REFRESH_DETAIL)
+        # Read before revoke(): its commit/rollback and the purge expire the instance.
+        user_id, company_id = user.id, user.company_id
+        result = await tokens.revoke(claims.jti, user_id, claims.expires_at, family=claims.family)
+        if result.status == "failed":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_REFRESH_DETAIL)
+        if result.status == "reused":
+            # Grace only for tokens with a family (so a logout can still end it), once.
+            within_grace = (
+                result.rotated
+                and claims.family is not None
+                and result.revoked_at is not None
+                and datetime.now(UTC) - result.revoked_at <= timedelta(seconds=REUSE_GRACE_SECONDS)
+            )
+            if not within_grace or not await tokens.claim_grace(claims.jti):
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=REFRESH_REUSED_DETAIL)
+            logger.warning(
+                "Refresh token reused within grace: user_id=%s family=%s", user_id, claims.family
+            )
+        # Stamp first, then re-check: a password change or deactivation that committed
+        # while this rotation ran must still end the session.
+        issued_us = next_issue_us()
+        if await tokens.is_cut_off(user_id, claims.issued_us) or (
+            claims.family is not None and await tokens.family_revoked(claims.family)
+        ):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_REFRESH_DETAIL)
+        return issue_tokens(user_id, company_id, issued_us, claims.family)
+
+    async def revoke_refresh_token(self, token: str, end_family: bool = True) -> None:
+        """
+        Revoke a refresh token on logout.
+
+        The token itself is the credential (whoever holds it could use it anyway), so
+        logout works even with an expired access token. Invalid tokens are ignored.
+        """
+        from app.repositories.revoked_tokens import RevokedTokenRepository
+
+        try:
+            claims = self._refresh_claims(token)
+        except HTTPException:
+            return
+        if not await self.users.get(claims.user_id):
+            return
+        tokens = RevokedTokenRepository(self.session)
+        result = await tokens.revoke(
+            claims.jti, claims.user_id, claims.expires_at, rotated=False, family=claims.family
+        )
+        # The family ends only for the live token, or one spent by a rotation within the
+        # grace window (its answer may have been lost). An old spent token (from a log, a
+        # backup, a stolen device) must not be able to sign the user out of the live
+        # session. Tokens issued before C-04 have no family: only their refresh jti is
+        # revoked and their access token lives until it expires.
+        recently_rotated = (
+            result.status == "reused"
+            and result.rotated
+            and result.revoked_at is not None
+            and datetime.now(UTC) - result.revoked_at <= timedelta(seconds=REUSE_GRACE_SECONDS)
+        )
+        if end_family and claims.family is not None and (result.status == "ok" or recently_rotated):
+            await tokens.revoke_family(claims.family, claims.user_id)

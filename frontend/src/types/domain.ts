@@ -359,3 +359,10 @@ export interface AuthTokens {
   token_type: string;
 }
 
+/** POST /users/me/password: other sessions end; this device gets a fresh pair (C-04). */
+export interface PasswordChangeResult {
+  message: string;
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+}

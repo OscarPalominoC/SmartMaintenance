@@ -1,5 +1,16 @@
-import { apiClient } from './client';
 import {
+  apiClient,
+  apiFetch,
+  requestLogout,
+  requestTokenRefresh,
+  revokeOrphanPair,
+  runSessionChange,
+  sameSessionOwner,
+  throwIfNotOk,
+} from './client';
+import { tokenStorage } from '../auth/tokenStorage';
+import {
+  PasswordChangeResult,
   Equipment,
   EquipmentSpec,
   EquipmentHistory,
@@ -39,10 +50,12 @@ export const authApi = {
     password: string;
   }) => apiClient<AuthTokens>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
 
-  refresh: (refreshToken: string) =>
-    apiClient<AuthTokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refresh_token: refreshToken }) }),
+  refresh: (refreshToken: string) => requestTokenRefresh(refreshToken) as Promise<AuthTokens>,
 
-  logout: () => apiClient<{ message: string }>('/auth/logout', { method: 'POST' }),
+  // Sends the refresh token so the server revokes it (C-04).
+  logout: (refreshToken?: string | null) => requestLogout(refreshToken),
+  /** Revoke an abandoned pair (fire and forget), e.g. a login whose session could not load. */
+  revokePair: (refreshToken: string) => revokeOrphanPair(refreshToken),
 
   getMe: () => apiClient<User>('/auth/me'),
 };
@@ -69,8 +82,24 @@ export const usersApi = {
     apiClient<User>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/users/${id}`, { method: 'DELETE' }),
   deactivate: (id: number) => apiClient<User>(`/users/${id}/deactivate`, { method: 'PATCH' }),
+  // The server ends every other session and returns a fresh pair for this device (C-04).
   changePassword: (data: { current_password: string; new_password: string }) =>
-    apiClient<{ message: string }>('/users/me/password', { method: 'POST', body: JSON.stringify(data) }),
+    runSessionChange(async (startedWith) => {
+      const result = await apiClient<PasswordChangeResult>('/users/me/password', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        partOfSessionChange: true,
+      });
+      const current = tokenStorage.getRefreshToken();
+      // Logged out (or the session was otherwise replaced) meanwhile: never sign back in.
+      // A renewal of the same session meanwhile is fine; a logout or another login is not.
+      if (!current || !(current === startedWith || sameSessionOwner(current, startedWith))) {
+        revokeOrphanPair(result.refresh_token);
+        return result;
+      }
+      tokenStorage.setTokens(result.access_token, result.refresh_token);
+      return result;
+    }),
   getTechniciansWorkload: () => apiClient<Array<{ user_id: number; name: string; email: string; active_orders: number; is_available: boolean }>>('/users/technicians-workload'),
 };
 
@@ -206,18 +235,9 @@ export const reportsApi = {
   generate: (data: ReportGenerateRequest) =>
     apiClient<ReportItem>('/reports', { method: 'POST', body: JSON.stringify(data) }),
   download: async (id: number) => {
-    const { tokenStorage } = await import('../auth/tokenStorage');
-    const token = tokenStorage.getAccessToken();
-    const { API_BASE_URL: base } = await import('./basePath');
-    const res = await fetch(`${base}/reports/${id}/download`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) {
-      const { ApiError } = await import('./client');
-      const data = await res.json().catch(() => ({}));
-      const message = typeof data?.detail === 'string' ? data.detail : `HTTP Error ${res.status}`;
-      throw new ApiError(res.status, message, data);
-    }
+    // Same authentication and session renewal as every other call (C-04).
+    const res = await apiFetch(`/reports/${id}/download`, { headers: { Accept: '*/*' } });
+    await throwIfNotOk(res);
     const blob = await res.blob();
     const localUrl = window.URL.createObjectURL(blob);
     const a = document.createElement('a');

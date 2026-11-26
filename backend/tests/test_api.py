@@ -167,6 +167,8 @@ def test_users_crud_and_password_change() -> None:
             json={"current_password": "SecurePassword123!", "new_password": "NewSecurePassword123!"},
         )
         assert pass_res.status_code == 200
+        # Earlier tokens are cut off (C-04): continue with the fresh pair for this device.
+        headers = {"Authorization": f"Bearer {pass_res.json()['access_token']}"}
 
         # Delete / deactivate user
         del_res = client.delete(f"/api/v1/users/{user_id}", headers=headers)

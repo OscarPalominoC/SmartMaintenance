@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, status
 from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import (
     PasswordChangeRequest,
+    PasswordChangeResponse,
     TechnicianWorkloadRead,
     UserCreate,
     UserRead,
@@ -96,15 +97,18 @@ async def delete_user(
     await UserService(session).delete_user(user_id, actor)
 
 
-@router.post("/me/password", status_code=status.HTTP_200_OK)
+@router.post("/me/password", response_model=PasswordChangeResponse, status_code=status.HTTP_200_OK)
 async def change_password(
     payload: PasswordChangeRequest, actor: CurrentUser, session: SessionDep
-) -> dict[str, str]:
+) -> PasswordChangeResponse:
     """
-    Change password for active authenticated user.
+    Change the password of the authenticated user.
+
+    Every earlier refresh token is invalidated (other devices sign in again) and a
+    fresh pair is returned so this device keeps its session.
     """
-    await UserService(session).change_password(payload, actor)
-    return {"message": "Password updated successfully"}
+    tokens = await UserService(session).change_password(payload, actor)
+    return PasswordChangeResponse(message="Password updated successfully", **tokens.model_dump())
 
 
 @router.patch(

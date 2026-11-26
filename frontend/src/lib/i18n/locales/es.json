@@ -43,7 +43,8 @@
         "generic": "No se pudo iniciar sesión. Verifica tu conexión e inténtalo de nuevo."
       },
       "togglePassword": "Mostrar u ocultar la contraseña",
-      "accountCreated": "Tu cuenta fue creada. Inicia sesión para continuar."
+      "accountCreated": "Tu cuenta fue creada. Inicia sesión para continuar.",
+      "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo para continuar."
     },
     "register": {
       "title": "Crear una Cuenta",

@@ -95,6 +95,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await MaintenanceService(session).ensure_default_types()
         await session.commit()
 
+        # Token issue stamps must stay after every stored session cut-off (C-04).
+        from app.repositories.revoked_tokens import seed_issue_clock
+
+        await seed_issue_clock(session)
+
     yield
 
 

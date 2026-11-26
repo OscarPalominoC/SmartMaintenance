@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -366,6 +367,51 @@ class Report(Base):
         "fecha_generacion", DateTime(timezone=True), server_default=func.now()
     )
 
+
+
+class RevokedToken(Base):
+    """Refresh tokens already used (rotation) or revoked on logout (C-04)."""
+
+    __tablename__ = "tokens_revocados"
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        "usuario_id", ForeignKey("usuarios.id", ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column("expira", DateTime(timezone=True), index=True)
+    revoked_at: Mapped[datetime] = mapped_column(
+        "fecha", DateTime(timezone=True), server_default=func.now()
+    )
+    # True when spent by a rotation (eligible for the lost-response grace), False on logout.
+    rotated: Mapped[bool] = mapped_column("rotado", Boolean, default=True)
+    # Session family (one per login); a logout revokes every token of the family.
+    family: Mapped[str | None] = mapped_column("familia", String(64), index=True)
+    # The lost-response grace can be used once per spent token.
+    grace_used: Mapped[bool] = mapped_column("gracia_usada", Boolean, default=False)
+
+
+class RefreshSession(Base):
+    """
+    A login's session family (C-04). Only revocations are stored: a logout marks the
+    family revoked until every token it could have issued has expired.
+    """
+
+    __tablename__ = "sesiones_refresh"
+    family: Mapped[str] = mapped_column("familia", String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        "usuario_id", ForeignKey("usuarios.id", ondelete="CASCADE"), index=True
+    )
+    revoked: Mapped[bool] = mapped_column("revocada", Boolean, default=True)
+    expires_at: Mapped[datetime] = mapped_column("expira", DateTime(timezone=True), index=True)
+
+
+class RefreshCutoff(Base):
+    """Per-user cut-off: refresh tokens issued at or before it are invalid (C-04)."""
+
+    __tablename__ = "tokens_corte"
+    user_id: Mapped[int] = mapped_column(
+        "usuario_id", ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True
+    )
+    not_before_us: Mapped[int] = mapped_column("corte_us", BigInteger())
 
 
 class AuditLog(Base):

@@ -41,7 +41,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   ownerOnly = false,
   ownerOrAdmin = false,
 }) => {
-  const { isAuthenticated, isLoading, sessionError, retrySession, logout } = useAuth();
+  const { isAuthenticated, isLoading, sessionError, sessionExpired, retrySession, logout } = useAuth();
   const { hasPermission, isOwner, canViewAudit } = usePermissions();
   const { t } = useTranslation();
 
@@ -80,7 +80,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={sessionExpired ? { notice: 'sessionExpired' } : undefined} />;
   }
 
   // Owner only route protection (and owner-or-admin)

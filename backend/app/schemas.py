@@ -90,12 +90,34 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class MessageResponse(BaseModel):
+    """Plain confirmation message."""
+
+    message: str
+
+
+class LogoutRequest(BaseModel):
+    """Optional logout payload: the refresh token to revoke (C-04)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    refresh_token: str | None = None
+    # Revoke only this token (a pair the client drops), keeping the session family alive.
+    only_this_token: bool = False
+
+
 class TokenPair(BaseModel):
     """Tokens issued after successful login/registration."""
 
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+
+
+class PasswordChangeResponse(TokenPair):
+    """Password changed: other sessions end, this device gets a fresh pair (C-04)."""
+
+    message: str
 
 
 # --- User Schemas ---
