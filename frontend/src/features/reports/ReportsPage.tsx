@@ -87,7 +87,7 @@ export const ReportsPage: React.FC = () => {
 
   const handleDownload = async (r: ReportItem) => {
     try {
-      success(`Descargando reporte...`, '📥 Descarga');
+      success(t('reports.downloading'), t('reports.downloadTitle'));
       await reportsApi.download(r.id);
     } catch (err) {
       console.error(err);

@@ -246,7 +246,11 @@
       "overdueMaintenances": "{{count}} vencidos",
       "compliance": "Cumplimiento %",
       "complianceSub": "Ratio de disponibilidad"
-    }
+    },
+    "downloading": "Descargando reporte...",
+    "downloadTitle": "Descarga",
+    "generatedOk": "Reporte {{format}} generado con éxito",
+    "generatedTitle": "Listo"
   },
   "calendar": {
     "title": "Calendario de Mantenimiento",

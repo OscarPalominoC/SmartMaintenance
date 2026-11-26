@@ -9,6 +9,7 @@ import {
   throwIfNotOk,
 } from './client';
 import { tokenStorage } from '../auth/tokenStorage';
+import { reportDownloadFilename } from './downloadFilename';
 import {
   PasswordChangeResult,
   Equipment,
@@ -242,29 +243,14 @@ export const reportsApi = {
     const localUrl = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = localUrl;
-    const disposition = res.headers.get('content-disposition');
-    let filename = `report_${id}`;
-    if (disposition && disposition.indexOf('attachment') !== -1) {
-      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-      const matches = filenameRegex.exec(disposition);
-      if (matches != null && matches[1]) { 
-        filename = matches[1].replace(/['"]/g, '');
-      }
-    } else {
-      const contentType = res.headers.get('content-type') || '';
-      if (contentType.includes('spreadsheetml') || contentType.includes('excel')) {
-        filename += '.xlsx';
-      } else if (contentType.includes('csv')) {
-        filename += '.csv';
-      } else {
-        filename += '.pdf';
-      }
-    }
+    // The server chooses the name; the parsing lives in a pure, tested helper (C-06).
+    const filename = reportDownloadFilename(id, res.headers.get('content-disposition'), res.headers.get('content-type'));
     a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    window.URL.revokeObjectURL(localUrl);
+    // Some browsers read the blob after click() returns: revoke a moment later.
+    setTimeout(() => window.URL.revokeObjectURL(localUrl), 1000);
   }
 };
 

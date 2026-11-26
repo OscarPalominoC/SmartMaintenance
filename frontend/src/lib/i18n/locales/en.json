@@ -246,7 +246,11 @@
       "overdueMaintenances": "{{count}} overdue",
       "compliance": "Compliance %",
       "complianceSub": "Asset uptime ratio"
-    }
+    },
+    "downloading": "Downloading report...",
+    "downloadTitle": "Download",
+    "generatedOk": "{{format}} report generated successfully",
+    "generatedTitle": "Done"
   },
   "calendar": {
     "title": "Maintenance Calendar",

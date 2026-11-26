@@ -120,6 +120,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # A cross-origin SPA must read the server-chosen download name (C-06).
+    expose_headers=["Content-Disposition"],
 )
 
 # Register routers under /api/v1

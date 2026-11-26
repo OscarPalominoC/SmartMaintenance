@@ -217,7 +217,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
 
       const res = await reportsApi.generate(payload);
       onReportGenerated(res);
-      success(`Reporte ${format} generado con éxito`, '✅ Listo');
+      success(t('reports.generatedOk', { format }), t('reports.generatedTitle'));
 
       // Trigger instant download
       await reportsApi.download(res.id);
