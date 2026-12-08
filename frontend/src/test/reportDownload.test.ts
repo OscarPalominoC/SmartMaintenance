@@ -40,6 +40,12 @@ describe('reportDownloadErrorKey', () => {
     expect(reportDownloadErrorKey(new Error('network'))).toBe('reports.downloadError');
   });
 
+  it('keeps the specific message for permission, session and network failures', () => {
+    expect(reportDownloadErrorKey(new ApiError(403, 'no'))).toBe('common.errors.forbidden');
+    expect(reportDownloadErrorKey(new ApiError(401, 'no'))).toBe('common.errors.unauthorized');
+    expect(reportDownloadErrorKey(new ApiError(0, 'offline'))).toBe('common.errors.network');
+  });
+
   it('has both messages translated in es and en', () => {
     for (const locale of [es, en]) {
       expect(locale.reports.fileGone).toBeTruthy();

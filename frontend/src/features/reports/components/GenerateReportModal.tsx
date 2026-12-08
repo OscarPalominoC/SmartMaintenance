@@ -4,6 +4,7 @@ import { equipmentApi, reportsApi, companyApi } from '../../../lib/api/services'
 import { Equipment, ReportGenerateRequest, ReportPreviewData, ReportItem, Company } from '../../../types/domain';
 import { useToast } from '../../../app/providers/ToastProvider';
 import { useApiErrorToast } from '../../../lib/api/apiErrors';
+import { useReportDownloadErrorToast } from '../downloadError';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { Badge } from '../../../components/ui/Badge';
@@ -47,8 +48,9 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
   onReportGenerated,
 }) => {
   const { t } = useTranslation();
-  const { success, error: toastError } = useToast();
+  const { success } = useToast();
   const showApiError = useApiErrorToast();
+  const showDownloadError = useReportDownloadErrorToast();
 
   const [company, setCompany] = useState<Company | null>(null);
   const [equipments, setEquipments] = useState<Equipment[]>([]);
@@ -205,6 +207,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
     if (!validateForm()) return;
 
     setIsGenerating(true);
+    let generated: ReportItem;
     try {
       const payload: ReportGenerateRequest = {
         type: 'MAINTENANCE_REPORT',
@@ -214,21 +217,24 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
         end_date: endDate,
         sections: selectedSections,
       };
-
-      const res = await reportsApi.generate(payload);
-      onReportGenerated(res);
-      success(t('reports.generatedOk', { format }), t('reports.generatedTitle'));
-
-      // Trigger instant download
-      await reportsApi.download(res.id);
-
-      setShowPreviewModal(false);
-      onClose();
+      generated = await reportsApi.generate(payload);
     } catch (err) {
       showApiError(err);
-    } finally {
       setIsGenerating(false);
+      return;
     }
+
+    onReportGenerated(generated);
+    success(t('reports.generatedOk', { format }), t('reports.generatedTitle'));
+    setShowPreviewModal(false);
+    setIsGenerating(false);
+    onClose();
+
+    // The report already exists: the automatic download runs on its own, outside the
+    // generating state, so a slow or failed download neither keeps the modal open
+    // (pressing Generate again would duplicate the report) nor toggles the state of a
+    // later generation. The user can retry from the list.
+    reportsApi.download(generated.id).catch(showDownloadError);
   };
 
   if (!isOpen) return null;

@@ -8,7 +8,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
 import { formatDate } from '../../lib/utils/formatters';
 import { GenerateReportModal } from './components/GenerateReportModal';
-import { reportDownloadErrorKey } from './downloadError';
+import { useReportDownloadErrorToast } from './downloadError';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import {
@@ -46,7 +46,8 @@ export const ReportsPage: React.FC = () => {
     overdue_maintenances: 0,
   });
 
-  const { success, error: toastError } = useToast();
+  const { info } = useToast();
+  const showDownloadError = useReportDownloadErrorToast();
 
   const compliancePct =
     metrics.total_equipment > 0
@@ -87,11 +88,11 @@ export const ReportsPage: React.FC = () => {
 
   const handleDownload = async (r: ReportItem) => {
     try {
-      success(t('reports.downloading'), t('reports.downloadTitle'));
+      // Informational, not a success: the download may still fail (C-06).
+      info(t('reports.downloading'), t('reports.downloadTitle'));
       await reportsApi.download(r.id);
     } catch (err) {
-      console.error(err);
-      toastError(t(reportDownloadErrorKey(err)));
+      showDownloadError(err);
     }
   };
 

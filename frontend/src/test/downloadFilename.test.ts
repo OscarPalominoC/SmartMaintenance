@@ -38,6 +38,36 @@ describe('C-06: reportDownloadFilename (pure)', () => {
     expect(reportDownloadFilename(7, 'attachment; filename="../../etc/passwd"', 'text/csv')).toBe('passwd');
   });
 
+  it('does not read filename* from inside a quoted filename value', () => {
+    expect(
+      reportDownloadFilename(7, "attachment; filename=\"a; filename*=UTF-8''evil.exe\"", 'application/pdf'),
+    ).toBe("a; filename*=UTF-8''evil.exe");
+  });
+
+  it('does not read filename= from inside another quoted parameter', () => {
+    expect(reportDownloadFilename(7, 'attachment; note="x; filename=evil.exe"; filename="ok.pdf"', 'application/pdf')).toBe(
+      'ok.pdf',
+    );
+  });
+
+  it('decodes filename* only when the charset is UTF-8; otherwise uses filename=', () => {
+    expect(
+      reportDownloadFilename(7, "attachment; filename=\"plain.pdf\"; filename*=ISO-8859-1''other.pdf", 'application/pdf'),
+    ).toBe('plain.pdf');
+  });
+
+  it('reads a parameter even when the header has no disposition type', () => {
+    expect(reportDownloadFilename(7, 'filename="ok.pdf"', 'application/pdf')).toBe('ok.pdf');
+  });
+
+  it('drops a quoted value that is never closed', () => {
+    expect(reportDownloadFilename(7, 'attachment; filename="report.pdf; size=10', 'text/csv')).toBe('report_7.csv');
+  });
+
+  it('accepts the UTF-8 charset in any case', () => {
+    expect(reportDownloadFilename(7, "attachment; filename*=utf-8''r%C3%A9port.pdf", 'application/pdf')).toBe('réport.pdf');
+  });
+
   it.each([
     ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'report_7.xlsx'],
     ['text/csv; charset=utf-8', 'report_7.csv'],

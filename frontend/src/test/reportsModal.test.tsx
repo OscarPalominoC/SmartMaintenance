@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import '../lib/i18n';
+import i18n from '../lib/i18n';
 import { AuthProvider } from '../app/providers/AuthProvider';
 import { ToastProvider } from '../app/providers/ToastProvider';
 import { ThemeProvider } from '../app/providers/ThemeProvider';
@@ -261,5 +261,91 @@ describe('TDD: Professional Maintenance Report Modal & Workflow', () => {
     await waitFor(() => {
       expect(reportsApi.preview).toHaveBeenCalled();
     });
+  });
+});
+
+describe('C-06 follow-ups: download feedback', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const toastOf = (text: string) => screen.getByText(text).closest('[data-toast-type]') as HTMLElement;
+
+  it('the download toast is informational, never a success next to an error', async () => {
+    const { ApiError } = await import('../lib/api/client');
+    vi.mocked(reportsApi.download).mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
+    renderWithProviders(<ReportsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('reports.download') }));
+    await waitFor(() => expect(screen.getByText(i18n.t('common.errors.forbidden'))).toBeInTheDocument());
+    const downloading = toastOf(i18n.t('reports.downloading'));
+    expect(downloading).toHaveAttribute('data-toast-type', 'info');
+  });
+
+  it('a failed automatic download closes the modal and reports the download error, so the report is not generated twice', async () => {
+    const { ApiError } = await import('../lib/api/client');
+    vi.mocked(reportsApi.download).mockRejectedValueOnce(new ApiError(410, 'Gone'));
+    const handleClose = vi.fn();
+    const handleGenerated = vi.fn();
+    renderWithProviders(
+      <GenerateReportModal isOpen={true} onClose={handleClose} onReportGenerated={handleGenerated} />
+    );
+    await waitFor(() => expect(screen.getByText('Compresor Principal')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('generate-report-submit-btn'));
+    await waitFor(() => expect(handleClose).toHaveBeenCalledTimes(1));
+    expect(handleGenerated).toHaveBeenCalledTimes(1);
+    expect(reportsApi.generate).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText(i18n.t('reports.fileGone')),
+    ).toBeInTheDocument();
+  });
+
+  it('the modal is usable again while the automatic download is still running', async () => {
+    vi.mocked(reportsApi.download).mockReturnValueOnce(new Promise(() => undefined));
+    const handleClose = vi.fn();
+    renderWithProviders(
+      <GenerateReportModal isOpen={true} onClose={handleClose} onReportGenerated={vi.fn()} />
+    );
+    await waitFor(() => expect(screen.getByText('Compresor Principal')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('generate-report-submit-btn'));
+    await waitFor(() => expect(handleClose).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('generate-report-submit-btn')).not.toBeDisabled());
+  });
+
+  it('a late automatic download never re-enables Generate while a second report is being generated', async () => {
+    let finishDownload: () => void = () => undefined;
+    vi.mocked(reportsApi.download).mockReturnValueOnce(new Promise<void>((r) => { finishDownload = r; }));
+    renderWithProviders(
+      <GenerateReportModal isOpen={true} onClose={vi.fn()} onReportGenerated={vi.fn()} />
+    );
+    await waitFor(() => expect(screen.getByText('Compresor Principal')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('generate-report-submit-btn'));
+    await waitFor(() => expect(reportsApi.download).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('generate-report-submit-btn')).not.toBeDisabled());
+    vi.mocked(reportsApi.generate).mockReturnValueOnce(new Promise(() => undefined));
+    fireEvent.click(screen.getByTestId('generate-report-submit-btn'));
+    await waitFor(() => expect(screen.getByTestId('generate-report-submit-btn')).toBeDisabled());
+    finishDownload();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId('generate-report-submit-btn')).toBeDisabled();
+  });
+
+  it('an ended session shows no download error toast (the login page explains it)', async () => {
+    const { ApiError } = await import('../lib/api/client');
+    vi.mocked(reportsApi.download).mockRejectedValueOnce(new ApiError(401, 'Session ended', { sessionEnded: true }));
+    renderWithProviders(<ReportsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('reports.download') }));
+    await waitFor(() => expect(reportsApi.download).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelector('[data-toast-type="error"]')).toBeNull();
+  });
+
+  it('the download error toast has a title', async () => {
+    const { ApiError } = await import('../lib/api/client');
+    vi.mocked(reportsApi.download).mockRejectedValueOnce(new ApiError(500, 'boom'));
+    renderWithProviders(<ReportsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('reports.download') }));
+    const toast = (await screen.findByText(i18n.t('reports.downloadError'))).closest('[data-toast-type]') as HTMLElement;
+    expect(toast).toHaveAttribute('data-toast-type', 'error');
+    expect(toast.querySelector('h5')).toHaveTextContent(i18n.t('common.error'));
   });
 });
