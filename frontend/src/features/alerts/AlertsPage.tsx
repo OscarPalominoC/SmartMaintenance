@@ -41,8 +41,8 @@ export const AlertsPage: React.FC = () => {
   }, [loadAlerts]);
 
   useEffect(() => {
-    if (alerts.length > 0 && location.state && (location.state as any).selectedAlertId) {
-      const targetId = (location.state as any).selectedAlertId;
+    const targetId = (location.state as { selectedAlertId?: number } | null)?.selectedAlertId;
+    if (alerts.length > 0 && targetId) {
       const found = alerts.find((a) => a.id === targetId);
       if (found) {
         setSelectedAlert(found);

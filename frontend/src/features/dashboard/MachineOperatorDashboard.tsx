@@ -155,7 +155,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
                 </label>
                 <select
                   value={urgency}
-                  onChange={e => setUrgency(e.target.value as any)}
+                  onChange={e => setUrgency(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
                 >
                   <option value="LOW">BAJA (Baja urgencia)</option>

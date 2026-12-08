@@ -187,8 +187,9 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
         type: 'MAINTENANCE_REPORT',
         format,
         equipment_ids: selectedEqIds,
-        start_date: startDate,
-        end_date: endDate,
+        // An empty date input means "no bound": omit it ("" is not a date, C-09).
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
         sections: selectedSections,
       };
       const res = await reportsApi.preview(payload);
@@ -213,8 +214,9 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
         type: 'MAINTENANCE_REPORT',
         format,
         equipment_ids: selectedEqIds,
-        start_date: startDate,
-        end_date: endDate,
+        // An empty date input means "no bound": omit it ("" is not a date, C-09).
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
         sections: selectedSections,
       };
       generated = await reportsApi.generate(payload);

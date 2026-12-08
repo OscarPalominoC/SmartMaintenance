@@ -190,6 +190,14 @@ class RoleService:
                 detail="Only the company owner can modify role permissions",
             )
         await self.get_role(role_id, actor)
+        unknown = set(payload.permission_ids) - await self.roles.existing_permission_ids(
+            payload.permission_ids
+        )
+        if unknown:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Unknown permission ids: {sorted(unknown)}",
+            )
         before = {p.id for p in await self.roles.get_role_permissions(role_id)}
         after = set(payload.permission_ids)
         await self.roles.set_role_permissions(role_id, payload.permission_ids)

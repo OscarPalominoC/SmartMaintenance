@@ -2,7 +2,15 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { equipmentApi, categoriesApi } from '../../lib/api/services';
-import { Equipment, Category, Criticality, EquipmentStatus, EquipmentSpec } from '../../types/domain';
+import {
+  Equipment,
+  Category,
+  Criticality,
+  EquipmentCreatePayload,
+  EquipmentStatus,
+  EquipmentSpec,
+  EquipmentUpdatePayload,
+} from '../../types/domain';
 import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive, Cpu, Settings2, FileText, CheckCircle2, Wrench } from 'lucide-react';
 import { Spinner, ErrorState } from '../../components/ui/FeedbackStates';
 import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
@@ -218,25 +226,27 @@ export const EquipmentPage: React.FC = () => {
 
   const handleSaveEquipment = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      category_id: eqForm.category_id ? Number(eqForm.category_id) : undefined,
-      code: eqForm.code,
+    // Shared fields; the code is fixed once created, so the update never sends it
+    // (C-09: an unknown field is a 422). An empty date is "no date", not "".
+    const fields: EquipmentUpdatePayload = {
+      category_id: eqForm.category_id ? Number(eqForm.category_id) : null,
       name: eqForm.name,
       brand: eqForm.brand,
       model: eqForm.model,
       serial_number: eqForm.serial_number,
       location: eqForm.location,
-      acquisition_date: eqForm.acquisition_date,
+      acquisition_date: eqForm.acquisition_date || null,
       criticality: eqForm.criticality,
       status: eqForm.status,
     };
 
     try {
       if (modalMode === 'create') {
-        const fresh = await equipmentApi.create(payload as any);
+        const payload: EquipmentCreatePayload = { ...fields, code: eqForm.code, name: eqForm.name };
+        const fresh = await equipmentApi.create(payload);
         setEquipmentList([fresh, ...equipmentList]);
       } else if (modalMode === 'edit' && selectedEq) {
-        const updated = await equipmentApi.update(selectedEq.id, payload as any);
+        const updated = await equipmentApi.update(selectedEq.id, fields);
         setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? updated : e));
       }
       setIsModalOpen(false);

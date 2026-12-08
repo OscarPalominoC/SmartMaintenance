@@ -38,8 +38,8 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({
         mimeType: 'image/jpeg',
       });
       setSelectedImage(result);
-    } catch (err: any) {
-      setError(err?.message || 'Error al procesar y comprimir la imagen');
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : 'Error al procesar y comprimir la imagen');
     } finally {
       setIsCompressing(false);
     }

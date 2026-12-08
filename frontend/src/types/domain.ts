@@ -378,3 +378,189 @@ export interface PasswordChangeResult {
   refresh_token: string;
   token_type: string;
 }
+
+// --- Request payloads (C-09) ---
+// Mirror of the backend *Create/*Update DTOs in schemas.py. The API rejects any
+// field that is not listed here (extra="forbid" -> 422), so keep both in sync.
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface CompanyCreatePayload {
+  name: string;
+  nit?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+export interface RegisterPayload {
+  company: CompanyCreatePayload;
+  first_name: string;
+  last_name?: string | null;
+  email: string;
+  password: string;
+}
+
+export interface CompanyUpdatePayload {
+  name?: string | null;
+  nit?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logo?: string | null;
+  active?: boolean;
+}
+
+export interface UserCreatePayload {
+  first_name: string;
+  last_name?: string | null;
+  email: string;
+  password: string;
+  phone?: string | null;
+  role_id?: number | null;
+  role_ids?: number[] | null;
+}
+
+export interface UserUpdatePayload {
+  first_name?: string | null;
+  last_name?: string | null;
+  phone?: string | null;
+  /** Omit to leave unchanged; null is rejected. */
+  active?: boolean;
+  role_id?: number | null;
+  role_ids?: number[] | null;
+}
+
+export interface PasswordChangePayload {
+  current_password: string;
+  new_password: string;
+}
+
+export interface RoleCreatePayload {
+  code: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface RoleUpdatePayload {
+  name?: string | null;
+  description?: string | null;
+  active?: boolean;
+}
+
+export interface CategoryCreatePayload {
+  code: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface CategoryUpdatePayload {
+  name?: string | null;
+  description?: string | null;
+}
+
+export interface EquipmentCreatePayload {
+  category_id?: number | null;
+  code: string;
+  name: string;
+  brand?: string | null;
+  model?: string | null;
+  serial_number?: string | null;
+  location?: string | null;
+  acquisition_date?: string | null;
+  status?: EquipmentStatus;
+  criticality?: Criticality;
+}
+
+export type EquipmentUpdatePayload = Partial<Omit<EquipmentCreatePayload, 'code'>>;
+
+export interface TechnicalSpecPayload {
+  manufacturer?: string | null;
+  power?: string | null;
+  voltage?: string | null;
+  current?: string | null;
+  capacity?: string | null;
+  weight?: string | null;
+  manual_url?: string | null;
+  notes?: string | null;
+}
+
+export interface MaintenanceTypeCreatePayload {
+  code: string;
+  name: string;
+}
+
+export interface MaintenancePlanCreatePayload {
+  equipment_id: number;
+  maintenance_type_id: number;
+  frequency_days: number;
+  description?: string | null;
+}
+
+export interface MaintenancePlanUpdatePayload {
+  frequency_days?: number | null;
+  description?: string | null;
+  active?: boolean | null;
+}
+
+export interface CalendarEventCreatePayload {
+  plan_id: number;
+  scheduled_date: string;
+}
+
+export interface WorkOrderCreatePayload {
+  equipment_id: number;
+  maintenance_type_id?: number | null;
+  technician_id?: number | null;
+  priority?: Priority;
+  description?: string | null;
+  notes?: string | null;
+  estimated_hours?: number | null;
+  scheduled_date?: string | null;
+  start_date?: string | null;
+  completion_date?: string | null;
+}
+
+export interface WorkOrderUpdatePayload {
+  technician_id?: number | null;
+  priority?: Priority | null;
+  status?: WorkOrderStatus | null;
+  description?: string | null;
+  notes?: string | null;
+  estimated_hours?: number | null;
+  scheduled_date?: string | null;
+  start_date?: string | null;
+  completion_date?: string | null;
+}
+
+export interface ActivityUpdatePayload {
+  description?: string | null;
+  completed?: boolean | null;
+}
+
+export interface EvidenceCreatePayload {
+  file_path: string;
+  description?: string | null;
+}
+
+export interface SignatureCreatePayload {
+  type: SignatureType;
+  signature: string;
+}
+
+export interface IncidentCreatePayload {
+  equipment_id: number;
+  urgency?: Urgency;
+  description?: string | null;
+  photo?: string | null;
+}
+
+export interface IncidentUpdatePayload {
+  urgency?: Urgency | null;
+  status?: IncidentStatus | null;
+  description?: string | null;
+  photo?: string | null;
+}

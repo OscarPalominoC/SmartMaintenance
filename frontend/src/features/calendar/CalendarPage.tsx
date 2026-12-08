@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { maintenanceApi, equipmentApi } from '../../lib/api/services';
-import { CalendarEvent, MaintenancePlan, Equipment, MaintenanceType } from '../../types/domain';
+import { CalendarEvent, MaintenancePlan, Equipment, MaintenanceType, CalendarStatus } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -111,10 +111,10 @@ export const CalendarPage: React.FC = () => {
     }
   };
 
-  const handleUpdateStatus = async (eventId: number, newStatus: string) => {
+  const handleUpdateStatus = async (eventId: number, newStatus: CalendarStatus) => {
     try {
       await maintenanceApi.updateCalendarStatus(eventId, newStatus);
-      setEvents(events.map((ev) => (ev.id === eventId ? { ...ev, status: newStatus as any } : ev)));
+      setEvents(events.map((ev) => (ev.id === eventId ? { ...ev, status: newStatus } : ev)));
       success('Estado del evento actualizado');
     } catch (err) {
       showApiError(err); // keep the modal/state as it was

@@ -1,9 +1,9 @@
 """Pydantic request and response schemas for SmartMaintenance."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.enums import (
     AuditAction,
@@ -18,6 +18,22 @@ from app.enums import (
 )
 
 
+def _unique_ids(values: list[int]) -> list[int]:
+    """Reject repeated ids: they would break the unique join rows with a 500 (C-09)."""
+    if len(set(values)) != len(values):
+        raise ValueError("ids must not be repeated")
+    return values
+
+
+UniqueIds = Annotated[list[int], AfterValidator(_unique_ids)]
+
+
+class StrictModel(BaseModel):
+    """Base for request payloads: unknown fields are a 422, never silently ignored (C-09)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class ORMModel(BaseModel):
     """Base response model enabling ORM mode."""
 
@@ -27,7 +43,7 @@ class ORMModel(BaseModel):
 # --- Company Schemas ---
 
 
-class CompanyCreate(BaseModel):
+class CompanyCreate(StrictModel):
     """Payload for registering a new tenant company."""
 
     name: str = Field(min_length=2, max_length=150)
@@ -37,7 +53,7 @@ class CompanyCreate(BaseModel):
     email: EmailStr | None = None
 
 
-class CompanyUpdate(BaseModel):
+class CompanyUpdate(StrictModel):
     """Fields to update in a tenant company."""
 
     name: str | None = Field(default=None, min_length=2, max_length=150)
@@ -67,7 +83,7 @@ class CompanyRead(ORMModel):
 # --- Auth Schemas ---
 
 
-class RegisterRequest(BaseModel):
+class RegisterRequest(StrictModel):
     """Payload for full tenant registration with owner account."""
 
     company: CompanyCreate
@@ -77,14 +93,14 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
-class LoginRequest(BaseModel):
+class LoginRequest(StrictModel):
     """Payload for authenticating a user."""
 
     email: EmailStr
     password: str
 
 
-class RefreshRequest(BaseModel):
+class RefreshRequest(StrictModel):
     """Refresh token payload."""
 
     refresh_token: str
@@ -123,7 +139,7 @@ class PasswordChangeResponse(TokenPair):
 # --- User Schemas ---
 
 
-class UserCreate(BaseModel):
+class UserCreate(StrictModel):
     """Payload to create a new user within a tenant."""
 
     first_name: str = Field(min_length=1, max_length=100)
@@ -132,10 +148,10 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     phone: str | None = Field(default=None, max_length=30)
     role_id: int | None = None
-    role_ids: list[int] | None = None
+    role_ids: UniqueIds | None = None
 
 
-class UserUpdate(BaseModel):
+class UserUpdate(StrictModel):
     """Payload to modify existing user details."""
 
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -143,7 +159,7 @@ class UserUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=30)
     active: bool | None = None
     role_id: int | None = None
-    role_ids: list[int] | None = None
+    role_ids: UniqueIds | None = None
 
     @field_validator("active")
     @classmethod
@@ -154,7 +170,7 @@ class UserUpdate(BaseModel):
         return value
 
 
-class PasswordChangeRequest(BaseModel):
+class PasswordChangeRequest(StrictModel):
     """Payload to change user password."""
 
     current_password: str
@@ -215,7 +231,7 @@ class PermissionRead(ORMModel):
     approve: bool
 
 
-class RoleCreate(BaseModel):
+class RoleCreate(StrictModel):
     """Payload to create a custom role."""
 
     code: str = Field(pattern=r"^[A-Z0-9_]+$", max_length=50)
@@ -223,7 +239,7 @@ class RoleCreate(BaseModel):
     description: str | None = None
 
 
-class RoleUpdate(BaseModel):
+class RoleUpdate(StrictModel):
     """Payload to update custom role attributes."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -240,16 +256,16 @@ class RoleUpdate(BaseModel):
 
 
 
-class AssignPermissionsRequest(BaseModel):
+class AssignPermissionsRequest(StrictModel):
     """Payload to assign a set of permission IDs to a role."""
 
-    permission_ids: list[int]
+    permission_ids: UniqueIds
 
 
 # --- Category Schemas ---
 
 
-class CategoryCreate(BaseModel):
+class CategoryCreate(StrictModel):
     """Payload for equipment category creation."""
 
     code: str = Field(min_length=1, max_length=50)
@@ -257,7 +273,7 @@ class CategoryCreate(BaseModel):
     description: str | None = None
 
 
-class CategoryUpdate(BaseModel):
+class CategoryUpdate(StrictModel):
     """Payload to update an equipment category."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -277,7 +293,7 @@ class CategoryRead(ORMModel):
 # --- Equipment Schemas ---
 
 
-class EquipmentCreate(BaseModel):
+class EquipmentCreate(StrictModel):
     """Payload for registering equipment."""
 
     category_id: int | None = None
@@ -292,7 +308,7 @@ class EquipmentCreate(BaseModel):
     criticality: Criticality = Criticality.MEDIUM
 
 
-class EquipmentUpdate(BaseModel):
+class EquipmentUpdate(StrictModel):
     """Payload to update equipment fields."""
 
     category_id: int | None = None
@@ -327,7 +343,7 @@ class EquipmentRead(ORMModel):
 # --- Technical Specs Schemas ---
 
 
-class TechnicalSpecCreate(BaseModel):
+class TechnicalSpecCreate(StrictModel):
     """Payload for adding technical datasheet to an equipment asset."""
 
     manufacturer: str | None = Field(default=None, max_length=150)
@@ -340,7 +356,7 @@ class TechnicalSpecCreate(BaseModel):
     notes: str | None = None
 
 
-class TechnicalSpecUpdate(BaseModel):
+class TechnicalSpecUpdate(StrictModel):
     """Payload for updating technical datasheet."""
 
     manufacturer: str | None = None
@@ -371,7 +387,7 @@ class TechnicalSpecRead(ORMModel):
 # --- Maintenance Types & Plans & Calendar Schemas ---
 
 
-class MaintenanceTypeCreate(BaseModel):
+class MaintenanceTypeCreate(StrictModel):
     """Payload for adding a maintenance type catalog entry."""
 
     code: str = Field(min_length=1, max_length=50)
@@ -386,7 +402,7 @@ class MaintenanceTypeRead(ORMModel):
     name: str | None
 
 
-class MaintenancePlanCreate(BaseModel):
+class MaintenancePlanCreate(StrictModel):
     """Payload for creating a maintenance plan."""
 
     equipment_id: int
@@ -395,7 +411,7 @@ class MaintenancePlanCreate(BaseModel):
     description: str | None = None
 
 
-class MaintenancePlanUpdate(BaseModel):
+class MaintenancePlanUpdate(StrictModel):
     """Payload for updating a maintenance plan."""
 
     frequency_days: int | None = Field(default=None, gt=0)
@@ -414,14 +430,14 @@ class MaintenancePlanRead(ORMModel):
     active: bool
 
 
-class MaintenanceCalendarCreate(BaseModel):
+class MaintenanceCalendarCreate(StrictModel):
     """Payload to schedule a calendar maintenance occurrence."""
 
     plan_id: int
     scheduled_date: date
 
 
-class MaintenanceCalendarUpdate(BaseModel):
+class MaintenanceCalendarUpdate(StrictModel):
     """Payload to update calendar occurrence state."""
 
     status: CalendarStatus
@@ -439,7 +455,7 @@ class MaintenanceCalendarRead(ORMModel):
 # --- Work Orders & Activities & Evidences & Signatures Schemas ---
 
 
-class WorkOrderCreate(BaseModel):
+class WorkOrderCreate(StrictModel):
     """Payload to create a new work order."""
 
     equipment_id: int
@@ -454,7 +470,7 @@ class WorkOrderCreate(BaseModel):
     completion_date: datetime | None = None
 
 
-class WorkOrderUpdate(BaseModel):
+class WorkOrderUpdate(StrictModel):
     """Payload to update work order attributes or transition state."""
 
     technician_id: int | None = None
@@ -488,13 +504,13 @@ class WorkOrderRead(ORMModel):
     completion_date: datetime | None
 
 
-class ActivityCreate(BaseModel):
+class ActivityCreate(StrictModel):
     """Payload to add a checklist activity to a work order."""
 
     description: str = Field(min_length=1)
 
 
-class ActivityUpdate(BaseModel):
+class ActivityUpdate(StrictModel):
     """Payload to update activity state."""
 
     description: str | None = None
@@ -511,7 +527,7 @@ class ActivityRead(ORMModel):
     date: datetime | None
 
 
-class EvidenceCreate(BaseModel):
+class EvidenceCreate(StrictModel):
     """Payload for uploading evidence file details."""
 
     file_path: str = Field(min_length=1)
@@ -529,7 +545,7 @@ class EvidenceRead(ORMModel):
     uploaded_at: datetime
 
 
-class SignatureCreate(BaseModel):
+class SignatureCreate(StrictModel):
     """Payload to register a digital signature on a work order."""
 
     type: SignatureType
@@ -550,7 +566,7 @@ class SignatureRead(ORMModel):
 # --- Incidents Schemas ---
 
 
-class IncidentCreate(BaseModel):
+class IncidentCreate(StrictModel):
     """Payload to report an equipment incident."""
 
     equipment_id: int
@@ -559,7 +575,7 @@ class IncidentCreate(BaseModel):
     photo: str | None = None
 
 
-class IncidentUpdate(BaseModel):
+class IncidentUpdate(StrictModel):
     """Payload to modify incident urgency or status."""
 
     urgency: Urgency | None = None
@@ -594,7 +610,7 @@ class EquipmentHistoryRead(BaseModel):
 # --- Reports & Dashboard Schemas ---
 
 
-class ReportCreate(BaseModel):
+class ReportCreate(StrictModel):
     """Payload to generate a report."""
 
     type: str = Field(default="MAINTENANCE_REPORT", min_length=1, max_length=50)
@@ -699,7 +715,7 @@ class DashboardStats(BaseModel):
 # --- Notification Schemas ---
 
 
-class NotificationCreate(BaseModel):
+class NotificationCreate(StrictModel):
     """Payload to create an in-app notification."""
 
     user_id: int
@@ -708,7 +724,7 @@ class NotificationCreate(BaseModel):
     type: str = "INFO"
 
 
-class NotificationUpdate(BaseModel):
+class NotificationUpdate(StrictModel):
     """Payload to mark notification read."""
 
     read: bool = True

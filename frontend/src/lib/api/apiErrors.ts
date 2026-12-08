@@ -78,7 +78,9 @@ export function firstRejection(results: PromiseSettledResult<unknown>[]): unknow
 
 /** True for the 401 of a request whose session could not be renewed (C-04). */
 export function isSessionEnded(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401 && !!error.data?.sessionEnded;
+  if (!(error instanceof ApiError) || error.status !== 401) return false;
+  const data = error.data;
+  return typeof data === 'object' && data !== null && (data as { sessionEnded?: unknown }).sessionEnded === true;
 }
 
 /**

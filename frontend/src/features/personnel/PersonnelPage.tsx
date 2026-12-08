@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { usersApi, rolesApi, permissionsApi } from '../../lib/api/services';
-import { User, Role, Permission, PermissionModule } from '../../types/domain';
+import { User, Role, Permission, PermissionModule, UserCreatePayload, UserUpdatePayload } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -79,7 +79,7 @@ export const PersonnelPage: React.FC = () => {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
+    const payload: UserCreatePayload = {
       first_name: userForm.first_name,
       last_name: userForm.last_name,
       email: userForm.email,
@@ -88,7 +88,7 @@ export const PersonnelPage: React.FC = () => {
       role_id: userForm.role_id ? Number(userForm.role_id) : undefined,
     };
     try {
-      const u = await usersApi.create(payload as any);
+      const u = await usersApi.create(payload);
       setUsers([...users, u]);
       setIsUserModalOpen(false);
       success('Usuario colaborador registrado exitosamente', '👤 Creado');
@@ -155,14 +155,14 @@ export const PersonnelPage: React.FC = () => {
   const handleUpdateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
-    const payload = {
+    const payload: UserUpdatePayload = {
       first_name: userForm.first_name,
       last_name: userForm.last_name,
       phone: userForm.phone,
       role_id: userForm.role_id ? Number(userForm.role_id) : undefined,
     };
     try {
-      const updated = await usersApi.update(selectedUser.id, payload as any);
+      const updated = await usersApi.update(selectedUser.id, payload);
       setUsers(users.map((usr) => usr.id === selectedUser.id ? updated : usr));
       success('Colaborador actualizado exitosamente', '✅');
       setIsUserModalOpen(false);

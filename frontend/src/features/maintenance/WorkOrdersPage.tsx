@@ -12,6 +12,8 @@ import {
   WorkOrderEvidence,
   WorkOrderSignature,
   SignatureType,
+  WorkOrderCreatePayload,
+  WorkOrderUpdatePayload,
 } from '../../types/domain';
 import {
   Filter,
@@ -243,12 +245,11 @@ export const WorkOrdersPage: React.FC = () => {
 
   const handleSaveWorkOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      equipment_id: parseInt(woForm.equipment_id),
-      maintenance_type_id: woForm.maintenance_type_id ? parseInt(woForm.maintenance_type_id) : null,
+    // Fields both DTOs accept. Equipment and maintenance type are fixed once the order
+    // exists, and a new order always starts OPEN (C-09: unknown fields are a 422).
+    const common = {
       technician_id: woForm.technician_id ? parseInt(woForm.technician_id) : null,
       priority: woForm.priority,
-      status: woForm.status,
       description: woForm.description,
       notes: woForm.notes,
       estimated_hours: woForm.estimated_hours ? parseFloat(woForm.estimated_hours) : null,
@@ -257,10 +258,16 @@ export const WorkOrdersPage: React.FC = () => {
 
     try {
       if (modalMode === 'create') {
-        const fresh = await workOrdersApi.create(payload as any);
+        const payload: WorkOrderCreatePayload = {
+          ...common,
+          equipment_id: parseInt(woForm.equipment_id),
+          maintenance_type_id: woForm.maintenance_type_id ? parseInt(woForm.maintenance_type_id) : null,
+        };
+        const fresh = await workOrdersApi.create(payload);
         setWorkOrders([fresh, ...workOrders]);
       } else if (modalMode === 'edit' && selectedWo) {
-        const updated = await workOrdersApi.update(selectedWo.id, payload as any);
+        const payload: WorkOrderUpdatePayload = { ...common, status: woForm.status };
+        const updated = await workOrdersApi.update(selectedWo.id, payload);
         setWorkOrders(workOrders.map((w) => w.id === selectedWo.id ? updated : w));
       }
       setIsModalOpen(false);

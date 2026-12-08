@@ -190,7 +190,7 @@ def test_technician_workflow_start_evidence_signature() -> None:
         act = client.post(
             f"/api/v1/work-orders/{wo['id']}/activities",
             headers=headers,
-            json={"description": "Bloqueo y etiquetado LOTO", "completed": False},
+            json={"description": "Bloqueo y etiquetado LOTO"},  # new activities start pending (C-09)
         ).json()
 
         # Complete Activity

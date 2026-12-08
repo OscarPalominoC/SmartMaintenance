@@ -290,7 +290,8 @@ export const SettingsPage: React.FC = () => {
     if (companyLoadFailed || isCompanyLoading) return;
     setIsSavingCompany(true);
     try {
-      await companiesApi.updateMyCompany(companyForm);
+      // An empty email means "no email": the API validates it as an address (C-09).
+      await companiesApi.updateMyCompany({ ...companyForm, email: companyForm.email.trim() || null });
       success(t('settings.company.saveSuccess'), '🏢 Empresa');
     } catch (err) {
       showApiError(err);

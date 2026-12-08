@@ -328,7 +328,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                 </label>
                 <select
                   value={finalState}
-                  onChange={e => setFinalState(e.target.value as any)}
+                  onChange={e => setFinalState(e.target.value as 'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE')}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
                 >
                   <option value="ACTIVE">OPERATIVO (ACTIVE)</option>

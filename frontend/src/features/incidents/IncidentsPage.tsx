@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { incidentsApi, equipmentApi, workOrdersApi } from '../../lib/api/services';
-import { Incident, Equipment } from '../../types/domain';
+import { Incident, Equipment, Urgency } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -23,7 +23,7 @@ export const IncidentsPage: React.FC = () => {
   const showApiError = useApiErrorToast();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{ equipment_id: string; urgency: Urgency; description: string; photo: string }>({
     equipment_id: '',
     urgency: 'HIGH',
     description: '',
@@ -61,7 +61,7 @@ export const IncidentsPage: React.FC = () => {
       const newInc = await incidentsApi.create({
         // No silent default equipment: the select is required.
         equipment_id: equipmentId,
-        urgency: form.urgency as any,
+        urgency: form.urgency,
         description: form.description,
         photo: form.photo,
       });
@@ -92,9 +92,10 @@ export const IncidentsPage: React.FC = () => {
     try {
       const wo = await workOrdersApi.create({
         equipment_id: inc.equipment_id,
-        priority: inc.urgency as any,
+        // Urgency values (LOW/MEDIUM/HIGH) are a subset of the priorities.
+        priority: inc.urgency,
         description: `[Incidente #${inc.id}] ${inc.description}`,
-        status: 'OPEN',
+        // No status: a new work order always starts OPEN (C-09: unknown fields are a 422).
         notes: `Generado automáticamente desde Incidente #${inc.id}`,
       });
       createdWoId = wo.id;
@@ -232,7 +233,7 @@ export const IncidentsPage: React.FC = () => {
           <Select
             label="Urgency"
             value={form.urgency}
-            onChange={(e) => setForm({ ...form, urgency: e.target.value })}
+            onChange={(e) => setForm({ ...form, urgency: e.target.value as Urgency })}
             options={[
               { value: 'LOW', label: 'Baja' },
               { value: 'MEDIUM', label: 'Media' },

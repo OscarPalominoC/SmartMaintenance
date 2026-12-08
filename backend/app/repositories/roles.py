@@ -71,6 +71,21 @@ class RoleRepository(Repository[Role]):
         )
         return (await self.session.scalars(stmt)).all()
 
+    async def existing_permission_ids(self, permission_ids: list[int]) -> set[int]:
+        """
+        Return which of the given ids exist in the permission catalog.
+
+        Args:
+            permission_ids: Candidate permission ids.
+
+        Returns:
+            The subset that exists.
+        """
+        if not permission_ids:
+            return set()
+        stmt = select(Permission.id).where(Permission.id.in_(permission_ids))
+        return set((await self.session.scalars(stmt)).all())
+
     async def set_role_permissions(self, role_id: int, permission_ids: list[int]) -> None:
         """
         Assign a list of permission IDs to a role.

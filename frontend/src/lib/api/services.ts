@@ -11,6 +11,31 @@ import {
 import { tokenStorage } from '../auth/tokenStorage';
 import { reportDownloadFilename } from './downloadFilename';
 import {
+  ActivityUpdatePayload,
+  CalendarStatus,
+  CalendarEventCreatePayload,
+  CategoryCreatePayload,
+  CategoryUpdatePayload,
+  CompanyUpdatePayload,
+  EquipmentCreatePayload,
+  EquipmentUpdatePayload,
+  EvidenceCreatePayload,
+  IncidentCreatePayload,
+  IncidentUpdatePayload,
+  LoginPayload,
+  MaintenancePlanCreatePayload,
+  MaintenancePlanUpdatePayload,
+  MaintenanceTypeCreatePayload,
+  PasswordChangePayload,
+  RegisterPayload,
+  RoleCreatePayload,
+  RoleUpdatePayload,
+  SignatureCreatePayload,
+  TechnicalSpecPayload,
+  UserCreatePayload,
+  UserUpdatePayload,
+  WorkOrderCreatePayload,
+  WorkOrderUpdatePayload,
   PasswordChangeResult,
   Equipment,
   EquipmentSpec,
@@ -40,16 +65,11 @@ import {
 
 // --- AUTH API ---
 export const authApi = {
-  login: (data: { email: string; password: string }) =>
+  login: (data: LoginPayload) =>
     apiClient<AuthTokens>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
 
-  register: (data: {
-    company: { name: string; nit?: string; address?: string; phone?: string; email?: string };
-    first_name: string;
-    last_name?: string;
-    email: string;
-    password: string;
-  }) => apiClient<AuthTokens>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  register: (data: RegisterPayload) =>
+    apiClient<AuthTokens>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
 
   refresh: (refreshToken: string) => requestTokenRefresh(refreshToken) as Promise<AuthTokens>,
 
@@ -64,10 +84,10 @@ export const authApi = {
 // --- COMPANY API ---
 export const companyApi = {
   getMe: () => apiClient<Company>('/companies/me'),
-  updateMe: (data: Partial<Company>) =>
+  updateMe: (data: CompanyUpdatePayload) =>
     apiClient<Company>('/companies/me', { method: 'PATCH', body: JSON.stringify(data) }),
   getMyCompany: () => apiClient<Company>('/companies/me'),
-  updateMyCompany: (data: Partial<Company>) =>
+  updateMyCompany: (data: CompanyUpdatePayload) =>
     apiClient<Company>('/companies/me', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
@@ -77,14 +97,14 @@ export const companiesApi = companyApi;
 export const usersApi = {
   getAll: () => apiClient<User[]>('/users'),
   getById: (id: number) => apiClient<User>(`/users/${id}`),
-  create: (data: { first_name: string; last_name?: string; email: string; password: string; phone?: string }) =>
+  create: (data: UserCreatePayload) =>
     apiClient<User>('/users', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<User>) =>
+  update: (id: number, data: UserUpdatePayload) =>
     apiClient<User>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/users/${id}`, { method: 'DELETE' }),
   deactivate: (id: number) => apiClient<User>(`/users/${id}/deactivate`, { method: 'PATCH' }),
   // The server ends every other session and returns a fresh pair for this device (C-04).
-  changePassword: (data: { current_password: string; new_password: string }) =>
+  changePassword: (data: PasswordChangePayload) =>
     runSessionChange(async (startedWith) => {
       const result = await apiClient<PasswordChangeResult>('/users/me/password', {
         method: 'POST',
@@ -107,9 +127,9 @@ export const usersApi = {
 export const rolesApi = {
   getAll: () => apiClient<Role[]>('/roles'),
   getById: (id: number) => apiClient<Role>(`/roles/${id}`),
-  create: (data: { code: string; name: string; description?: string }) =>
+  create: (data: RoleCreatePayload) =>
     apiClient<Role>('/roles', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Role>) =>
+  update: (id: number, data: RoleUpdatePayload) =>
     apiClient<Role>(`/roles/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/roles/${id}`, { method: 'DELETE' }),
   getPermissions: (roleId: number) => apiClient<Permission[]>(`/roles/${roleId}/permissions`),
@@ -129,9 +149,9 @@ export const permissionsApi = {
 export const categoriesApi = {
   getAll: () => apiClient<Category[]>('/categories'),
   getById: (id: number) => apiClient<Category>(`/categories/${id}`),
-  create: (data: { code: string; name: string; description?: string }) =>
+  create: (data: CategoryCreatePayload) =>
     apiClient<Category>('/categories', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Category>) =>
+  update: (id: number, data: CategoryUpdatePayload) =>
     apiClient<Category>(`/categories/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/categories/${id}`, { method: 'DELETE' }),
 };
@@ -140,14 +160,14 @@ export const categoriesApi = {
 export const equipmentApi = {
   getAll: () => apiClient<Equipment[]>('/equipment'),
   getById: (id: number) => apiClient<Equipment>(`/equipment/${id}`),
-  create: (data: Omit<Equipment, 'id' | 'company_id' | 'created_at'>) =>
+  create: (data: EquipmentCreatePayload) =>
     apiClient<Equipment>('/equipment', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Equipment>) =>
+  update: (id: number, data: EquipmentUpdatePayload) =>
     apiClient<Equipment>(`/equipment/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/equipment/${id}`, { method: 'DELETE' }),
 
   getSpec: (id: number) => apiClient<EquipmentSpec>(`/equipment/${id}/spec`),
-  upsertSpec: (id: number, data: Omit<EquipmentSpec, 'id' | 'equipment_id'>) =>
+  upsertSpec: (id: number, data: TechnicalSpecPayload) =>
     apiClient<EquipmentSpec>(`/equipment/${id}/spec`, { method: 'PUT', body: JSON.stringify(data) }),
 
   getHistory: (id: number) => apiClient<EquipmentHistory>(`/equipment/${id}/history`),
@@ -156,20 +176,20 @@ export const equipmentApi = {
 // --- MAINTENANCE & CALENDAR API ---
 export const maintenanceApi = {
   getTypes: () => apiClient<MaintenanceType[]>('/maintenance/types'),
-  createType: (data: { code: string; name: string }) =>
+  createType: (data: MaintenanceTypeCreatePayload) =>
     apiClient<MaintenanceType>('/maintenance/types', { method: 'POST', body: JSON.stringify(data) }),
 
   getPlans: () => apiClient<MaintenancePlan[]>('/maintenance/plans'),
   getPlanById: (id: number) => apiClient<MaintenancePlan>(`/maintenance/plans/${id}`),
-  createPlan: (data: { equipment_id: number; maintenance_type_id: number; frequency_days: number; description?: string }) =>
+  createPlan: (data: MaintenancePlanCreatePayload) =>
     apiClient<MaintenancePlan>('/maintenance/plans', { method: 'POST', body: JSON.stringify(data) }),
-  updatePlan: (id: number, data: Partial<MaintenancePlan>) =>
+  updatePlan: (id: number, data: MaintenancePlanUpdatePayload) =>
     apiClient<MaintenancePlan>(`/maintenance/plans/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   getCalendar: () => apiClient<CalendarEvent[]>('/maintenance/calendar'),
-  createCalendarEvent: (data: { plan_id: number; scheduled_date: string }) =>
+  createCalendarEvent: (data: CalendarEventCreatePayload) =>
     apiClient<CalendarEvent>('/maintenance/calendar', { method: 'POST', body: JSON.stringify(data) }),
-  updateCalendarStatus: (id: number, status: string) =>
+  updateCalendarStatus: (id: number, status: CalendarStatus) =>
     apiClient<CalendarEvent>(`/maintenance/calendar/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 };
 
@@ -177,19 +197,9 @@ export const maintenanceApi = {
 export const workOrdersApi = {
   getAll: () => apiClient<WorkOrder[]>('/work-orders'),
   getById: (id: number) => apiClient<WorkOrder>(`/work-orders/${id}`),
-  create: (data: {
-    equipment_id: number;
-    maintenance_type_id?: number;
-    technician_id?: number;
-    priority?: string;
-    status?: string;
-    description?: string;
-    notes?: string;
-    scheduled_date?: string;
-    start_date?: string;
-    completion_date?: string;
-  }) => apiClient<WorkOrder>('/work-orders', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<WorkOrder>) =>
+  create: (data: WorkOrderCreatePayload) =>
+    apiClient<WorkOrder>('/work-orders', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: number, data: WorkOrderUpdatePayload) =>
     apiClient<WorkOrder>(`/work-orders/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   getActivities: (orderId: number) => apiClient<WorkOrderActivity[]>(`/work-orders/${orderId}/activities`),
@@ -198,22 +208,22 @@ export const workOrdersApi = {
       method: 'POST',
       body: JSON.stringify(typeof data === 'string' ? { description: data } : data),
     }),
-  updateActivity: (orderId: number, activityId: number, data: { completed?: boolean; description?: string }) =>
+  updateActivity: (orderId: number, activityId: number, data: ActivityUpdatePayload) =>
     apiClient<WorkOrderActivity>(`/work-orders/${orderId}/activities/${activityId}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
   getEvidences: (orderId: number) => apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`),
-  addEvidence: (orderId: number, data: { file_path: string; description?: string }) =>
+  addEvidence: (orderId: number, data: EvidenceCreatePayload) =>
     apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
-  uploadEvidence: (orderId: number, data: { file_path: string; description?: string }) =>
+  uploadEvidence: (orderId: number, data: EvidenceCreatePayload) =>
     apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
   deleteEvidence: (orderId: number, evidenceId: number) =>
     apiClient<void>(`/work-orders/${orderId}/evidences/${evidenceId}`, { method: 'DELETE' }),
 
   getSignatures: (orderId: number) => apiClient<WorkOrderSignature[]>(`/work-orders/${orderId}/signatures`),
-  addSignature: (orderId: number, data: { type: string; signature: string }) =>
+  addSignature: (orderId: number, data: SignatureCreatePayload) =>
     apiClient<WorkOrderSignature>(`/work-orders/${orderId}/signatures`, { method: 'POST', body: JSON.stringify(data) }),
 };
 
@@ -221,9 +231,9 @@ export const workOrdersApi = {
 export const incidentsApi = {
   getAll: () => apiClient<Incident[]>('/incidents'),
   getById: (id: number) => apiClient<Incident>(`/incidents/${id}`),
-  create: (data: { equipment_id: number; urgency?: string; description?: string; photo?: string }) =>
+  create: (data: IncidentCreatePayload) =>
     apiClient<Incident>('/incidents', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Incident>) =>
+  update: (id: number, data: IncidentUpdatePayload) =>
     apiClient<Incident>(`/incidents/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
@@ -267,7 +277,7 @@ export const auditApi = {
 // --- NOTIFICATIONS API ---
 export const notificationsApi = {
   getAll: () => apiClient<Array<{ id: number; company_id: number; user_id: number; title: string; message: string; type: string; read: boolean; created_at: string }>>('/notifications'),
-  markRead: (id: number) => apiClient<any>(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markRead: (id: number) => apiClient<unknown>(`/notifications/${id}/read`, { method: 'PATCH' }),
   markAllRead: () => apiClient<void>('/notifications/mark-all-read', { method: 'POST' }),
 };
 

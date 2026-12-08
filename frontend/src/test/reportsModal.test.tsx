@@ -348,4 +348,17 @@ describe('C-06 follow-ups: download feedback', () => {
     expect(toast).toHaveAttribute('data-toast-type', 'error');
     expect(toast.querySelector('h5')).toHaveTextContent(i18n.t('common.error'));
   });
+
+  it('an empty date is left out of the preview request, never sent as "" (C-09)', async () => {
+    renderWithProviders(
+      <GenerateReportModal isOpen={true} onClose={vi.fn()} onReportGenerated={vi.fn()} />
+    );
+    await waitFor(() => expect(screen.getByText('Compresor Principal')).toBeInTheDocument());
+    const [start] = screen.getAllByLabelText(/Fecha inicial/i);
+    fireEvent.change(start, { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('preview-report-btn'));
+    await waitFor(() => expect(reportsApi.preview).toHaveBeenCalled());
+    const payload = vi.mocked(reportsApi.preview).mock.calls[0][0];
+    expect(payload.start_date).toBeUndefined();
+  });
 });
