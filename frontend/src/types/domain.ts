@@ -6,7 +6,17 @@ export type CalendarStatus = 'PENDING' | 'OVERDUE' | 'COMPLETED';
 export type IncidentStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
 export type Urgency = 'LOW' | 'MEDIUM' | 'HIGH';
 export type SignatureType = 'TECHNICIAN' | 'SUPERVISOR' | 'CLIENT';
-export type AuditAction = 'INSERT' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'LOGOUT';
+export type AuditAction =
+  | 'INSERT'
+  | 'UPDATE'
+  | 'DELETE'
+  | 'LOGIN'
+  | 'LOGOUT'
+  | 'DOWNLOAD'
+  | 'PERMISSION_CHANGE'
+  | 'DEACTIVATE'
+  | 'REACTIVATE'
+  | 'STATUS_CHANGE';
 
 export interface Company {
   id: number;
@@ -335,11 +345,13 @@ export interface GlobalSearchResult {
 
 export interface AuditLog {
   id: number;
-  user_id: number;
-  table_name: string;
-  record_id: number;
-  action: AuditAction;
-  ip: string;
+  user_id: number | null;
+  table_name: string | null;
+  record_id: number | null;
+  action: AuditAction | null;
+  ip: string | null;
+  /** Context of the action, e.g. "OPEN -> ASSIGNED" (C-08). */
+  details?: string | null;
   created_at: string;
 }
 

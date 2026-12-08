@@ -63,6 +63,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
                 f"ALTER TYPE {DATABASE_SCHEMA}.estado_orden_trabajo ADD VALUE IF NOT EXISTS 'IN_REVIEW';",
                 f"ALTER TABLE {DATABASE_SCHEMA}.reportes ADD COLUMN IF NOT EXISTS formato VARCHAR(10) DEFAULT 'PDF';",
                 f"ALTER TABLE {DATABASE_SCHEMA}.ordenes_trabajo ADD COLUMN IF NOT EXISTS horas_estimadas FLOAT;",
+                # C-08: sensitive-action audit events and their context.
+                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'DOWNLOAD';",
+                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'PERMISSION_CHANGE';",
+                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'DEACTIVATE';",
+                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'REACTIVATE';",
+                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'STATUS_CHANGE';",
+                f"ALTER TABLE {DATABASE_SCHEMA}.auditoria ADD COLUMN IF NOT EXISTS detalle TEXT;",
             )
             for statement in legacy_upgrades:
                 try:

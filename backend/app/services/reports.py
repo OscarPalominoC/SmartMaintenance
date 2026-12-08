@@ -22,6 +22,7 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 from app.enums import (
+    AuditAction,
     CalendarStatus,
     Criticality,
     EquipmentStatus,
@@ -999,7 +1000,9 @@ class ReportService:
                     o["technician"]["name"], o["scheduled_date"], o["completion_date"], o["description"]
                 ])
 
-    async def download_report(self, report_id: int, actor: User) -> FileResponse:
+    async def download_report(
+        self, report_id: int, actor: User, ip: str | None = None
+    ) -> FileResponse:
         report = await self.reports.get(report_id)
         if (
             not report
@@ -1035,6 +1038,15 @@ class ReportService:
         elif report_format == "CSV":
             media_type = "text/csv"
 
+        # Audited once every check passed and the file is about to be served (rule 8, C-08);
+        # failed checks (404/409/410) leave no entry.
+        from app.services.audit import AuditService
+
+        await AuditService(self.session).record(
+            actor, "reportes", report.id, AuditAction.DOWNLOAD, ip=ip,
+            details=f"{report.type} {report_format}",
+        )
+        await self.session.commit()
         return FileResponse(
             path=target,
             filename=_download_name(report.id, report.type, report_format),

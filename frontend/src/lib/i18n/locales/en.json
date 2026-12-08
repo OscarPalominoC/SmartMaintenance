@@ -328,12 +328,27 @@
       "action": "Action",
       "module": "Module",
       "ipAddress": "IP Address",
-      "status": "Status"
+      "status": "Status",
+      "event": "# Event",
+      "recordId": "Record ID",
+      "details": "Details"
     },
     "tabs": {
       "overview": "Overview",
       "auditLog": "Audit Log",
       "userPermissions": "User Permissions"
+    },
+    "actions": {
+      "INSERT": "Created",
+      "UPDATE": "Updated",
+      "DELETE": "Deleted",
+      "LOGIN": "Sign-in",
+      "LOGOUT": "Sign-out",
+      "DOWNLOAD": "Report download",
+      "PERMISSION_CHANGE": "Permission change",
+      "DEACTIVATE": "User deactivation",
+      "REACTIVATE": "User reactivation",
+      "STATUS_CHANGE": "Work order status change"
     }
   },
   "settings": {

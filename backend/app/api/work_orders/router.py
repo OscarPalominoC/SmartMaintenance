@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep, require_permission
+from app.core.dependencies import ClientIP, CurrentUser, SessionDep, require_permission
 from app.schemas import (
     ActivityCreate,
     ActivityRead,
@@ -78,11 +78,12 @@ async def update_work_order(
     payload: WorkOrderUpdate,
     actor: CurrentUser,
     session: SessionDep,
+    ip: ClientIP,
 ) -> WorkOrderRead:
     """
     Update work order fields, assign technician, or change lifecycle status (WORK_ORDERS.write required).
     """
-    return await WorkOrderService(session).update(order_id, payload, actor)
+    return await WorkOrderService(session).update(order_id, payload, actor, ip)
 
 
 # --- Checklist Activities ---

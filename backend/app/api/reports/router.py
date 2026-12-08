@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import FileResponse
 
-from app.core.dependencies import CurrentUser, SessionDep, require_permission
+from app.core.dependencies import ClientIP, CurrentUser, SessionDep, require_permission
 from app.schemas import DashboardStats, ReportCreate, ReportPreviewResponse, ReportRead
 from app.services.reports import ReportService
 
@@ -90,9 +90,9 @@ async def get_dashboard_stats(
 
 @router.get("/{report_id}/download", response_class=FileResponse, dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def download_report(
-    report_id: int, actor: CurrentUser, session: SessionDep
+    report_id: int, actor: CurrentUser, session: SessionDep, ip: ClientIP
 ) -> FileResponse:
     """
-    Download the generated report file.
+    Download the generated report file (audited).
     """
-    return await ReportService(session).download_report(report_id, actor)
+    return await ReportService(session).download_report(report_id, actor, ip)

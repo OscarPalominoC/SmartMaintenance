@@ -50,7 +50,9 @@ class UserService:
             user.permissions = await role_repo.get_user_permissions(user.id)
         return user
 
-    async def create_user(self, payload: UserCreate, actor: User) -> User:
+    async def create_user(
+        self, payload: UserCreate, actor: User, ip: str | None = None
+    ) -> User:
         """
         Create a new user within the actor's tenant company.
 
@@ -82,7 +84,10 @@ class UserService:
         user = await self.users.refresh(user)
 
         # Handle role assignment
+        from app.enums import AuditAction
         from app.repositories.roles import RoleRepository
+        from app.services.audit import AuditService
+
         roles_repo = RoleRepository(self.session)
         target_role_ids = list(payload.role_ids or [])
         if payload.role_id and payload.role_id not in target_role_ids:
@@ -97,10 +102,12 @@ class UserService:
                         detail=f"Role {r_id} does not belong to this company",
                     )
             await roles_repo.set_user_roles(user.id, target_role_ids)
+            # Granting roles at creation is a permission change too (C-08).
+            await AuditService(self.session).record(
+                actor, "usuarios", user.id, AuditAction.PERMISSION_CHANGE, ip=ip,
+                details=f"roles: [] -> {sorted(set(target_role_ids))}",
+            )
             await self.session.commit()
-
-        from app.enums import AuditAction
-        from app.services.audit import AuditService
 
         await AuditService(self.session).log_event(
             user_id=actor.id,
@@ -144,7 +151,9 @@ class UserService:
             )
         return await self._attach_roles(user)
 
-    async def update_user(self, user_id: int, payload: UserUpdate, actor: User) -> User:
+    async def update_user(
+        self, user_id: int, payload: UserUpdate, actor: User, ip: str | None = None
+    ) -> User:
         """
         Update user profile attributes.
 
@@ -189,19 +198,35 @@ class UserService:
                         detail=f"Role {r_id} does not belong to this company",
                     )
 
+        from app.enums import AuditAction
+        from app.services.audit import AuditService
+
+        audit = AuditService(self.session)
+        was_active = user.active
         for field, value in dump.items():
             setattr(user, field, value)
-        await self.users.save()
+        if was_active and user.active is False:
+            await audit.record(actor, "usuarios", user.id, AuditAction.DEACTIVATE, ip=ip)
+        elif not was_active and user.active is True:
+            # Reactivation gives every permission back: as sensitive as deactivation.
+            await audit.record(actor, "usuarios", user.id, AuditAction.REACTIVATE, ip=ip)
         if target_role_ids is not None:
+            previous_role_ids = sorted(await roles_repo.get_user_role_ids(user.id))
             await roles_repo.set_user_roles(user.id, target_role_ids)
-            await self.session.commit()
+            if previous_role_ids != sorted(set(target_role_ids)):
+                await audit.record(
+                    actor, "usuarios", user.id, AuditAction.PERMISSION_CHANGE, ip=ip,
+                    details=f"roles: {previous_role_ids} -> {sorted(set(target_role_ids))}",
+                )
+        # The change and its audit entries are committed together (C-08).
+        await self.users.save()
         if dump.get("active") is False:
             await self._end_sessions(user.id)
 
         user = await self.users.refresh(user)
         return await self._attach_roles(user)
 
-    async def delete_user(self, user_id: int, actor: User) -> None:
+    async def delete_user(self, user_id: int, actor: User, ip: str | None = None) -> None:
         """
         Deactivate or remove user.
 
@@ -217,11 +242,20 @@ class UserService:
             )
         from app.repositories.revoked_tokens import RevokedTokenRepository
 
+        from app.enums import AuditAction
+        from app.services.audit import AuditService
+
+        # The row disappears: keep who it was in the entry (C-08).
+        await AuditService(self.session).record(
+            actor, "usuarios", user.id, AuditAction.DELETE, ip=ip, details=f"deleted user {user.email}"
+        )
         await RevokedTokenRepository(self.session).delete_for_user(user.id)
         await self.users.delete(user)
         await self.users.save()
 
-    async def deactivate_user(self, user_id: int, actor: User) -> User:
+    async def deactivate_user(
+        self, user_id: int, actor: User, ip: str | None = None
+    ) -> User:
         """Deactivate a user account."""
         user = await self.get_user(user_id, actor)
         if user.is_owner:
@@ -234,6 +268,13 @@ class UserService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="You cannot deactivate your own account",
+            )
+        if user.active:
+            from app.enums import AuditAction
+            from app.services.audit import AuditService
+
+            await AuditService(self.session).record(
+                actor, "usuarios", user.id, AuditAction.DEACTIVATE, ip=ip
             )
         user.active = False
         await self.users.save()

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { auditApi } from '../../lib/api/services';
-import { AuditLog } from '../../types/domain';
+import { AuditAction, AuditLog } from '../../types/domain';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -9,6 +9,20 @@ import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackSta
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDateTime } from '../../lib/utils/formatters';
 import { ShieldCheck, Download, Search } from 'lucide-react';
+
+type BadgeVariant = 'success' | 'warning' | 'info' | 'danger';
+
+// Sensitive actions (C-08) stand out from routine data changes.
+const ACTION_VARIANT: Partial<Record<AuditAction, BadgeVariant>> = {
+  INSERT: 'success',
+  UPDATE: 'warning',
+  DELETE: 'danger',
+  PERMISSION_CHANGE: 'danger',
+  DEACTIVATE: 'danger',
+  REACTIVATE: 'danger',
+  DOWNLOAD: 'warning',
+  STATUS_CHANGE: 'warning',
+};
 
 export const AuditPage: React.FC = () => {
   const { t } = useTranslation();
@@ -35,11 +49,14 @@ export const AuditPage: React.FC = () => {
     loadLogs();
   }, [loadLogs]);
 
-  const filteredLogs = logs.filter(
-    (l) =>
-      l.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      l.table_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (l.ip && l.ip.includes(searchTerm))
+  const actionLabel = (action: AuditAction | null) =>
+    action ? t(`audit.actions.${action}`, { defaultValue: action }) : '—';
+
+  const term = searchTerm.trim().toLowerCase();
+  const filteredLogs = logs.filter((l) =>
+    [l.action, actionLabel(l.action), l.table_name, l.details, l.ip].some(
+      (value) => !!value && value.toLowerCase().includes(term),
+    ),
   );
 
   return (
@@ -86,10 +103,11 @@ export const AuditPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-surface-container-low dark:bg-slate-900 border-b border-border-light text-secondary font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4"># Event</th>
+                  <th className="py-3 px-4">{t('audit.table.event')}</th>
                   <th className="py-3 px-4">{t('audit.table.action')}</th>
                   <th className="py-3 px-4">{t('audit.table.module')}</th>
-                  <th className="py-3 px-4">Record ID</th>
+                  <th className="py-3 px-4">{t('audit.table.recordId')}</th>
+                  <th className="py-3 px-4">{t('audit.table.details')}</th>
                   <th className="py-3 px-4">{t('audit.table.ipAddress')}</th>
                   <th className="py-3 px-4">{t('audit.table.timestamp')}</th>
                 </tr>
@@ -99,17 +117,14 @@ export const AuditPage: React.FC = () => {
                   <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                     <td className="py-3 px-4 font-mono text-primary font-bold">#{l.id}</td>
                     <td className="py-3 px-4">
-                      <Badge
-                        variant={
-                          l.action === 'INSERT' ? 'success' : l.action === 'UPDATE' ? 'warning' : 'info'
-                        }
-                      >
-                        {l.action}
+                      <Badge variant={(l.action && ACTION_VARIANT[l.action]) || 'info'}>
+                        {actionLabel(l.action)}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 font-medium text-on-surface dark:text-white">{l.table_name}</td>
-                    <td className="py-3 px-4 font-mono text-secondary">{l.record_id || '—'}</td>
-                    <td className="py-3 px-4 font-mono text-secondary">{l.ip || '127.0.0.1'}</td>
+                    <td className="py-3 px-4 font-medium text-on-surface dark:text-white">{l.table_name || '—'}</td>
+                    <td className="py-3 px-4 font-mono text-secondary">{l.record_id ?? '—'}</td>
+                    <td className="py-3 px-4 text-secondary break-words max-w-xs">{l.details || '—'}</td>
+                    <td className="py-3 px-4 font-mono text-secondary">{l.ip || '—'}</td>
                     <td className="py-3 px-4 text-secondary">{formatDateTime(l.created_at)}</td>
                   </tr>
                 ))}

@@ -1,0 +1,111 @@
+/**
+ * C-08: the audit log shows the sensitive-action events with translated labels,
+ * their context and the real IP (never an invented one).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import React from 'react';
+import { BrowserRouter } from 'react-router-dom';
+import i18n from '../lib/i18n';
+import { ToastProvider } from '../app/providers/ToastProvider';
+import { AuditPage } from '../features/audit/AuditPage';
+import { auditApi } from '../lib/api/services';
+import type { AuditLog } from '../types/domain';
+import es from '../lib/i18n/locales/es.json';
+import en from '../lib/i18n/locales/en.json';
+
+const NEW_ACTIONS = ['DOWNLOAD', 'PERMISSION_CHANGE', 'DEACTIVATE', 'REACTIVATE', 'STATUS_CHANGE'] as const;
+
+const LOGS: AuditLog[] = [
+  { id: 1, user_id: 2, table_name: 'reportes', record_id: 7, action: 'DOWNLOAD', ip: '10.0.0.5', details: 'MAINTENANCE_REPORT PDF', created_at: '2026-12-01T10:00:00Z' },
+  { id: 2, user_id: 2, table_name: 'roles', record_id: 3, action: 'PERMISSION_CHANGE', ip: '10.0.0.5', details: 'added: [4]; removed: []', created_at: '2026-12-01T10:01:00Z' },
+  { id: 3, user_id: 2, table_name: 'usuarios', record_id: 9, action: 'DEACTIVATE', ip: null, details: null, created_at: '2026-12-01T10:02:00Z' },
+  { id: 4, user_id: 2, table_name: 'ordenes_trabajo', record_id: 5, action: 'STATUS_CHANGE', ip: '10.0.0.6', details: 'OPEN -> ASSIGNED', created_at: '2026-12-01T10:03:00Z' },
+];
+
+const renderPage = () =>
+  render(
+    <ToastProvider>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AuditPage />
+      </BrowserRouter>
+    </ToastProvider>,
+  );
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('C-08: audit log events', () => {
+  it('has a translated label for every new event in es and en', () => {
+    for (const locale of [es, en] as unknown as Array<{ audit: { actions: Record<string, string> } }>) {
+      for (const action of NEW_ACTIONS) {
+        expect(locale.audit.actions[action]).toBeTruthy();
+      }
+    }
+  });
+
+  it('shows each event with its label, context and real IP', async () => {
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    renderPage();
+    for (const log of LOGS) {
+      const row = (await screen.findByText(`#${log.id}`)).closest('tr') as HTMLElement;
+      expect(within(row).getByText(i18n.t(`audit.actions.${log.action}`))).toBeInTheDocument();
+      if (log.details) expect(within(row).getByText(log.details)).toBeInTheDocument();
+    }
+  });
+
+  it('never invents an IP address for an entry without one', async () => {
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    renderPage();
+    const row = (await screen.findByText('#3')).closest('tr') as HTMLElement;
+    expect(within(row).queryByText('127.0.0.1')).not.toBeInTheDocument();
+  });
+
+  it('without a search term every entry is listed, even one with no fields', async () => {
+    const blank: AuditLog = { id: 9, user_id: null, table_name: null, record_id: null, action: null, ip: null, details: null, created_at: '2026-12-01T09:00:00Z' };
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue([...LOGS, blank]);
+    renderPage();
+    expect(await screen.findByText('#9')).toBeInTheDocument();
+  });
+
+  it('search also matches the translated label and the context', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    renderPage();
+    await screen.findByText('#4');
+    await userEvent.type(screen.getByPlaceholderText(i18n.t('audit.searchPlaceholder')), 'ASSIGNED');
+    expect(screen.getByText('#4')).toBeInTheDocument();
+    expect(screen.queryByText('#1')).not.toBeInTheDocument();
+  });
+});
+
+describe('C-08: executive audit dashboard', () => {
+  const metrics = {
+    total_equipment: 0, active_equipment: 0, open_work_orders: 0, in_progress_work_orders: 0,
+    completed_work_orders: 0, open_incidents: 0, overdue_maintenances: 0,
+  } as unknown as import('../types/domain').DashboardMetrics;
+
+  const renderDashboard = async () => {
+    const { ExecutiveAuditDashboard } = await import('../features/dashboard/ExecutiveAuditDashboard');
+    return render(
+      <ToastProvider>
+        <ExecutiveAuditDashboard metrics={metrics} equipments={[]} workOrders={[]} onNavigate={() => undefined} />
+      </ToastProvider>,
+    );
+  };
+
+  it('shows the translated label of each event, not the raw code', async () => {
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue([LOGS[1]]);
+    await renderDashboard();
+    expect(await screen.findByText(i18n.t('audit.actions.PERMISSION_CHANGE'))).toBeInTheDocument();
+    expect(screen.queryByText('PERMISSION_CHANGE')).not.toBeInTheDocument();
+  });
+
+  it('never invents audit entries when the log is empty', async () => {
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue([]);
+    await renderDashboard();
+    expect(await screen.findByText(i18n.t('common.noData'))).toBeInTheDocument();
+    expect(screen.queryByText(/OT #1 finalizada/)).not.toBeInTheDocument();
+  });
+});

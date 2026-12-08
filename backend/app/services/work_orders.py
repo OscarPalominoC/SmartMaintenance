@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import EquipmentStatus, WorkOrderStatus
+from app.enums import AuditAction, EquipmentStatus, WorkOrderStatus
 from app.models import DigitalSignature, Evidence, User, WorkOrder, WorkOrderActivity
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.users import UserRepository
@@ -161,7 +161,7 @@ class WorkOrderService:
         return order
 
     async def update(
-        self, order_id: int, payload: WorkOrderUpdate, actor: User
+        self, order_id: int, payload: WorkOrderUpdate, actor: User, ip: str | None = None
     ) -> WorkOrder:
         """
         Update work order details and state transitions.
@@ -175,6 +175,7 @@ class WorkOrderService:
             Updated WorkOrder entity.
         """
         order = await self.get(order_id, actor)
+        previous_status = order.status
 
         if payload.technician_id:
             await self._validate_technician(payload.technician_id, actor.company_id)
@@ -190,6 +191,13 @@ class WorkOrderService:
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(order, field, value)
 
+        if order.status != previous_status:
+            from app.services.audit import AuditService
+
+            await AuditService(self.session).record(
+                actor, "ordenes_trabajo", order.id, AuditAction.STATUS_CHANGE, ip=ip,
+                details=f"{previous_status} -> {order.status}",
+            )
         await self.orders.save()
         return await self.orders.refresh(order)
 

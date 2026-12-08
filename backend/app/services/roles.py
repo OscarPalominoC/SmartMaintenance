@@ -6,9 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.enums import AuditAction
 from app.models import Permission, Role, User
 from app.repositories.roles import RoleRepository
 from app.schemas import AssignPermissionsRequest, RoleCreate, RoleUpdate
+from app.services.audit import AuditService
 
 
 class RoleService:
@@ -90,7 +92,9 @@ class RoleService:
             )
         return role
 
-    async def update_role(self, role_id: int, payload: RoleUpdate, actor: User) -> Role:
+    async def update_role(
+        self, role_id: int, payload: RoleUpdate, actor: User, ip: str | None = None
+    ) -> Role:
         """
         Update a custom role. Exclusive to company OWNER.
 
@@ -108,12 +112,20 @@ class RoleService:
                 detail="Only the company owner can update roles",
             )
         role = await self.get_role(role_id, actor)
-        for field, value in payload.model_dump(exclude_unset=True).items():
+        changes = payload.model_dump(exclude_unset=True)
+        was_active = role.active
+        for field, value in changes.items():
             setattr(role, field, value)
+        if "active" in changes and role.active != was_active:
+            # An inactive role grants nothing: toggling it changes permissions (C-08).
+            await AuditService(self.session).record(
+                actor, "roles", role.id, AuditAction.PERMISSION_CHANGE, ip=ip,
+                details=f"active: {was_active} -> {role.active}",
+            )
         await self.roles.save()
         return await self.roles.refresh(role)
 
-    async def delete_role(self, role_id: int, actor: User) -> None:
+    async def delete_role(self, role_id: int, actor: User, ip: str | None = None) -> None:
         """
         Delete a role. Exclusive to company OWNER (system roles protected).
 
@@ -132,6 +144,11 @@ class RoleService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="System roles cannot be deleted",
             )
+        # Deleting a role removes what it granted to its users (C-08).
+        await AuditService(self.session).record(
+            actor, "roles", role.id, AuditAction.PERMISSION_CHANGE, ip=ip,
+            details=f"deleted role {role.code} ({role.name})",
+        )
         await self.roles.delete(role)
         await self.roles.save()
 
@@ -150,7 +167,11 @@ class RoleService:
         return await self.roles.get_role_permissions(role_id)
 
     async def assign_permissions(
-        self, role_id: int, payload: AssignPermissionsRequest, actor: User
+        self,
+        role_id: int,
+        payload: AssignPermissionsRequest,
+        actor: User,
+        ip: str | None = None,
     ) -> Sequence[Permission]:
         """
         Assign permissions to a role. Exclusive to company OWNER.
@@ -169,6 +190,13 @@ class RoleService:
                 detail="Only the company owner can modify role permissions",
             )
         await self.get_role(role_id, actor)
+        before = {p.id for p in await self.roles.get_role_permissions(role_id)}
+        after = set(payload.permission_ids)
         await self.roles.set_role_permissions(role_id, payload.permission_ids)
+        if before != after:
+            await AuditService(self.session).record(
+                actor, "roles", role_id, AuditAction.PERMISSION_CHANGE, ip=ip,
+                details=f"added: {sorted(after - before)}; removed: {sorted(before - after)}",
+            )
         await self.roles.save()
         return await self.roles.get_role_permissions(role_id)

@@ -125,32 +125,17 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
           </h3>
           <div className="space-y-3">
             {auditLogs.length === 0 ? (
-              <div className="space-y-2.5">
-                {[
-                  { action: 'UPDATE', table: 'ordenes_trabajo', desc: 'OT #1 finalizada con firma digital por Técnico', time: 'Hace 10 min' },
-                  { action: 'INSERT', table: 'evidencias', desc: 'Fotografía de antes/después subida en OT #1', time: 'Hace 25 min' },
-                  { action: 'INSERT', table: 'incidencias', desc: 'Reporte de sobrecalentamiento en CNV-102', time: 'Hace 2 horas' },
-                ].map((item, idx) => (
-                  <div key={idx} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs flex items-center justify-between">
-                    <div>
-                      <span className="px-2 py-0.5 rounded font-mono font-semibold bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 mr-2">
-                        {item.action}
-                      </span>
-                      <span className="text-slate-800 dark:text-slate-200 font-medium">{item.desc}</span>
-                    </div>
-                    <span className="text-slate-400">{item.time}</span>
-                  </div>
-                ))}
-              </div>
+              // An audit trail never shows sample entries (C-05/C-08).
+              <p className="text-xs text-secondary">{t('common.noData')}</p>
             ) : (
               auditLogs.slice(0, 5).map(log => (
                 <div key={log.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs flex items-center justify-between">
                   <div>
                     <span className="px-2 py-0.5 rounded font-mono font-semibold bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 mr-2">
-                      {log.action}
+                      {log.action ? t(`audit.actions.${log.action}`, { defaultValue: log.action }) : '—'}
                     </span>
                     <span className="text-slate-800 dark:text-slate-200 font-medium">
-                      {log.table_name} #{log.record_id}
+                      {log.table_name || '—'}{log.record_id != null ? ` #${log.record_id}` : ''}
                     </span>
                   </div>
                   <span className="text-slate-400">{new Date(log.created_at).toLocaleTimeString()}</span>

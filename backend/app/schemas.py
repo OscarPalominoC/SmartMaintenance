@@ -145,6 +145,14 @@ class UserUpdate(BaseModel):
     role_id: int | None = None
     role_ids: list[int] | None = None
 
+    @field_validator("active")
+    @classmethod
+    def _active_not_null(cls, value: bool | None) -> bool | None:
+        """Omit ``active`` to leave it unchanged; an explicit null is invalid (NOT NULL)."""
+        if value is None:
+            raise ValueError("active must be true or false")
+        return value
+
 
 class PasswordChangeRequest(BaseModel):
     """Payload to change user password."""
@@ -221,6 +229,14 @@ class RoleUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = None
     active: bool | None = None
+
+    @field_validator("active")
+    @classmethod
+    def _active_not_null(cls, value: bool | None) -> bool | None:
+        """Omit ``active`` to leave it unchanged; an explicit null is invalid (NOT NULL)."""
+        if value is None:
+            raise ValueError("active must be true or false")
+        return value
 
 
 
@@ -758,6 +774,7 @@ class AuditLogRead(ORMModel):
     record_id: int | None
     action: AuditAction | None
     ip: str | None
+    details: str | None = None
     created_at: datetime
 
 

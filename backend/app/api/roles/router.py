@@ -4,7 +4,12 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep, require_owner, require_permission
+from app.core.dependencies import (
+    ClientIP,
+    CurrentUser,
+    SessionDep,
+    require_owner,
+)
 from app.schemas import (
     AssignPermissionsRequest,
     PermissionRead,
@@ -84,7 +89,7 @@ async def get_role(
     dependencies=[Depends(require_owner())],
 )
 async def update_role(
-    role_id: int, payload: RoleUpdate, actor: CurrentUser, session: SessionDep
+    role_id: int, payload: RoleUpdate, actor: CurrentUser, session: SessionDep, ip: ClientIP
 ) -> RoleRead:
     """
     Update role description or name (Owner only).
@@ -98,7 +103,7 @@ async def update_role(
     Returns:
         Updated RoleRead schema.
     """
-    return await RoleService(session).update_role(role_id, payload, actor)
+    return await RoleService(session).update_role(role_id, payload, actor, ip)
 
 
 @router.delete(
@@ -107,7 +112,7 @@ async def update_role(
     dependencies=[Depends(require_owner())],
 )
 async def delete_role(
-    role_id: int, actor: CurrentUser, session: SessionDep
+    role_id: int, actor: CurrentUser, session: SessionDep, ip: ClientIP
 ) -> None:
     """
     Delete custom role (system roles protected, Owner only).
@@ -117,7 +122,7 @@ async def delete_role(
         actor: Authenticated actor.
         session: Database session.
     """
-    await RoleService(session).delete_role(role_id, actor)
+    await RoleService(session).delete_role(role_id, actor, ip)
 
 
 @router.get("/{role_id}/permissions", response_model=list[PermissionRead])
@@ -150,6 +155,7 @@ async def assign_role_permissions(
     payload: AssignPermissionsRequest,
     actor: CurrentUser,
     session: SessionDep,
+    ip: ClientIP,
 ) -> Sequence[PermissionRead]:
     """
     Assign permission IDs to a role (Owner only).
@@ -163,4 +169,4 @@ async def assign_role_permissions(
     Returns:
         Updated list of PermissionRead schemas.
     """
-    return await RoleService(session).assign_permissions(role_id, payload, actor)
+    return await RoleService(session).assign_permissions(role_id, payload, actor, ip)

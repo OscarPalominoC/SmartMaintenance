@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt import InvalidTokenError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,6 +43,19 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_client_ip(request: Request) -> str | None:
+    """
+    Client address for the audit log (C-08).
+
+    Behind the reverse proxy uvicorn runs with --proxy-headers and only trusts
+    X-Forwarded-For from FORWARDED_ALLOW_IPS, so request.client is the real client.
+    """
+    return request.client.host if request.client else None
+
+
+ClientIP = Annotated[str | None, Depends(get_client_ip)]
 
 
 def require_owner() -> Callable[..., object]:

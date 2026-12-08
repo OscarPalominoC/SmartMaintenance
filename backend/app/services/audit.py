@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums import AuditAction
-from app.models import AuditLog
+from app.models import AuditLog, User
 from app.repositories.audit import AuditRepository
 
 
@@ -53,6 +53,42 @@ class AuditService:
         await self.audit.add(log_item)
         await self.audit.save()
         return await self.audit.refresh(log_item)
+
+    async def record(
+        self,
+        actor: User,
+        table_name: str,
+        record_id: int | None,
+        action: AuditAction,
+        ip: str | None = None,
+        details: str | None = None,
+    ) -> AuditLog:
+        """
+        Stage an audit entry in the caller's transaction (C-08).
+
+        Unlike ``log_event`` it does not commit: the caller commits the action and
+        its audit entry together, so neither can persist without the other.
+
+        Args:
+            actor: User performing the action (gives the tenant through the join).
+            table_name: Affected table.
+            record_id: Affected record.
+            action: Audited action.
+            ip: Client IP address.
+            details: Context of the action, stored in full (forensic data).
+
+        Returns:
+            The pending AuditLog entity.
+        """
+        entry = AuditLog(
+            user_id=actor.id,
+            table_name=table_name,
+            record_id=record_id,
+            action=action,
+            ip=ip,
+            details=details or None,
+        )
+        return await self.audit.add(entry)
 
     async def list_audit_logs(self, company_id: int, limit: int = 100) -> Sequence[AuditLog]:
         """

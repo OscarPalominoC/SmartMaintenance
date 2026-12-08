@@ -426,6 +426,8 @@ class AuditLog(Base):
         "accion", SqlEnum(AuditAction, name="accion_auditoria", schema=DATABASE_SCHEMA)
     )
     ip: Mapped[str | None] = mapped_column(String(50))
+    # Context of the action, e.g. "OPEN -> ASSIGNED" or the permission diff (C-08).
+    details: Mapped[str | None] = mapped_column("detalle", Text())
     created_at: Mapped[datetime] = mapped_column(
         "fecha", DateTime(timezone=True), server_default=func.now()
     )

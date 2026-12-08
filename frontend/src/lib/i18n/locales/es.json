@@ -328,12 +328,27 @@
       "action": "Acción",
       "module": "Módulo",
       "ipAddress": "Dirección IP",
-      "status": "Estado"
+      "status": "Estado",
+      "event": "# Evento",
+      "recordId": "ID de registro",
+      "details": "Detalle"
     },
     "tabs": {
       "overview": "Resumen",
       "auditLog": "Bitácora",
       "userPermissions": "Permisos de Usuarios"
+    },
+    "actions": {
+      "INSERT": "Creación",
+      "UPDATE": "Actualización",
+      "DELETE": "Eliminación",
+      "LOGIN": "Inicio de sesión",
+      "LOGOUT": "Cierre de sesión",
+      "DOWNLOAD": "Descarga de reporte",
+      "PERMISSION_CHANGE": "Cambio de permisos",
+      "DEACTIVATE": "Desactivación de usuario",
+      "REACTIVATE": "Reactivación de usuario",
+      "STATUS_CHANGE": "Cambio de estado de OT"
     }
   },
   "settings": {
