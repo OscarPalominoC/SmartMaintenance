@@ -3,7 +3,7 @@
 [![FastAPI](https://img.shields.io/badge/Framework-FastAPI%200.115+-009688.svg)]()
 [![Python](https://img.shields.io/badge/Python-3.13+-3776AB.svg)]()
 [![SQLAlchemy](https://img.shields.io/badge/ORM-SQLAlchemy%202.0%20Async-D71F00.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-41%2F41%20Passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-529%20Passing-success.svg)]()
 
 Backend asíncrono multi-empresa de alto rendimiento para **SmartMaintenance Lite**, construido con **FastAPI**, **SQLAlchemy 2.0 Async**, **PostgreSQL 17** y autenticación **JWT** con control de acceso basado en roles (**RBAC**).
 
@@ -162,13 +162,18 @@ La documentación interactiva estará disponible en:
 | Variable | Tipo | Descripción | Ejemplo |
 | :--- | :--- | :--- | :--- |
 | `DATABASE_URL` | `str` | Cadena de conexión async a PostgreSQL o SQLite | `postgresql+asyncpg://postgres:postgres@localhost:5432/smartmaintenance` |
-| `DATABASE_SCHEMA`| `str` | Esquema de base de datos | `public` |
-| `JWT_SECRET_KEY` | `str` | Clave secreta para firmar tokens JWT | `secret_super_seguro_produccion` |
+| `JWT_SECRET_KEY` | `str` | Clave para firmar los JWT; en `staging`/`production` se exigen 32+ caracteres y que no sea de ejemplo | `${JWT_SECRET_KEY}` |
 | `JWT_ALGORITHM` | `str` | Algoritmo criptográfico | `HS256` |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `int` | Expiración del Access Token | `60` |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | `int` | Expiración del Refresh Token | `7` |
-| `UPLOAD_DIR` | `str` | Carpeta de almacenamiento de evidencias | `uploads` |
-| `ENVIRONMENT` | `str` | Ambiente de ejecución | `development` / `production` |
+| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | `int` | Expiración del access token | `30` |
+| `JWT_REFRESH_TOKEN_EXPIRE_DAYS` | `int` | Expiración del refresh token (de un solo uso) | `7` |
+| `ENVIRONMENT` | `str` | `development`, `test`, `staging` o `production` (estos dos validan secretos y BD al arrancar) | `development` |
+| `CORS_ORIGINS` | `str` | Orígenes permitidos, separados por comas; `*` se ignora | `http://localhost:3000,http://localhost:5173` |
+| `ROOT_PATH` | `str` | Subruta detrás del proxy inverso | vacío (`/smartmaintenance` en el VPS) |
+| `EXPORTS_DIR` | `path` | Reportes generados, fuera de git y de la raíz web | `exports` |
+| `EVIDENCE_DIR` | `path` | Evidencias y selfies (`<empresa>/<uuid>.webp`) | `evidence` |
+| `EVIDENCE_MAX_BYTES` | `int` | Tamaño máximo de cada foto original | `10485760` |
+| `IMAGE_MAX_SIDE` | `int` | Lado mayor de la imagen guardada, en píxeles | `1600` |
+| `WEBP_QUALITY` | `int` | Calidad WebP (1–100) | `75` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` | `str`/`int`/`bool` | Correo saliente (Gmail: `smtp.gmail.com`, 587, STARTTLS y contraseña de aplicación). `SMTP_HOST` vacío desactiva el envío | `smtp.gmail.com` |
 | `PUBLIC_APP_URL` | `str` | Dirección pública de la app, para los enlaces de los correos (recuperación de contraseña) | `https://example.com/smartmaintenance` |
 | `ALERT_EMAIL_DAILY_LIMIT` | `int` | Máximo de correos de alertas al día | `450` |
@@ -327,7 +332,13 @@ $env:PYTHONPATH="."
 - `tests/test_multi_tenant_isolation.py`: Verificación de aislamiento estricto entre diferentes tenants.
 - `tests/test_rbac_real.py`: Validación de guards de permisos y restricciones de roles.
 - `tests/test_evidence_security.py`: Protección y servicio seguro de archivos multimedia.
-- `tests/test_reports_professional.py`: Cálculos analíticos de confiabilidad y renderizado de PDF.
+- `tests/test_reports_professional.py`: Renderizado de PDF, XLSX y CSV.
+- `tests/test_kpis.py`: Fórmulas de MTTR, MTBF, disponibilidad y cumplimiento en SQL (también en PostgreSQL), índices y costo constante del dashboard.
+- `tests/test_work_order_review.py`, `tests/test_evidence_stages.py`: Revisión del cierre con firma y selfie, y evidencias de inicio y fin.
+- `tests/test_migrations.py`: Migraciones Alembic frente a los modelos (con `TEST_POSTGRES_URL`).
+- `tests/test_openapi_contract.py`: Deriva del contrato frente a `openapi-baseline.json`.
+
+Las pruebas que necesitan PostgreSQL se omiten si `TEST_POSTGRES_URL` no apunta a una base desechable. Prueba de carga: [`docs/load-test.md`](docs/load-test.md).
 
 ---
 

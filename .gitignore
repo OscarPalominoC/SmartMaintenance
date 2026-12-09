@@ -42,8 +42,11 @@ yarn.lock
 
 */screens/
 */*/screens/
-# Root-level only: backend/docs and frontend/docs must stay tracked.
-/docs/
+# Root-level only: backend/docs and frontend/docs must stay tracked. The source PDFs
+# stay out; the user manual and the data policy draft (C-26) are versioned.
+/docs/*
+!/docs/manual-usuario.md
+!/docs/politica-datos.md
 /informe.md
 /plan_de_correcciones.md
 # Local OpenAPI export (C-11); the versioned contract is backend/openapi-baseline.json.

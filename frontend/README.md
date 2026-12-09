@@ -4,9 +4,9 @@
 [![TypeScript](https://img.shields.io/badge/Language-TypeScript%205.8-3178C6.svg)]()
 [![Vite](https://img.shields.io/badge/Bundler-Vite%206-646CFF.svg)]()
 [![TailwindCSS](https://img.shields.io/badge/Styling-TailwindCSS%203-38B2AC.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-82%2F82%20Passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-422%20Passing-success.svg)]()
 
-Frontend Single Page Application (SPA) para **SmartMaintenance Lite**, desarrollado con **React 19**, **TypeScript**, **Vite**, **TailwindCSS** y **i18next**. Ofrece una experiencia de usuario fluida, reactiva, accesible y visualmente premium para la gestión integral de mantenimiento en planta.
+Frontend Single Page Application (SPA) para **SmartMaintenance Lite**, desarrollado con **React 18**, **TypeScript**, **Vite**, **TailwindCSS** y **i18next**. Ofrece una experiencia de usuario fluida, reactiva, accesible y visualmente premium para la gestión integral de mantenimiento en planta.
 
 ---
 
@@ -63,8 +63,8 @@ src/
 
 ## Stack Tecnológico
 
-- **Framework**: React 19
-- **Lenguaje**: TypeScript 5.8
+- **Framework**: React 18
+- **Lenguaje**: TypeScript 5.7
 - **Empaquetador / Dev Server**: Vite 6
 - **Enrutador**: React Router DOM v6
 - **Estilos**: TailwindCSS v3 + CSS Variables HSL + Animaciones
@@ -94,7 +94,7 @@ frontend/
 │   │   ├── auth/                   # tokenStorage.ts y usePermissions.ts
 │   │   ├── i18n/                   # i18n.ts, locales/es.json, locales/en.json
 │   │   └── utils/                  # formatters.ts, imageCompressor.ts
-│   ├── test/                       # Suites de pruebas automáticas (82 tests)
+│   ├── test/                       # Suites de pruebas automáticas (422 pruebas)
 │   ├── types/                      # domain.ts
 │   ├── index.css                   # Variables de diseño y estilos globales
 │   └── main.tsx                    # Punto de entrada React
@@ -205,11 +205,12 @@ const { canRead, canWrite, canDelete, canApprove, isOwner, user } = usePermissio
 
 ### Captura de Evidencias con Cámara y Auto-Compresión
 - Componente `CameraEvidenceCapture.tsx` con soporte para cámara web o carga desde galería.
-- Compresión automática en cliente con `imageCompressor.ts` (Canvas 2D API): reescala a máximo 1280px y optimiza en formato WebP/JPEG al 80% antes del envío HTTP.
+- De 1 a 10 fotos de inicio y de 1 a 10 de fin por OT, enviadas en una sola carga multipart. El cliente solo reduce las fotos muy grandes; el servidor las convierte a WebP sin EXIF.
+- Galería por etapa con visor modal (flechas y Escape). El técnico asignado indica que terminó solo cuando hay fotos de ambas etapas.
 
 ### Firmas Digitales de Conformidad
-- Componente `SignaturePad` para captura táctil o mediante cursor de la firma del técnico, supervisor o cliente.
-- Almacenamiento en formato base64 / PNG transparente e incrustación en el reporte formal.
+- `ReviewWorkOrderModal`: el supervisor o jefe de taller, distinto del técnico, aprueba con firma (`SignaturePad`) y selfie (`SelfieCapture`, cámara frontal) o rechaza con un motivo.
+- El propietario o un ADMIN pueden hacer un cierre excepcional, sin cámara, con justificación.
 
 ### Generador de Reportes Industriales
 - Modal `GenerateReportModal.tsx` con selección de período, selección individual o por lotes de equipos.
@@ -239,15 +240,14 @@ cd frontend
 npm run test
 ```
 
-### Suites de Prueba:
-1. `userStories.test.tsx` (34 tests): Verificación completa de Historias de Usuario HU-001 a HU-020.
-2. `dbCoverageTDD.test.tsx` (11 tests): Cobertura de perfil de empresa, fichas técnicas, checklist, firmas, dropdown de técnicos y exclusión de Owner.
-3. `helpCenter.test.tsx` (8 tests): Búsqueda, acordeón de FAQs y soporte bilingüe.
-4. `rbacNavAndGuards.test.tsx` (5 tests): Matriz interactiva de roles, navegación dinámica y pantalla 403.
-5. `reportsModal.test.tsx` (5 tests): Selección de equipos y previsualización de métricas.
-6. `settingsTranslations.test.tsx` (2 tests): Traducción completa de preferencias y perfil de empresa.
-7. `imageCompression.test.ts` (1 test): Compresión y reescalado de imágenes vía Canvas.
-8. `auth.test.ts`, `ui.test.tsx` (5 tests): Almacenamiento de tokens y componentes visuales.
+### Suites de Prueba (39 archivos, 422 pruebas). Las principales:
+- `userStories.test.tsx`, `userStoriesNew.test.tsx`: historias de usuario por rol.
+- `i18nCoverage.test.ts`: paridad es/en, cero textos fijos en JSX, toasts y atributos.
+- `noFakeSuccess.test.tsx`, `authNoDemo.test.tsx`: los errores de la API se muestran; no hay sesiones ni datos inventados.
+- `rbacNavAndGuards.test.tsx`: guardas de ruta, navegación por permisos y pantalla 403.
+- `evidenceStages.test.tsx`, `reviewWorkOrder.test.tsx`: evidencias de inicio y fin, y revisión del cierre.
+- `kpiDashboards.test.tsx`: KPIs del servidor, «—» sin datos y sin cifras inventadas.
+- `reportsModal.test.tsx`, `pagination.test.tsx`, `globalSearch.test.tsx`, `passwordRecovery.test.tsx`.
 
 ---
 
