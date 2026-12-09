@@ -34,11 +34,10 @@ export const IncidentsPage: React.FC = () => {
   const showApiError = useApiErrorToast();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [form, setForm] = useState<{ equipment_id: string; urgency: Urgency; description: string; photo: string }>({
+  const [form, setForm] = useState<{ equipment_id: string; urgency: Urgency; description: string }>({
     equipment_id: '',
     urgency: 'HIGH',
     description: '',
-    photo: '',
   });
 
   const { success } = useToast();
@@ -75,7 +74,6 @@ export const IncidentsPage: React.FC = () => {
         equipment_id: equipmentId,
         urgency: form.urgency,
         description: form.description,
-        photo: form.photo,
       });
       setIncidents((prev) => [newInc, ...prev]);
       setIsModalOpen(false);

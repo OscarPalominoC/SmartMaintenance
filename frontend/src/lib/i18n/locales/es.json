@@ -65,9 +65,7 @@
       "passwordLabel": "Contraseña",
       "passwordPlaceholder": "••••••••",
       "passwordHint": "Mínimo 8 caracteres.",
-      "termsText": "Acepto los",
-      "termsLink": "Términos de Servicio",
-      "andText": "y la",
+      "consentText": "Autorizo el tratamiento de mis datos personales según la",
       "privacyLink": "Política de Privacidad",
       "submit": "Crear Cuenta",
       "haveAccount": "¿Ya tienes una cuenta?",
@@ -1064,7 +1062,6 @@
     "reportFailure": "Reportar Falla / Anomalía",
     "severity": "Nivel de Severidad",
     "failureDesc": "Descripción del Problema",
-    "attachPhoto": "Foto del Problema",
     "sendReport": "Enviar Reporte al Taller",
     "reportStatus": "Trazabilidad de Reportes",
     "nextStop": "Próxima Parada Programada",
@@ -1078,7 +1075,6 @@
     "noRecentReports": "No hay reportes recientes para esta máquina",
     "noModel": "Sin modelo",
     "reportSent": "¡Reporte enviado al equipo de mantenimiento!",
-    "photoPlaceholder": "URL o captura de foto...",
     "failurePlaceholder": "Describa el ruido, fuga, sobrecalentamiento o falla observada en la máquina...",
     "incidentStatus": {
       "OPEN": "Reportado / recibido",
@@ -1250,7 +1246,7 @@
     "reject": "Rechazar y devolver al técnico",
     "reasonLabel": "Motivo del rechazo",
     "reasonHint": "Entre 10 y 500 caracteres. El técnico lo verá.",
-    "approveHint": "Firma y toma la selfie para habilitar la aprobación.",
+    "approveHint": "Firma, toma la selfie y autoriza su tratamiento para habilitar la aprobación.",
     "consent": "Tu selfie se guarda como prueba de la aprobación. Solo la ven el propietario, los administradores, los supervisores y los jefes de taller, y se conserva de forma indefinida.",
     "exceptionToggle": "Cierre excepcional sin cámara",
     "exceptionHelp": "Si ninguna cámara funciona, el propietario o un administrador puede cerrar la OT con su firma y una justificación. Queda resaltado en la auditoría.",
@@ -1274,7 +1270,8 @@
     "approverSelfie": "Selfie del aprobador",
     "userFallback": "Usuario #{{id}}",
     "signatureTechnician": "Firma del técnico",
-    "signatureClient": "Firma del cliente"
+    "signatureClient": "Firma del cliente",
+    "consentAccept": "Autorizo el tratamiento de mi selfie como se describe en la"
   },
   "selfie": {
     "start": "Activar cámara frontal",
@@ -1302,5 +1299,32 @@
     "clear": "Limpiar trazo",
     "hint": "Firme con el cursor o el dedo dentro del recuadro.",
     "save": "Guardar firma"
+  },
+  "privacy": {
+    "title": "Política de Privacidad",
+    "linkText": "Política de Privacidad",
+    "version": "Versión del {{date}}",
+    "intro": "SmartMaintenance Lite trata datos personales para gestionar el mantenimiento de los equipos de tu empresa. Este aviso resume cómo lo hace, conforme a la Ley 1581 de 2012.",
+    "responsible": {
+      "title": "Responsable",
+      "body": "La empresa que te registró en SmartMaintenance es la responsable de tus datos. El proveedor de la plataforma los trata por encargo suyo."
+    },
+    "data": {
+      "title": "Datos que tratamos",
+      "body": "Nombre, correo, teléfono y rol; registros de actividad con fecha y dirección IP; firmas; fotos de evidencia de los trabajos y, si apruebas cierres de órdenes de trabajo, una selfie."
+    },
+    "selfie": {
+      "title": "La selfie del aprobador (dato sensible)",
+      "body": "Al aprobar el cierre de una orden de trabajo se toma una foto de tu rostro con la cámara frontal para demostrar que la aprobación fue tuya. Es un dato sensible: solo se toma con tu autorización expresa, que es facultativa; sin ella, el propietario o un administrador pueden cerrar la orden sin selfie. Se guarda sin metadatos, solo la ven el propietario, los administradores, los supervisores y los jefes de taller, y se conserva de forma indefinida. No se usa para reconocimiento facial ni para ningún otro fin."
+    },
+    "purposes": {
+      "title": "Para qué los usamos",
+      "body": "Administrar tu cuenta y tu sesión, ejecutar y cerrar órdenes de trabajo e incidentes, enviarte correos operativos (alertas y recuperación de contraseña), auditar las acciones sensibles y generar reportes. No enviamos publicidad."
+    },
+    "rights": {
+      "title": "Tus derechos",
+      "body": "Puedes conocer, actualizar y rectificar tus datos, pedir su supresión o revocar tu autorización cuando no exista un deber legal de conservarlos, y presentar quejas ante la Superintendencia de Industria y Comercio. Para ejercerlos, escribe al administrador de tu empresa. Tus datos de contacto e idioma los actualizas en Mi perfil."
+    },
+    "back": "Volver al inicio"
   }
 }

@@ -184,7 +184,7 @@ python -m venv venv
 .\venv\Scripts\activate
 pip install -r requirements-dev.txt
 cp .env.example .env
-python -m pytest   # Validar que todos los tests pasen (540)
+python -m pytest   # Validar que todos los tests pasen (545)
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -193,7 +193,7 @@ En otra terminal:
 ```powershell
 cd frontend
 npm install
-npm run test       # Validar que los 422 tests pasen
+npm run test       # Validar que los 434 tests pasen
 npm run dev
 ```
 La aplicación web estará disponible en `http://localhost:3000` (el servidor de Vite reenvía `/api` a `http://127.0.0.1:8000`) y la documentación de la API en `http://localhost:8000/docs`.
@@ -282,7 +282,7 @@ docker compose logs -f app
 
 El proyecto sigue **Test-Driven Development (TDD)**: cada corrección se escribe primero como prueba.
 
-### Backend (540 pruebas)
+### Backend (545 pruebas)
 ```powershell
 cd backend
 $env:PYTHONPATH="."
@@ -292,7 +292,7 @@ $env:PYTHONPATH="."
 
 Las pruebas de migraciones y de KPIs en PostgreSQL se ejecutan si `TEST_POSTGRES_URL` apunta a una base desechable (su esquema se borra). El contrato se verifica con `python scripts/export_openapi.py --check`.
 
-### Frontend (422 pruebas)
+### Frontend (434 pruebas)
 ```powershell
 cd frontend
 npm run test
@@ -436,8 +436,8 @@ Corte: 09/12/2026, rama `fix/plan-correcciones` (plan de correcciones C-01 a C-2
 
 | Indicador | Estado | Detalle |
 | :--- | :--- | :--- |
-| **Pruebas Backend** | ✅ 540 pasando | `pytest`, incluidas las de PostgreSQL (migraciones y KPIs) |
-| **Pruebas Frontend** | ✅ 422 pasando | `vitest` en 39 archivos |
+| **Pruebas Backend** | ✅ 545 pasando | `pytest`, incluidas las de PostgreSQL (migraciones y KPIs) |
+| **Pruebas Frontend** | ✅ 434 pasando | `vitest` en 42 archivos |
 | **Compilación Frontend** | ✅ 0 errores | `tsc && vite build` |
 | **Contrato OpenAPI** | ✅ sin deriva | `scripts/export_openapi.py --check` contra `openapi-baseline.json` |
 | **Internacionalización** | ✅ es/en | `i18nCoverage.test.ts` vigila la paridad y los textos fijos |

@@ -342,8 +342,10 @@ async def submit_work_order(order_id: int, actor: CurrentUser, session: SessionD
     response_model=WorkOrderApprovalRead,
     dependencies=[Depends(require_permission("SIGNATURES", "approve"))],
     openapi_extra=_multipart_schema(
-        ["signature", "selfie"],
-        {"signature": _BINARY, "selfie": _BINARY, "notes": {"type": "string", "maxLength": 1000}},
+        ["signature", "selfie", "consent"],
+        {"signature": _BINARY, "selfie": _BINARY, "notes": {"type": "string", "maxLength": 1000},
+         "consent": {"type": "string", "enum": ["true"],
+                     "description": "The reviewer accepts the selfie processing notice (privacy notice)"}},
     ),
 )
 async def approve_work_order(
@@ -351,7 +353,9 @@ async def approve_work_order(
 ) -> WorkOrderApprovalRead:
     """
     A SUPERVISOR or WORKSHOP_MANAGER other than the technician accepts the closure with
-    the signature-pad PNG and a selfie taken now (IN_REVIEW -> COMPLETED).
+    the signature-pad PNG and a selfie taken now (IN_REVIEW -> COMPLETED). `consent=true`
+    is required: the reviewer accepted the selfie processing notice, which the audit
+    entry records with the notice version.
     """
     limit = get_settings().evidence_max_bytes
     _check_length(request, limit + _SIGNATURE_LIMIT + _FORM_OVERHEAD_BYTES, "The signature or selfie is too large")
@@ -359,8 +363,9 @@ async def approve_work_order(
         signature = await _form_file(form, "signature", _SIGNATURE_LIMIT)
         selfie = await _form_file(form, "selfie", limit)
         notes = _form_text(form, "notes", max_length=1000)
+        consent = _form_text(form, "consent", max_length=10) == "true"
     result = await WorkOrderService(session).approve(
-        order_id, signature, selfie, notes, actor, ip, request.headers.get("user-agent")
+        order_id, signature, selfie, notes, actor, ip, request.headers.get("user-agent"), consent=consent
     )
     return _approval_read(result)
 

@@ -49,8 +49,9 @@ El sistema **no** recoge geolocalización, datos de salud, datos financieros ni 
 | Alternativa sin selfie | Cierre excepcional sin cámara, con justificación, por el propietario o un ADMIN (también auditado) |
 | Trazabilidad | La aprobación queda en la auditoría con fecha, IP e identificador de petición |
 
-**Autorización:** la pantalla de aprobación muestra un aviso de tratamiento antes de tomar la selfie.
-`[POR CONFIRMAR]` Texto jurídico definitivo del aviso, enlace a esta política desde la aplicación y registro de la autorización (hoy el sistema no guarda una constancia separada de la aceptación; la aprobación auditada es la única evidencia).
+**Autorización:** antes de aprobar, el revisor marca la casilla «Autorizo el tratamiento de mi selfie como se describe en la Política de Privacidad». El enlace abre el aviso público de la aplicación (`/privacy`), y sin la casilla no se puede aprobar con selfie: el servidor exige `consent=true` (422 si falta). La constancia queda en la entrada de auditoría de la aprobación, con fecha, IP, usuario y versión del aviso aceptado (`selfie consent accepted (privacy notice 2026-12-09)`).
+El registro de una empresa también pide autorizar el tratamiento de datos personales según ese aviso.
+`[POR CONFIRMAR]` Texto jurídico definitivo del aviso (hoy `/privacy` resume este borrador) y si la constancia en la auditoría basta o se requiere un registro separado de autorizaciones.
 `[POR CONFIRMAR]` Cómo se garantiza el carácter **facultativo**: el titular que no autorice la selfie debe tener una vía (p. ej. el cierre excepcional por el propietario o un ADMIN) sin consecuencias laborales.
 
 **Retención:** decisión del responsable del producto (D-09): las selfies **se conservan indefinidamente**.

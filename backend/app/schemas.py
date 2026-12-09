@@ -740,7 +740,6 @@ class IncidentCreate(StrictModel):
     equipment_id: int
     urgency: Urgency = Urgency.MEDIUM
     description: str | None = None
-    photo: str | None = None
 
 
 class IncidentUpdate(StrictModel):
@@ -749,7 +748,6 @@ class IncidentUpdate(StrictModel):
     urgency: Urgency | None = None
     status: IncidentStatus | None = None
     description: str | None = None
-    photo: str | None = None
 
     check_not_null = not_null("urgency", "status")
 
@@ -764,7 +762,6 @@ class IncidentRead(ORMModel):
     urgency: Urgency
     status: IncidentStatus
     description: str | None
-    photo: str | None
     reported_at: datetime
     work_order_id: int | None = None
 

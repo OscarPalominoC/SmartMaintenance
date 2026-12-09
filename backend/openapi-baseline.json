@@ -1663,17 +1663,6 @@
             "title": "Equipment Id",
             "type": "integer"
           },
-          "photo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Photo"
-          },
           "urgency": {
             "$ref": "#/components/schemas/Urgency",
             "default": "MEDIUM"
@@ -1710,17 +1699,6 @@
           "id": {
             "title": "Id",
             "type": "integer"
-          },
-          "photo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Photo"
           },
           "reported_at": {
             "format": "date-time",
@@ -1764,7 +1742,6 @@
           "urgency",
           "status",
           "description",
-          "photo",
           "reported_at"
         ],
         "title": "IncidentRead",
@@ -1794,17 +1771,6 @@
               }
             ],
             "title": "Description"
-          },
-          "photo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Photo"
           },
           "status": {
             "anyOf": [
@@ -10370,7 +10336,7 @@
     },
     "/api/v1/work-orders/{order_id}/approve": {
       "post": {
-        "description": "A SUPERVISOR or WORKSHOP_MANAGER other than the technician accepts the closure with\nthe signature-pad PNG and a selfie taken now (IN_REVIEW -> COMPLETED).",
+        "description": "A SUPERVISOR or WORKSHOP_MANAGER other than the technician accepts the closure with\nthe signature-pad PNG and a selfie taken now (IN_REVIEW -> COMPLETED). `consent=true`\nis required: the reviewer accepted the selfie processing notice, which the audit\nentry records with the notice version.",
         "operationId": "approve_work_order_api_v1_work_orders__order_id__approve_post",
         "parameters": [
           {
@@ -10388,6 +10354,13 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
+                  "consent": {
+                    "description": "The reviewer accepts the selfie processing notice (privacy notice)",
+                    "enum": [
+                      "true"
+                    ],
+                    "type": "string"
+                  },
                   "notes": {
                     "maxLength": 1000,
                     "type": "string"
@@ -10403,7 +10376,8 @@
                 },
                 "required": [
                   "signature",
-                  "selfie"
+                  "selfie",
+                  "consent"
                 ],
                 "type": "object"
               }

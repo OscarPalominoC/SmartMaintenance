@@ -3,7 +3,7 @@
 [![FastAPI](https://img.shields.io/badge/Framework-FastAPI%200.115+-009688.svg)]()
 [![Python](https://img.shields.io/badge/Python-3.13+-3776AB.svg)]()
 [![SQLAlchemy](https://img.shields.io/badge/ORM-SQLAlchemy%202.0%20Async-D71F00.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-540%20Passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-545%20Passing-success.svg)]()
 
 Backend asíncrono multi-empresa de alto rendimiento para **SmartMaintenance Lite**, construido con **FastAPI**, **SQLAlchemy 2.0 Async**, **PostgreSQL 17** y autenticación **JWT** con control de acceso basado en roles (**RBAC**).
 

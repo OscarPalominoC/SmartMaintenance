@@ -66,6 +66,10 @@ _PATCH_TRANSITIONS: dict[WorkOrderStatus, frozenset[WorkOrderStatus]] = {
 }
 
 
+# Version of the privacy notice (/privacy in the app) the reviewer accepts before the selfie;
+# change it together with the notice text so the audit shows which one was accepted.
+PRIVACY_NOTICE_VERSION = "2026-12-09"
+
 # PATCH may change the technician and the dates only while the work is under way.
 _EXECUTION_STATUSES = frozenset({WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED, WorkOrderStatus.IN_PROGRESS})
 _EXECUTION_FIELDS = frozenset({"technician_id", "start_date", "completion_date"})
@@ -439,7 +443,7 @@ class WorkOrderService:
 
     async def approve(
         self, order_id: int, signature_png: bytes, selfie: bytes, notes: str | None, actor: User,
-        ip: str | None = None, user_agent: str | None = None,
+        ip: str | None = None, user_agent: str | None = None, *, consent: bool = False,
     ) -> ClosureResult:
         """
         A reviewer accepts the closure with an on-screen signature and a selfie:
@@ -453,6 +457,12 @@ class WorkOrderService:
         await self._require_reviewer(order, actor)
         if order.status != WorkOrderStatus.IN_REVIEW:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The work order is not awaiting review")
+        if not consent:
+            # The selfie is sensitive data (Ley 1581): no selfie without the reviewer's consent.
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Accept the selfie processing notice (consent=true) to approve with a selfie",
+            )
         settings = get_settings()
         if len(selfie) > settings.evidence_max_bytes:
             raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="The selfie is too large")
@@ -474,7 +484,10 @@ class WorkOrderService:
             locked = await self._locked_in_review(order)
             stored = await asyncio.to_thread(evidence_files.save, actor.company_id, image.data, subdir="selfies")
             upcoming = await self._close(locked, actor, signature, notes, ip, user_agent, selfie_path=stored)
-            await self._record_status(actor, locked, WorkOrderStatus.IN_REVIEW, ip, "approved with signature and selfie")
+            await self._record_status(
+                actor, locked, WorkOrderStatus.IN_REVIEW, ip,
+                f"approved with signature and selfie; selfie consent accepted (privacy notice {PRIVACY_NOTICE_VERSION})",
+            )
             await self.orders.save()
         except BaseException as error:
             try:

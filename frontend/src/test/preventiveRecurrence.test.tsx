@@ -133,6 +133,7 @@ describe('ReviewWorkOrderModal', () => {
     fireEvent.click(await screen.findByTestId('review-choose-approve'));
     fireEvent.click(screen.getByTestId('mock-sign'));
     fireEvent.click(screen.getByTestId('mock-selfie'));
+    fireEvent.click(screen.getByTestId('selfie-consent-checkbox'));
     fireEvent.click(screen.getByTestId('review-approve-btn'));
     expect(await screen.findByText(new RegExp(`Próximo mantenimiento programado para ${formatDate('2027-02-07')}`))).toBeInTheDocument();
     expect(onDone).toHaveBeenCalled();

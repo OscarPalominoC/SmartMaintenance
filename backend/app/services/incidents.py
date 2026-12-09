@@ -65,7 +65,6 @@ class IncidentService:
             urgency=payload.urgency,
             status=IncidentStatus.OPEN,
             description=payload.description,
-            photo=payload.photo,
         )
         await self.incidents.add(inc)
         await self.incidents.save()

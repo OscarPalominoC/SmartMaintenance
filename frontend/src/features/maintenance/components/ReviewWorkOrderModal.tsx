@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { CheckCircle2, ShieldAlert, XCircle } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
@@ -61,6 +62,7 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
   const [reviews, setReviews] = useState<WorkOrderReview[]>([]);
   const [signature, setSignature] = useState<string | null>(null);
   const [selfie, setSelfie] = useState<Blob | null>(null);
+  const [consent, setConsent] = useState(false);
   const [notes, setNotes] = useState('');
   const [reason, setReason] = useState('');
   const [justification, setJustification] = useState('');
@@ -213,6 +215,22 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
                 {t('review.consent')}
               </p>
               <SelfieCapture onCapture={setSelfie} />
+              <label className="flex items-start gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+                  data-testid="selfie-consent-checkbox"
+                />
+                <span>
+                  {t('review.consentAccept')}{' '}
+                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                    {t('privacy.linkText')}
+                  </Link>
+                  .
+                </span>
+              </label>
               {!mayException && <p className="text-[11px] text-slate-500">{t('review.noCameraHelp')}</p>}
             </div>
             <label className="block space-y-1">
@@ -225,17 +243,17 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2"
               />
             </label>
-            {!(signature && selfie) && <p className="text-amber-700 dark:text-amber-300">{t('review.approveHint')}</p>}
+            {!(signature && selfie && consent) && <p className="text-amber-700 dark:text-amber-300">{t('review.approveHint')}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setMode('summary')} disabled={busy}>
                 {t('common.cancel')}
               </Button>
               <Button
                 variant="primary"
-                disabled={!signature || !selfie || busy}
+                disabled={!signature || !selfie || !consent || busy}
                 isLoading={busy}
                 onClick={() =>
-                  signature && selfie &&
+                  signature && selfie && consent &&
                   send(() => workOrdersApi.approve(order.id, dataUrlToBlob(signature), selfie, notes), approvedMessage)
                 }
                 data-testid="review-approve-btn"

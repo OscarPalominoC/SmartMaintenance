@@ -41,7 +41,6 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
   const nextStop = selectedEqId === null ? undefined : nextByEquipment.get(selectedEqId);
   const [urgency, setUrgency] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
   const [description, setDescription] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
 
@@ -56,11 +55,9 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
         equipment_id: currentMachine.id,
         urgency,
         description,
-        photo: photoUrl || undefined,
       });
       setIsSubmitting(false);
       setDescription('');
-      setPhotoUrl('');
       setSuccessMsg(true);
       onRefresh();
       setTimeout(() => setSuccessMsg(false), 5000);
@@ -171,18 +168,6 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
                 </select>
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  {t('operator.attachPhoto')}
-                </label>
-                <input
-                  type="text"
-                  value={photoUrl}
-                  onChange={e => setPhotoUrl(e.target.value)}
-                  placeholder={t('operator.photoPlaceholder')}
-                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
-                />
-              </div>
             </div>
 
             <div>

@@ -377,10 +377,8 @@ export const RegisterPage: React.FC = () => {
               />
               <div className="ml-2 text-xs">
                 <label htmlFor="terms" className="text-on-surface-variant">
-                  {t('auth.register.termsText')}{' '}
-                  <Link to="/terms" className="text-primary hover:underline">{t('auth.register.termsLink')}</Link>
-                  {' '}{t('auth.register.andText')}{' '}
-                  <Link to="/privacy" className="text-primary hover:underline">{t('auth.register.privacyLink')}</Link>.
+                  {t('auth.register.consentText')}{' '}
+                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{t('privacy.linkText')}</Link>.
                 </label>
               </div>
             </div>

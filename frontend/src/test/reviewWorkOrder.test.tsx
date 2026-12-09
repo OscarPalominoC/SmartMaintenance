@@ -85,6 +85,8 @@ describe('ReviewWorkOrderModal', () => {
     fireEvent.click(screen.getByTestId('mock-sign'));
     expect(confirm).toBeDisabled();
     fireEvent.click(screen.getByTestId('mock-selfie'));
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByTestId('selfie-consent-checkbox'));
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     fireEvent.click(confirm);

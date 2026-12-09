@@ -87,13 +87,16 @@ class Tenant:
         return int(order["id"])
 
     def approve(self, order_id: int, role: str, *, signature: bytes | None = SIGNATURE_PNG,
-                selfie: bytes | None = None, notes: str | None = None):  # type: ignore[no-untyped-def]
+                selfie: bytes | None = None, notes: str | None = None,
+                consent: str | None = "true"):  # type: ignore[no-untyped-def]
         files = []
         if signature is not None:
             files.append(("signature", ("signature.png", signature, "image/png")))
         if selfie is not False:
             files.append(("selfie", ("selfie.jpg", selfie if selfie is not None else _image(gps=True), "image/jpeg")))
         data = {"notes": notes} if notes else {}
+        if consent is not None:
+            data["consent"] = consent
         return self.client.post(f"/api/v1/work-orders/{order_id}/approve", headers=self.h[role] if role != "OWNER" else self.owner,
                                 data=data, files=files)
 
@@ -386,3 +389,26 @@ def test_evidence_files_are_read_off_the_event_loop(monkeypatch: pytest.MonkeyPa
         res = client.get(f"/api/v1/evidences/{evidences[0]['id']}/file", headers=t.owner)
         assert res.status_code == 200, res.text
     assert threads and all(name != loop_thread for name in threads)
+
+
+@pytest.mark.parametrize("consent", [None, "false", "yes"])
+def test_approval_needs_the_reviewers_consent_to_the_selfie(consent: str | None) -> None:
+    """Final review: the selfie notice was only shown; now accepting it is required and recorded."""
+    with TestClient(app) as client:
+        t = Tenant(client)
+        order_id = t.order()
+        res = t.approve(order_id, "SUPERVISOR", consent=consent)
+        assert res.status_code == 422, res.text
+        assert t.status(order_id) == "IN_REVIEW"
+
+
+def test_the_selfie_consent_is_recorded_with_the_notice_version() -> None:
+    from app.services.work_orders import PRIVACY_NOTICE_VERSION
+
+    with TestClient(app) as client:
+        t = Tenant(client)
+        order_id = t.order()
+        assert t.approve(order_id, "SUPERVISOR").status_code == 200
+        audit = client.get("/api/v1/audit", headers=t.owner, params={"page[size]": 100}).json()["data"]
+        approval = next(a for a in audit if a["record_id"] == order_id and "approved" in (a["details"] or ""))
+        assert f"selfie consent accepted (privacy notice {PRIVACY_NOTICE_VERSION})" in approval["details"]

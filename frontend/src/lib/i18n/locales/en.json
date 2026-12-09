@@ -65,9 +65,7 @@
       "passwordLabel": "Password",
       "passwordPlaceholder": "••••••••",
       "passwordHint": "Must be at least 8 characters.",
-      "termsText": "I agree to the",
-      "termsLink": "Terms of Service",
-      "andText": "and",
+      "consentText": "I authorize the processing of my personal data under the",
       "privacyLink": "Privacy Policy",
       "submit": "Create Account",
       "haveAccount": "Already have an account?",
@@ -1064,7 +1062,6 @@
     "reportFailure": "Report Failure / Anomaly",
     "severity": "Severity Level",
     "failureDesc": "Issue Description",
-    "attachPhoto": "Photo of Problem",
     "sendReport": "Send Report to Workshop",
     "reportStatus": "Reports Status Timeline",
     "nextStop": "Next Scheduled Maintenance Stop",
@@ -1078,7 +1075,6 @@
     "noRecentReports": "No recent reports for this machine",
     "noModel": "No model",
     "reportSent": "Report sent to the maintenance team!",
-    "photoPlaceholder": "Photo URL or capture...",
     "failurePlaceholder": "Describe the noise, leak, overheating or failure you saw on the machine...",
     "incidentStatus": {
       "OPEN": "Reported / received",
@@ -1250,7 +1246,7 @@
     "reject": "Reject and return to the technician",
     "reasonLabel": "Reason for rejection",
     "reasonHint": "Between 10 and 500 characters. The technician will read it.",
-    "approveHint": "Sign and take the selfie to enable the approval.",
+    "approveHint": "Sign, take the selfie and authorize its processing to enable the approval.",
     "consent": "Your selfie is stored as proof of the approval. Only the owner, administrators, supervisors and workshop managers can see it, and it is kept indefinitely.",
     "exceptionToggle": "Exceptional closure without camera",
     "exceptionHelp": "If no camera works, the owner or an administrator can close the WO with their signature and a justification. It is highlighted in the audit trail.",
@@ -1274,7 +1270,8 @@
     "approverSelfie": "Approver selfie",
     "userFallback": "User #{{id}}",
     "signatureTechnician": "Technician signature",
-    "signatureClient": "Client signature"
+    "signatureClient": "Client signature",
+    "consentAccept": "I authorize the processing of my selfie as described in the"
   },
   "selfie": {
     "start": "Turn on front camera",
@@ -1302,5 +1299,32 @@
     "clear": "Clear",
     "hint": "Sign with the mouse or your finger inside the box.",
     "save": "Save signature"
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "linkText": "Privacy Policy",
+    "version": "Version of {{date}}",
+    "intro": "SmartMaintenance Lite processes personal data to manage the maintenance of your company's equipment. This notice summarizes how, under Colombian Law 1581 of 2012.",
+    "responsible": {
+      "title": "Data controller",
+      "body": "The company that registered you in SmartMaintenance controls your data. The platform provider processes it on the company's behalf."
+    },
+    "data": {
+      "title": "Data we process",
+      "body": "Name, email, phone and role; activity records with date and IP address; signatures; evidence photos of the work and, if you approve work order closures, a selfie."
+    },
+    "selfie": {
+      "title": "The approver's selfie (sensitive data)",
+      "body": "When you approve the closure of a work order, the front camera takes a photo of your face to prove the approval was yours. It is sensitive data: it is only taken with your express authorization, which is optional; without it, the owner or an administrator can close the order without a selfie. It is stored without metadata, only the owner, administrators, supervisors and workshop managers can see it, and it is kept indefinitely. It is never used for facial recognition or any other purpose."
+    },
+    "purposes": {
+      "title": "What we use it for",
+      "body": "Managing your account and session, carrying out and closing work orders and incidents, sending operational emails (alerts and password recovery), auditing sensitive actions and producing reports. We send no advertising."
+    },
+    "rights": {
+      "title": "Your rights",
+      "body": "You may access, update and correct your data, ask for its deletion or revoke your authorization when there is no legal duty to keep it, and file complaints with the Superintendence of Industry and Commerce. To exercise them, write to your company's administrator. You update your contact details and language in My profile."
+    },
+    "back": "Back to home"
   }
 }

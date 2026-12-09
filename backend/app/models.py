@@ -476,6 +476,7 @@ class Incident(Base):
         default=IncidentStatus.OPEN,
     )
     description: Mapped[str | None] = mapped_column("descripcion", Text())
+    # Legacy free-text photo URL: no longer accepted or returned by the API (final review).
     photo: Mapped[str | None] = mapped_column("foto", Text())
     reported_at: Mapped[datetime] = mapped_column(
         "fecha_reporte", DateTime(timezone=True), server_default=func.now()

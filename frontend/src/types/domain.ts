@@ -229,7 +229,6 @@ export interface Incident {
   urgency: Urgency;
   status: IncidentStatus;
   description?: string;
-  photo?: string;
   reported_at: string;
   /** Work order the incident became (C-29); set once, when it is converted. */
   work_order_id?: number | null;
@@ -650,14 +649,12 @@ export interface IncidentCreatePayload {
   equipment_id: number;
   urgency?: Urgency;
   description?: string | null;
-  photo?: string | null;
 }
 
 export interface IncidentUpdatePayload {
   urgency?: Urgency;
   status?: IncidentStatus;
   description?: string | null;
-  photo?: string | null;
 }
 
 /** One invalid field of a 422 (never the submitted value). Mirrors `ValidationIssue`. */

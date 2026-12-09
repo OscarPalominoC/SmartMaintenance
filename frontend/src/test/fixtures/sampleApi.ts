@@ -119,7 +119,6 @@ export const SAMPLE_INCIDENTS: Incident[] = [
     urgency: 'HIGH',
     status: 'OPEN',
     description: 'Sobrecalentamiento excesivo del motor con disparo térmico',
-    photo: 'data:image/png;base64,iVBORw0KGgo=',
     reported_at: '2026-08-16T19:30:00',
   },
 ] as Incident[];

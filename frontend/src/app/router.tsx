@@ -10,6 +10,7 @@ import { Forbidden403Page } from '../components/common/Forbidden403Page';
 // Features / Pages
 import { LandingPage } from '../features/landing/LandingPage';
 import { LoginPage, RegisterPage } from '../features/auth/AuthPages';
+import { PrivacyPage } from '../features/legal/PrivacyPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { EquipmentPage } from '../features/equipment/EquipmentPage';
 import { EquipmentHistoryPage } from '../features/equipment/EquipmentHistoryPage';
@@ -156,6 +157,7 @@ export const AppRouter: React.FC = () => {
       />
       {/* Not a PublicRoute: a signed-in user who opens a link must still be able to use it. */}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
 
       {/* Protected SaaS App Routes */}
       <Route

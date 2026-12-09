@@ -294,6 +294,8 @@ export const workOrdersApi = {
     body.append('signature', signature, 'signature.png');
     body.append('selfie', selfie, 'selfie.jpg');
     if (notes && notes.trim()) body.append('notes', notes.trim());
+    // The reviewer accepted the selfie processing notice in the modal; the server audits it.
+    body.append('consent', 'true');
     return apiClient<WorkOrderApproval>(`/work-orders/${orderId}/approve`, { method: 'POST', body });
   },
   reject: (orderId: number, reason: string) =>

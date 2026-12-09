@@ -14,6 +14,7 @@ Los nombres de menús y botones son los de la interfaz en español. La aplicaci�
 | Notificaciones | La campana de la barra superior. |
 | Preferencias | **Mi perfil**: datos personales, idioma, tema claro u oscuro, cambio de contraseña y el correo diario de alertas (activar o desactivar). |
 | Ayuda | **Centro de Ayuda** en el menú: artículos y preguntas frecuentes por módulo. |
+| Privacidad | La **Política de Privacidad** (`/privacy`) explica qué datos se tratan, la selfie del aprobador y tus derechos. Se enlaza desde el inicio de sesión, el registro y la aprobación de cierres. |
 
 El menú lateral solo muestra lo que tu rol puede usar. Si abres una dirección sin permiso, verás la página «Acceso denegado». Los permisos los decide el servidor: ocultar un botón no es lo que protege los datos.
 
@@ -53,7 +54,7 @@ Planifica, asigna y aprueba.
 4. **Incidentes:** revisar los reportes de los operarios y **Crear OT** desde un incidente. Esto crea la OT y cierra el incidente en un solo paso; no se puede repetir.
 5. **Revisar el cierre** de una OT en revisión, si no fuiste el técnico asignado:
    - el resumen muestra las fotos de inicio y fin y las actividades;
-   - **Aprobar y cerrar la OT**: firma en pantalla y selfie con la cámara frontal (sin opción de galería);
+   - **Aprobar y cerrar la OT**: firma en pantalla, selfie con la cámara frontal (sin opción de galería) y la casilla que autoriza el tratamiento de la selfie según la **Política de Privacidad** (enlace en el mismo diálogo). La autorización queda en la auditoría;
    - **Rechazar y devolver al técnico**: escribe el motivo, que el técnico verá.
    - Si la OT era preventiva, al aprobarla se programa sola la siguiente ocurrencia (fecha de cierre + frecuencia) y la aplicación lo avisa.
 6. **Reportes:** generar PDF, Excel o CSV (equipos, periodo y secciones) y descargar los ya generados.
@@ -110,6 +111,7 @@ Definiciones completas: [`backend/docs/kpis.md`](../backend/docs/kpis.md).
 | «Acceso denegado» o un botón que no aparece | Tu rol no tiene ese permiso; pídelo al propietario. |
 | «Indicar que terminé» deshabilitado | Faltan fotos de inicio o de fin. |
 | No puedo aprobar una OT | Solo un supervisor o jefe de taller que no sea el técnico asignado puede aprobarla. |
+| «Aprobar y cerrar la OT» deshabilitado | Falta la firma, la selfie o la casilla de autorización. |
 | La cámara no abre | Permite el acceso a la cámara en el navegador. Si no hay cámara, el propietario o un ADMIN puede hacer el cierre excepcional. |
 | La foto número 11 se rechaza | El máximo es 10 fotos por etapa. |
 | Un reporte antiguo da error al descargar | Su archivo ya no existe (reportes generados antes del 24/11/2026); genéralo de nuevo. |
