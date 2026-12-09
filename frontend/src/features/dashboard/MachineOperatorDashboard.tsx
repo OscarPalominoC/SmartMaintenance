@@ -4,7 +4,7 @@ import { Equipment, Incident } from '../../types/domain';
 import { incidentsApi } from '../../lib/api/services';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { useNextMaintenance } from './useNextMaintenance';
-import { formatDate } from '../../lib/utils/formatters';
+import { formatDate, enumLabel } from '../../lib/utils/formatters';
 import {
   Cpu,
   AlertTriangle,
@@ -119,7 +119,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
                   currentMachine.status === 'MAINTENANCE' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400' :
                   'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-400'
                 }`}>
-                  {currentMachine.status}
+                  {enumLabel(currentMachine.status)}
                 </span>
               </div>
 

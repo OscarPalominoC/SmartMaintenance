@@ -25,6 +25,7 @@ import { CameraEvidenceCapture } from '../maintenance/components/CameraEvidenceC
 import { EvidenceGallery } from '../maintenance/components/EvidenceGallery';
 import { evidenceCounts, hasStartAndEndPhotos } from '../maintenance/evidenceCounts';
 import { useDirty } from '../../lib/ui/useDirty';
+import { enumLabel } from '../../lib/utils/formatters';
 
 interface TechnicianDashboardProps {
   workOrders: WorkOrder[];
@@ -275,7 +276,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                           wo.status === 'COMPLETED' ? 'bg-slate-100 text-slate-800 dark:bg-slate-800' :
                           'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
                         }`}>
-                          {wo.status}
+                          {enumLabel(wo.status)}
                         </span>
                         <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
                           Prioridad: {wo.priority}

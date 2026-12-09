@@ -410,7 +410,8 @@
       "title": "Firmas de conformidad registradas",
       "sign": "Firmar en Pantalla",
       "empty": "No hay firmas capturadas aún.",
-      "validated": "Firma digital validada"
+      "validated": "Firma digital validada",
+      "imageAlt": "Firma"
     }
   },
   "alerts": {
@@ -889,7 +890,10 @@
       "LOW": "Baja",
       "MEDIUM": "Media",
       "HIGH": "Alta",
-      "CRITICAL": "Crítica"
+      "CRITICAL": "Crítica",
+      "TECHNICIAN": "Técnico",
+      "SUPERVISOR": "Supervisor",
+      "CLIENT": "Cliente"
     },
     "search": "Buscar",
     "quickAdd": "Agregar Rápido",

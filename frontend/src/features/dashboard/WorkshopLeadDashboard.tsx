@@ -1,7 +1,7 @@
 import React, { useCallback, useState, useEffect } from 'react';
 import { ErrorState } from '../../components/ui/FeedbackStates';
 import { useTranslation } from 'react-i18next';
-import { formatNumber } from '../../lib/utils/formatters';
+import { formatNumber, enumLabel } from '../../lib/utils/formatters';
 import { WorkOrder, User, DashboardMetrics } from '../../types/domain';
 import { usersApi } from '../../lib/api/services';
 import {
@@ -225,7 +225,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm text-slate-900 dark:text-white">OT #{wo.id}</span>
                       <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {wo.status}
+                        {enumLabel(wo.status)}
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-1">

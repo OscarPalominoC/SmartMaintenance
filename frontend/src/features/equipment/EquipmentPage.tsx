@@ -21,6 +21,7 @@ import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/ui/usePagination';
+import { enumLabel } from '../../lib/utils/formatters';
 
 const statusStyles: Record<string, string> = {
   ACTIVE: 'bg-green-50 text-green-700 border border-green-200',
@@ -435,7 +436,7 @@ export const EquipmentPage: React.FC = () => {
                                 ? 'bg-amber-50 text-amber-700 border border-amber-200'
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             }`}>
-                            {eq.criticality}
+                            {enumLabel(eq.criticality)}
                           </span>
                         </td>
                         <td className="py-3 px-4">
@@ -519,7 +520,7 @@ export const EquipmentPage: React.FC = () => {
               <div className="pt-2 border-t border-border-light flex justify-between items-center">
                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${statusStyles[eq.status]}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${StatusDot[eq.status]}`} />
-                  {eq.status}
+                  {enumLabel(eq.status)}
                 </span>
                 <span className="text-[10px] uppercase font-bold text-secondary">{eq.criticality}</span>
               </div>
@@ -714,7 +715,7 @@ export const EquipmentPage: React.FC = () => {
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className={`px-2 py-1 rounded text-xs font-bold ${statusStyles[selectedEq.status]}`}>
-                {selectedEq.status}
+                {enumLabel(selectedEq.status)}
               </span>
               <span className="text-xs text-secondary font-mono">{selectedEq.code}</span>
             </div>
@@ -745,7 +746,7 @@ export const EquipmentPage: React.FC = () => {
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.table.criticality')}</span>
                 <span className={`font-semibold ${selectedEq.criticality === 'HIGH' ? 'text-danger' : 'text-on-surface'}`}>
-                  {selectedEq.criticality}
+                  {enumLabel(selectedEq.criticality)}
                 </span>
               </div>
             </div>

@@ -7,7 +7,7 @@ import { DashboardMetrics, WorkOrder, Equipment, User, Incident } from '../../ty
 import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { buildStatusData, buildTrendData } from './dashboardCharts';
-import { formatNumber, formatPercent } from '../../lib/utils/formatters';
+import { formatNumber, formatPercent, enumLabel } from '../../lib/utils/formatters';
 import { ErrorState, Spinner } from '../../components/ui/FeedbackStates';
 import { Modal } from '../../components/ui/Modal';
 import {
@@ -434,12 +434,12 @@ export const DashboardPage: React.FC = () => {
                         </td>
                         <td className="py-4 px-6">
                           <span className={`px-2 py-1 rounded text-xs font-semibold ${priorityBadge(wo.priority)}`}>
-                            {wo.priority}
+                            {enumLabel(wo.priority)}
                           </span>
                         </td>
                         <td className="py-4 px-6">
                           <span className={`px-2 py-1 rounded text-xs font-semibold ${statusBadge(wo.status)}`}>
-                            {wo.status}
+                            {enumLabel(wo.status)}
                           </span>
                         </td>
                       </tr>

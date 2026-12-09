@@ -50,7 +50,7 @@ import { useToast } from '../../app/providers/ToastProvider';
 import { ReviewWorkOrderModal } from './components/ReviewWorkOrderModal';
 import { ClosureSummary } from './components/ClosureSummary';
 import { canCloseByException, canReviewOrder, isAssignedTechnician } from './reviewRules';
-import { formatDate } from '../../lib/utils/formatters';
+import { formatDate, enumLabel } from '../../lib/utils/formatters';
 import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 import { Pagination } from '../../components/ui/Pagination';
@@ -555,12 +555,12 @@ export const WorkOrdersPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${priorityColors[wo.priority] || priorityColors.Medium}`}>
-                            {wo.priority}
+                            {enumLabel(wo.priority)}
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusColors[wo.status] || 'bg-slate-100 text-slate-800'}`}>
-                            {wo.status}
+                            {enumLabel(wo.status)}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-xs text-on-surface-variant whitespace-nowrap">
@@ -673,7 +673,7 @@ export const WorkOrdersPage: React.FC = () => {
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-xs text-blue-600 dark:text-blue-400">WO-{wo.id}</span>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${priorityColors[wo.priority]}`}>
-                              {wo.priority}
+                              {enumLabel(wo.priority)}
                             </span>
                           </div>
 
@@ -920,7 +920,7 @@ export const WorkOrdersPage: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <span className={`px-2 py-1 rounded text-xs font-bold ${statusColors[selectedWo.status]}`}>
-                    {selectedWo.status}
+                    {enumLabel(selectedWo.status)}
                   </span>
                   <span className="text-xs text-secondary font-mono">ID: #{selectedWo.id}</span>
                 </div>
@@ -1057,11 +1057,11 @@ export const WorkOrdersPage: React.FC = () => {
                         signatures.map((sig) => (
                           <div key={sig.id} className="border border-border-light rounded-lg p-2.5 bg-surface text-center space-y-1">
                             <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">
-                              {sig.type}
+                              {enumLabel(sig.type)}
                             </span>
                             <div className="h-16 flex items-center justify-center border border-dashed border-border-light rounded bg-white">
                               {sig.signature.startsWith('data:image') ? (
-                                <img src={sig.signature} alt="Firma" className="max-h-14 max-w-full" />
+                                <img src={sig.signature} alt={t('workOrders.signatures.imageAlt')} className="max-h-14 max-w-full" />
                               ) : (
                                 <span className="font-mono text-[10px] text-secondary">{t('workOrders.signatures.validated')}</span>
                               )}

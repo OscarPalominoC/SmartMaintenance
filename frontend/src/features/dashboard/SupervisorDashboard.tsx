@@ -14,7 +14,7 @@ import {
   Gauge
 } from 'lucide-react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
-import { formatDate, formatNumber, formatPercent } from '../../lib/utils/formatters';
+import { formatDate, formatNumber, formatPercent, enumLabel } from '../../lib/utils/formatters';
 import { useNextMaintenance } from './useNextMaintenance';
 
 interface SupervisorDashboardProps {
@@ -235,7 +235,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
                         eq.criticality === 'MEDIUM' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400' :
                         'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300'
                       }`}>
-                        {eq.criticality}
+                        {enumLabel(eq.criticality)}
                       </span>
                     </td>
                     <td className="py-3">
@@ -244,7 +244,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
                         eq.status === 'MAINTENANCE' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400' :
                         'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-400'
                       }`}>
-                        {eq.status}
+                        {enumLabel(eq.status)}
                       </span>
                     </td>
                     <td className="py-3 text-right text-slate-600 dark:text-slate-400" data-testid={`supervisor-next-${eq.id}`}>

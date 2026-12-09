@@ -6,6 +6,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * The label of an enum code (status, priority, urgency, criticality, signature type) in
+ * the active language; an unknown code is shown as is, never a catalog key.
+ */
+export function enumLabel(value: string | null | undefined): string {
+  if (!value) return '';
+  return i18n.t(`common.status.${value}`, { defaultValue: value });
+}
+
 /** UI language -> Intl locale (C-22). Colombia for Spanish, US for English. */
 const LOCALES: Record<string, string> = { es: 'es-CO', en: 'en-US' };
 const EMPTY = '—';

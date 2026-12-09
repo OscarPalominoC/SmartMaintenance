@@ -13,7 +13,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
 import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
-import { formatDate } from '../../lib/utils/formatters';
+import { formatDate, enumLabel } from '../../lib/utils/formatters';
 import { AlertTriangle, Plus, CheckCircle2, Clock, Wrench } from 'lucide-react';
 import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
@@ -176,10 +176,10 @@ export const IncidentsPage: React.FC = () => {
                       </div>
                       <div className="flex gap-1.5">
                         <Badge variant={inc.urgency === 'HIGH' ? 'danger' : inc.urgency === 'MEDIUM' ? 'warning' : 'default'}>
-                          {inc.urgency}
+                          {enumLabel(inc.urgency)}
                         </Badge>
                         <Badge variant={inc.status === 'OPEN' ? 'danger' : 'success'}>
-                          {inc.status}
+                          {enumLabel(inc.status)}
                         </Badge>
                       </div>
                     </div>

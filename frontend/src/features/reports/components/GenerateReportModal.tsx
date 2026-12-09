@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatDate, formatNumber } from '../../../lib/utils/formatters';
+import { formatDate, formatNumber, enumLabel } from '../../../lib/utils/formatters';
 import { equipmentApi, reportsApi, companyApi } from '../../../lib/api/services';
 import { Equipment, ReportGenerateRequest, ReportPreviewData, ReportItem, Company } from '../../../types/domain';
 import { useToast } from '../../../app/providers/ToastProvider';
@@ -424,7 +424,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                               : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                           }`}
                         >
-                          {eq.criticality}
+                          {enumLabel(eq.criticality)}
                         </span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -435,7 +435,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                               : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
                           }`}
                         >
-                          {eq.status}
+                          {enumLabel(eq.status)}
                         </span>
                       </div>
                     </label>

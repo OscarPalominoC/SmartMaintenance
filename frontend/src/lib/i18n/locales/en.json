@@ -410,7 +410,8 @@
       "title": "Recorded sign-off signatures",
       "sign": "Sign on screen",
       "empty": "No signatures yet.",
-      "validated": "Digital signature validated"
+      "validated": "Digital signature validated",
+      "imageAlt": "Signature"
     }
   },
   "alerts": {
@@ -889,7 +890,10 @@
       "LOW": "Low",
       "MEDIUM": "Medium",
       "HIGH": "High",
-      "CRITICAL": "Critical"
+      "CRITICAL": "Critical",
+      "TECHNICIAN": "Technician",
+      "SUPERVISOR": "Supervisor",
+      "CLIENT": "Client"
     },
     "search": "Search",
     "quickAdd": "Quick Add",
