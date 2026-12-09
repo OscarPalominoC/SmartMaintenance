@@ -49,8 +49,8 @@ npm run build    # tsc && vite build
 
 ## Configuración
 
-- Backend: `backend/app/core/config.py` (`Settings`) lee variables de entorno o `backend/.env`: `DATABASE_URL`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`, `JWT_REFRESH_TOKEN_EXPIRE_DAYS`. Los valores por defecto son solo para desarrollo. Nunca subas `.env` ni secretos.
-- Los tests fijan `DATABASE_URL=sqlite+aiosqlite:///./test_smartmaintenance.db` en `tests/conftest.py`: todo el código de datos debe funcionar en PostgreSQL **y** en SQLite.
+- Backend: `backend/app/core/config.py` (`Settings`) lee variables de entorno o `backend/.env` (plantilla con todas las variables en `backend/.env.example`). Los valores por defecto son solo para desarrollo: con `ENVIRONMENT=production` (lo fija el compose) el arranque falla si `JWT_SECRET_KEY` es débil o de ejemplo, o si `DATABASE_URL` es el de desarrollo. Nunca subas `.env` ni secretos.
+- `tests/conftest.py` fija `ENVIRONMENT=test` y usa una BD SQLite temporal por ejecución (y directorios temporales de exportes y evidencias): todo el código de datos debe funcionar en PostgreSQL **y** en SQLite.
 - El esquema se crea en `lifespan` (`app/main.py`) con `create_all` más algunos `ALTER TABLE` ad hoc. Para cambios nuevos prefiere migraciones Alembic.
 - Frontend: la URL de la API se deriva de la `base` de Vite (`lib/api/basePath.ts`: `<base>/api/v1`); `VITE_API_URL` la sobreescribe. CORS por entorno con `CORS_ORIGINS` (por defecto `localhost:3000` y `localhost:5173`).
 - Alias TS/Vite: `@` → `frontend/src`.

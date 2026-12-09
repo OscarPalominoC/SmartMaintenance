@@ -35,6 +35,8 @@ services:
       db:
         condition: service_healthy
     environment:
+      # Production refuses to start with a weak/placeholder JWT_SECRET_KEY (C-18).
+      ENVIRONMENT: production
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartmaintenance}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-smartmaintenance}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY in .env (32+ characters)}
       ROOT_PATH: ${ROOT_PATH:-}
@@ -42,11 +44,19 @@ services:
       # Only the host (reverse proxy) reaches the app through the network gateway:
       # trust X-Forwarded-* from it alone, never from other containers.
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.28.0.1}
+      # Outgoing email (C-14); an empty SMTP_HOST disables it.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
     # Loopback only: the VPS reverse proxy (TLS) is the public entry point.
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     volumes:
       - exports_data:/app/exports
+      - evidence_data:/app/evidence
     # Hardening: read-only root filesystem, writable /tmp, no privilege escalation.
     read_only: true
     tmpfs:
@@ -64,3 +74,4 @@ networks:
 volumes:
   postgres_data:
   exports_data:
+  evidence_data:

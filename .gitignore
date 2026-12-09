@@ -4,11 +4,16 @@ bower_components/
 backend/venv/
 */.env
 .env
+.env.local
+.env.*.local
+*/.env.local
+*/.env.*.local
 !.env.example
 backend/static/
 # Local data and generated files: never versioned (C-02)
 *.db
 backend/exports/
+backend/evidence/
 .claude/
 .agents/
 

@@ -200,22 +200,27 @@ La aplicación web estará disponible en `http://localhost:5173` y la API en `ht
 
 ## Variables de Entorno
 
-### Backend (`backend/.env`)
+### Backend (`backend/.env`, plantilla en `backend/.env.example`)
 | Variable | Descripción | Valor por Defecto / Ejemplo |
 | :--- | :--- | :--- |
+| `ENVIRONMENT` | `development`, `test`, `staging` o `production`. En `staging` y `production` el arranque falla si `JWT_SECRET_KEY` falta, tiene menos de 32 caracteres o es un valor de ejemplo; si `DATABASE_URL` es el de desarrollo o no es válido; o si la contraseña de la BD tiene menos de 8 caracteres, es conocida (`postgres`, `password`…) o es de ejemplo. El `docker-compose.yml` fija siempre `production`, también en local | `development` |
 | `DATABASE_URL` | URI de conexión a la base de datos (PostgreSQL o SQLite) | `postgresql+asyncpg://postgres:postgres@localhost:5432/smartmaintenance` |
-| `DATABASE_SCHEMA` | Esquema de PostgreSQL | `public` |
-| `JWT_SECRET_KEY` | Clave secreta para firma criptográfica de tokens JWT | `cambiar_por_clave_segura_de_produccion` |
+| `JWT_SECRET_KEY` | Clave de firma de los JWT (32+ caracteres aleatorios) | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `JWT_ALGORITHM` | Algoritmo de firmado | `HS256` |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Tiempo de vida del token de acceso | `60` |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | Tiempo de vida del token de refresco | `7` |
-| `UPLOAD_DIR` | Directorio para almacenamiento de evidencias fotográficas | `uploads` |
-| `ENVIRONMENT` | Entorno de ejecución (`development`, `staging`, `production`) | `development` |
+| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Vida del token de acceso | `30` |
+| `JWT_REFRESH_TOKEN_EXPIRE_DAYS` | Vida del token de refresco | `7` |
+| `CORS_ORIGINS` | Orígenes permitidos, separados por comas (`*` se ignora) | `http://localhost:3000,http://localhost:5173` |
+| `ROOT_PATH` | Subruta detrás del proxy inverso | vacío (`/smartmaintenance` en el VPS) |
+| `EXPORTS_DIR` | Directorio de reportes generados | `exports` |
+| `EVIDENCE_DIR` | Directorio de fotos de evidencia | `evidence` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` | Correo saliente; `SMTP_HOST` vacío lo desactiva | `smtp.gmail.com`, `587` |
 
-### Frontend (`frontend/.env` o `frontend/.env.production`)
+El esquema de PostgreSQL (`smartmaintenance`) es una constante de `app/models.py`, no una variable de entorno.
+
+### Frontend (`frontend/.env.local`, plantilla en `frontend/.env.example`)
 | Variable | Descripción | Valor por Defecto / Ejemplo |
 | :--- | :--- | :--- |
-| `VITE_API_BASE_URL` | Prefijo base de la API REST | `http://localhost:8000/api/v1` |
+| `VITE_API_URL` | URL base de la API; vacía, se deriva de la `base` de Vite (`<base>/api/v1`) | vacío |
 
 ---
 

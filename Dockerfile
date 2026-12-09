@@ -34,10 +34,10 @@ WORKDIR /app
 COPY backend/requirements.txt ./
 RUN pip install -r requirements.txt
 
-# Code and SPA stay root-owned (read-only for appuser); only /app/exports is writable.
+# Code and SPA stay root-owned (read-only for appuser); only /app/exports and /app/evidence are writable.
 COPY backend/app ./app
 COPY --from=frontend-build /build/dist ./static
-RUN mkdir -p /app/exports && chown appuser:appgroup /app/exports
+RUN mkdir -p /app/exports /app/evidence && chown appuser:appgroup /app/exports /app/evidence
 
 USER appuser
 

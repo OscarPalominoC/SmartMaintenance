@@ -371,3 +371,11 @@ def test_readiness_check_times_out_on_unresponsive_database() -> None:
     ready = asyncio.run(database_is_ready(HangingSession(), timeout_seconds=0.2))  # type: ignore[arg-type]
     assert ready is False
     assert time.monotonic() - start < 5
+
+
+def test_the_test_suite_runs_in_the_test_environment() -> None:
+    """conftest pins ENVIRONMENT=test so a shell with ENVIRONMENT=staging cannot break the suite."""
+    from app.core.config import get_settings
+
+    assert get_settings().environment == "test"
+    assert not get_settings().is_production

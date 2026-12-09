@@ -5,6 +5,8 @@ import os
 import shutil
 import tempfile
 
+# Pin the environment: a shell with ENVIRONMENT=staging/production must not harden the suite.
+os.environ["ENVIRONMENT"] = "test"
 # A fresh SQLite file per test run, in its own temp directory: create_all never adds
 # columns to a table left by an older run, and two concurrent runs (e.g. a review
 # agent's pytest) must not drop each other's tables.
@@ -15,3 +17,7 @@ atexit.register(shutil.rmtree, _TEST_DB_DIR, ignore_errors=True)
 _TEST_EXPORTS_DIR = tempfile.mkdtemp(prefix="sm-test-exports-")
 os.environ["EXPORTS_DIR"] = _TEST_EXPORTS_DIR
 atexit.register(shutil.rmtree, _TEST_EXPORTS_DIR, ignore_errors=True)
+# Evidence files (C-15) likewise never land in backend/evidence.
+_TEST_EVIDENCE_DIR = tempfile.mkdtemp(prefix="sm-test-evidence-")
+os.environ["EVIDENCE_DIR"] = _TEST_EVIDENCE_DIR
+atexit.register(shutil.rmtree, _TEST_EVIDENCE_DIR, ignore_errors=True)
