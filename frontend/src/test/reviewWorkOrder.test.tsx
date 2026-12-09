@@ -14,7 +14,7 @@ import { workOrdersApi } from '../lib/api/services';
 import { ReviewWorkOrderModal } from '../features/maintenance/components/ReviewWorkOrderModal';
 import { WorkOrdersPage } from '../features/maintenance/WorkOrdersPage';
 import { TechnicianDashboard } from '../features/dashboard/TechnicianDashboard';
-import type { WorkOrder, WorkOrderEvidence, WorkOrderReview } from '../types/domain';
+import type { WorkOrder, WorkOrderApproval, WorkOrderEvidence, WorkOrderReview } from '../types/domain';
 import { mockRoleSession } from './fixtures/authSession';
 import { mockSampleApi, SAMPLE_WORK_ORDERS } from './fixtures/sampleApi';
 
@@ -72,9 +72,9 @@ afterEach(() => vi.restoreAllMocks());
 describe('ReviewWorkOrderModal', () => {
   it('approves only with signature and selfie, once', async () => {
     mockRoleSession(7, 'SUPERVISOR', REVIEWER_PERMS);
-    let release: (order: WorkOrder) => void = () => undefined;
+    let release: (order: WorkOrderApproval) => void = () => undefined;
     const approve = vi.spyOn(workOrdersApi, 'approve').mockImplementation(
-      () => new Promise<WorkOrder>((resolve) => { release = resolve; }),
+      () => new Promise<WorkOrderApproval>((resolve) => { release = resolve; }),
     );
     const onDone = vi.fn();
     renderUi(<ReviewWorkOrderModal order={inReview} onClose={vi.fn()} onDone={onDone} />);
@@ -94,7 +94,7 @@ describe('ReviewWorkOrderModal', () => {
     expect(signature).toBeInstanceOf(Blob);
     expect((signature as Blob).type).toBe('image/png');
     expect(selfie).toBeInstanceOf(Blob);
-    release({ ...inReview, status: 'COMPLETED' });
+    release({ ...inReview, status: 'COMPLETED', next_maintenance: null });
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ status: 'COMPLETED' })));
   });
 
@@ -120,7 +120,7 @@ describe('ReviewWorkOrderModal', () => {
     unmount();
 
     mockRoleSession(9, 'ADMIN', REVIEWER_PERMS);
-    const exception = vi.spyOn(workOrdersApi, 'approveException').mockResolvedValue({ ...inReview, status: 'COMPLETED' });
+    const exception = vi.spyOn(workOrdersApi, 'approveException').mockResolvedValue({ ...inReview, status: 'COMPLETED', next_maintenance: null });
     renderUi(<ReviewWorkOrderModal order={inReview} onClose={vi.fn()} onDone={vi.fn()} />);
     fireEvent.click(await screen.findByTestId('review-exception-toggle'));
     fireEvent.click(screen.getByTestId('mock-sign'));

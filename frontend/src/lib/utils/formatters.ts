@@ -5,10 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** A bare YYYY-MM-DD is a calendar day: read it in local time, not as UTC midnight. */
+const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 export function formatDate(dateString?: string | null): string {
   if (!dateString) return '—';
   try {
-    const d = new Date(dateString);
+    const day = DAY_ONLY.exec(dateString);
+    const d = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(dateString);
     if (isNaN(d.getTime())) return dateString;
     return new Intl.DateTimeFormat('es-CO', {
       year: 'numeric',

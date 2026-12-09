@@ -2,7 +2,8 @@
 
 import asyncio
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums import (
     AuditAction,
+    CalendarStatus,
     EquipmentStatus,
     EvidenceStage,
     ReviewDecision,
@@ -19,6 +21,7 @@ from app.enums import (
 from app.models import (
     DigitalSignature,
     Evidence,
+    MaintenanceCalendar,
     Notification,
     User,
     WorkOrder,
@@ -26,6 +29,7 @@ from app.models import (
     WorkOrderReview,
 )
 from app.repositories.equipment import EquipmentRepository
+from app.repositories.maintenance import MaintenanceCalendarRepository, MaintenancePlanRepository
 from app.repositories.users import UserRepository
 from app.repositories.work_orders import (
     DigitalSignatureRepository,
@@ -61,6 +65,14 @@ _PATCH_TRANSITIONS: dict[WorkOrderStatus, frozenset[WorkOrderStatus]] = {
 }
 
 
+@dataclass(frozen=True)
+class ClosureResult:
+    """An approved order and the next preventive occurrence it scheduled (C-28)."""
+
+    order: WorkOrder
+    next_maintenance: MaintenanceCalendar | None
+
+
 class WorkOrderService:
     """Business operations for work order lifecycle, activities, evidences and signatures."""
 
@@ -79,6 +91,8 @@ class WorkOrderService:
         self.reviews = WorkOrderReviewRepository(session)
         self.equipment = EquipmentRepository(session)
         self.users = UserRepository(session)
+        self.calendar = MaintenanceCalendarRepository(session)
+        self.plans = MaintenancePlanRepository(session)
 
     # --- Work Orders ---
 
@@ -147,6 +161,8 @@ class WorkOrderService:
             )
             if visible is None:  # another tenant's type (C-19)
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maintenance type not found")
+        if payload.calendar_id is not None:
+            await self._check_occurrence(payload.calendar_id, payload.equipment_id, actor.company_id)
 
         initial_status = (
             WorkOrderStatus.ASSIGNED
@@ -168,10 +184,57 @@ class WorkOrderService:
             scheduled_date=payload.scheduled_date,
             start_date=payload.start_date,
             completion_date=payload.completion_date,
+            calendar_id=payload.calendar_id,
         )
         await self.orders.add(order)
         await self.orders.save()
         return await self.orders.refresh(order)
+
+    async def _check_occurrence(self, calendar_id: int, equipment_id: int, company_id: int) -> None:
+        """A preventive occurrence of the tenant, for this equipment, pending and not taken (C-28)."""
+        if await self.calendar.get_for_company(calendar_id, company_id) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maintenance occurrence not found")
+        entry = await self.calendar.lock(calendar_id)  # serializes two orders for one occurrence
+        plan = await self.plans.get(entry.plan_id) if entry else None
+        if entry is None or plan is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maintenance occurrence not found")
+        if plan.equipment_id != equipment_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The maintenance occurrence belongs to another equipment",
+            )
+        if entry.status == CalendarStatus.COMPLETED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="The maintenance occurrence is already completed"
+            )
+        if await self.orders.has_open_for_calendar(calendar_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Another work order already executes this maintenance occurrence",
+            )
+
+    async def _complete_occurrence(self, order: WorkOrder) -> MaintenanceCalendar | None:
+        """
+        Mark the order's occurrence as done and, for an active plan, schedule the next one at
+        closing date + frequency (C-28). An existing occurrence on that day is reused.
+        """
+        if order.calendar_id is None or order.completion_date is None:
+            return None
+        entry = await self.calendar.lock(order.calendar_id)
+        if entry is None:
+            return None
+        entry.status = CalendarStatus.COMPLETED
+        plan = await self.plans.get(entry.plan_id)
+        if plan is None or not plan.active or not plan.frequency_days:
+            return None
+        next_date = order.completion_date.astimezone(UTC).date() + timedelta(days=plan.frequency_days)
+        existing = await self.calendar.find(plan.id, next_date)
+        if existing is not None:
+            return existing
+        upcoming = MaintenanceCalendar(plan_id=plan.id, scheduled_date=next_date, status=CalendarStatus.PENDING)
+        self.session.add(upcoming)
+        await self.session.flush()
+        return upcoming
 
     async def list(self, actor: User) -> Sequence[WorkOrder]:
         """
@@ -345,7 +408,7 @@ class WorkOrderService:
     async def approve(
         self, order_id: int, signature_png: bytes, selfie: bytes, notes: str | None, actor: User,
         ip: str | None = None, user_agent: str | None = None,
-    ) -> WorkOrder:
+    ) -> ClosureResult:
         """
         A reviewer accepts the closure with an on-screen signature and a selfie:
         IN_REVIEW -> COMPLETED, in one transaction (signature, selfie, review, audit).
@@ -378,7 +441,7 @@ class WorkOrderService:
         try:
             locked = await self._locked_in_review(order)
             stored = await asyncio.to_thread(evidence_files.save, actor.company_id, image.data, subdir="selfies")
-            await self._close(locked, actor, signature, notes, ip, user_agent, selfie_path=stored)
+            upcoming = await self._close(locked, actor, signature, notes, ip, user_agent, selfie_path=stored)
             await self._record_status(actor, locked, WorkOrderStatus.IN_REVIEW, ip, "approved with signature and selfie")
             await self.orders.save()
         except BaseException as error:
@@ -392,12 +455,18 @@ class WorkOrderService:
                     status_code=status.HTTP_409_CONFLICT, detail="The work order is not awaiting review"
                 ) from error
             raise
-        return await self.orders.refresh(locked)
+        return await self._closure_result(locked, upcoming)
+
+    async def _closure_result(self, order: WorkOrder, upcoming: MaintenanceCalendar | None) -> ClosureResult:
+        order = await self.orders.refresh(order)
+        if upcoming is not None:
+            upcoming = await self.calendar.refresh(upcoming)
+        return ClosureResult(order, upcoming)
 
     async def approve_exception(
         self, order_id: int, signature_png: bytes, justification: str, actor: User,
         ip: str | None = None, user_agent: str | None = None,
-    ) -> WorkOrder:
+    ) -> ClosureResult:
         """
         Closure without a selfie when no camera works: only the owner or an active ADMIN,
         with a signature and a justification, flagged in the order and the audit trail.
@@ -418,7 +487,7 @@ class WorkOrderService:
         try:
             locked = await self._locked_in_review(order)
             locked.exceptional_close = True
-            await self._close(locked, actor, signature, justification, ip, user_agent, selfie_path=None)
+            upcoming = await self._close(locked, actor, signature, justification, ip, user_agent, selfie_path=None)
             await self._record_status(
                 actor, locked, WorkOrderStatus.IN_REVIEW, ip, f"exceptional closure without selfie: {justification}",
                 action=AuditAction.EXCEPTIONAL_CLOSE,
@@ -427,13 +496,16 @@ class WorkOrderService:
         except IntegrityError as error:
             await self.session.rollback()
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The work order is not awaiting review") from error
-        return await self.orders.refresh(locked)
+        return await self._closure_result(locked, upcoming)
 
     async def _close(
         self, order: WorkOrder, actor: User, signature: str, reason: str | None,
         ip: str | None, user_agent: str | None, *, selfie_path: str | None,
-    ) -> None:
-        """Signature, COMPLETED state, review row and the technician's notification."""
+    ) -> MaintenanceCalendar | None:
+        """
+        Signature, COMPLETED state, review row, the technician's notification and the next
+        preventive occurrence, which is returned (C-28).
+        """
         self.session.add(
             DigitalSignature(
                 order_id=order.id, user_id=actor.id, type=SignatureType.SUPERVISOR, signature=signature,
@@ -450,6 +522,7 @@ class WorkOrderService:
             self._notify(order, order.technician_id, "Orden de trabajo aprobada",
                          f"La OT #{order.id} fue aprobada y quedó cerrada.", "WORK_ORDER_APPROVED")
         await self.session.flush()
+        return await self._complete_occurrence(order)
 
     async def reject(self, order_id: int, reason: str, actor: User, ip: str | None = None) -> WorkOrder:
         """A reviewer returns the work to the technician with a reason: IN_REVIEW -> IN_PROGRESS."""

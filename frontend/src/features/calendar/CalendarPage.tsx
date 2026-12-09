@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { maintenanceApi, equipmentApi } from '../../lib/api/services';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { maintenanceApi, equipmentApi, workOrdersApi } from '../../lib/api/services';
+import { usePermissions } from '../../lib/auth/usePermissions';
 import { CalendarEvent, MaintenancePlan, Equipment, MaintenanceType, CalendarStatus } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
@@ -20,6 +22,7 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
+  ClipboardList,
   Repeat
 } from 'lucide-react';
 
@@ -51,6 +54,34 @@ export const CalendarPage: React.FC = () => {
   const { success } = useToast();
   const [loadError, setLoadError] = useState(false);
   const showApiError = useApiErrorToast();
+  const navigate = useNavigate();
+  const { canWrite } = usePermissions();
+  const canCreateOrders = canWrite('WORK_ORDERS');
+  const [creatingFor, setCreatingFor] = useState<number | null>(null);
+  const creating = useRef(false);
+
+  /** C-28: the occurrence becomes a work order linked to it; approving it schedules the next. */
+  const handleCreateWorkOrder = async (ev: CalendarEvent, plan: MaintenancePlan) => {
+    if (creating.current) return;
+    creating.current = true;
+    setCreatingFor(ev.id);
+    try {
+      const order = await workOrdersApi.create({
+        equipment_id: plan.equipment_id,
+        maintenance_type_id: plan.maintenance_type_id,
+        calendar_id: ev.id,
+        scheduled_date: `${ev.scheduled_date}T12:00:00Z`,
+        description: plan.description || null,
+      });
+      success(t('calendar.workOrderCreated', { id: order.id }));
+      navigate(`/work-orders?id=${order.id}`);
+    } catch (err) {
+      showApiError(err);
+    } finally {
+      creating.current = false;
+      setCreatingFor(null);
+    }
+  };
 
   // No invented plans/events (C-05): real data, empty states or an error with retry.
   const loadData = async () => {
@@ -197,6 +228,19 @@ export const CalendarPage: React.FC = () => {
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
+                          {ev.status !== 'COMPLETED' && plan && canCreateOrders && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleCreateWorkOrder(ev, plan)}
+                              isLoading={creatingFor === ev.id}
+                              disabled={creatingFor !== null}
+                              leftIcon={<ClipboardList className="w-3.5 h-3.5" />}
+                              data-testid={`calendar-create-wo-${ev.id}`}
+                            >
+                              {t('calendar.createWorkOrder')}
+                            </Button>
+                          )}
                           {ev.status !== 'COMPLETED' && (
                             <Button
                               variant="success"

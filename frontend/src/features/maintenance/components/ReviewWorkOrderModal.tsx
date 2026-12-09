@@ -9,7 +9,14 @@ import { useApiErrorToast } from '../../../lib/api/apiErrors';
 import { useToast } from '../../../app/providers/ToastProvider';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { usePermissions } from '../../../lib/auth/usePermissions';
-import type { WorkOrder, WorkOrderActivity, WorkOrderEvidence, WorkOrderReview } from '../../../types/domain';
+import type {
+  WorkOrder,
+  WorkOrderActivity,
+  WorkOrderApproval,
+  WorkOrderEvidence,
+  WorkOrderReview,
+} from '../../../types/domain';
+import { formatDate } from '../../../lib/utils/formatters';
 import { EvidenceGallery } from './EvidenceGallery';
 import { SelfieCapture } from './SelfieCapture';
 import { canCloseByException, canReviewOrder } from '../reviewRules';
@@ -81,13 +88,13 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
   }, [order.id]);
 
   /** One request at a time, even on a double click. */
-  const send = async (request: () => Promise<WorkOrder>, message: string) => {
+  const send = async <T extends WorkOrder>(request: () => Promise<T>, message: string | ((updated: T) => string)) => {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     try {
       const updated = await request();
-      success(message);
+      success(typeof message === 'function' ? message(updated) : message);
       onDone(updated);
     } catch (err) {
       showApiError(err);
@@ -96,6 +103,12 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
       setBusy(false);
     }
   };
+
+  /** C-28: a preventive order also says when the next maintenance is. */
+  const approvedMessage = (updated: WorkOrderApproval) =>
+    updated.next_maintenance
+      ? t('review.approvedNext', { date: formatDate(updated.next_maintenance.scheduled_date) })
+      : t('review.approved');
 
   const trimmedReason = reason.trim();
   const reasonOk = trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
@@ -223,7 +236,7 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
                 isLoading={busy}
                 onClick={() =>
                   signature && selfie &&
-                  send(() => workOrdersApi.approve(order.id, dataUrlToBlob(signature), selfie, notes), t('review.approved'))
+                  send(() => workOrdersApi.approve(order.id, dataUrlToBlob(signature), selfie, notes), approvedMessage)
                 }
                 data-testid="review-approve-btn"
               >
@@ -297,7 +310,7 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
                   signature &&
                   send(
                     () => workOrdersApi.approveException(order.id, dataUrlToBlob(signature), justification.trim()),
-                    t('review.approved'),
+                    approvedMessage,
                   )
                 }
                 data-testid="review-exception-btn"

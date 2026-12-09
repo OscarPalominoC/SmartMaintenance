@@ -1,6 +1,7 @@
 """Maintenance types, plans, and calendar persistence repository."""
 
 from collections.abc import Sequence
+from datetime import date
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -141,3 +142,30 @@ class MaintenanceCalendarRepository(Repository[MaintenanceCalendar]):
             .where(Equipment.company_id == company_id)
         )
         return (await self.session.scalars(stmt)).all()
+
+    async def get_for_company(self, calendar_id: int, company_id: int) -> MaintenanceCalendar | None:
+        """An occurrence whose plan's equipment belongs to the tenant (C-28), else None."""
+        stmt = (
+            select(MaintenanceCalendar)
+            .join(MaintenancePlan, MaintenanceCalendar.plan_id == MaintenancePlan.id)
+            .join(Equipment, MaintenancePlan.equipment_id == Equipment.id)
+            .where(MaintenanceCalendar.id == calendar_id, Equipment.company_id == company_id)
+        )
+        return await self.session.scalar(stmt)
+
+    async def lock(self, calendar_id: int) -> MaintenanceCalendar | None:
+        """Re-read an occurrence holding its row lock until the transaction ends (PostgreSQL)."""
+        return await self.session.scalar(
+            select(MaintenanceCalendar)
+            .where(MaintenanceCalendar.id == calendar_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    async def find(self, plan_id: int, scheduled_date: date) -> MaintenanceCalendar | None:
+        """The plan's occurrence on that day, if any (unique pair)."""
+        return await self.session.scalar(
+            select(MaintenanceCalendar).where(
+                MaintenanceCalendar.plan_id == plan_id, MaintenanceCalendar.scheduled_date == scheduled_date
+            )
+        )

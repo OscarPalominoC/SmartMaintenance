@@ -397,3 +397,49 @@ def test_review_upgrade_keeps_completed_orders_and_logs_exceptional_closures() -
     )
     assert "EXCEPTIONAL_CLOSE" in labels
     assert _with_connection(_schema_diff) == []
+
+
+@needs_postgres
+def test_0007_merges_repeated_calendar_days_before_making_them_unique() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0006")
+
+    def repeated_days(conn: Connection) -> None:
+        s = f'"{DATABASE_SCHEMA}"'
+        conn.execute(text(f"INSERT INTO {s}.empresas (id, nombre, activo) VALUES (1, 'Plan SAS', true)"))
+        conn.execute(
+            text(
+                f"INSERT INTO {s}.equipos (id, empresa_id, codigo, nombre, estado, criticidad) "
+                "VALUES (1, 1, 'EQ-1', 'Pump', 'ACTIVE', 'LOW')"
+            )
+        )
+        conn.execute(text(f"INSERT INTO {s}.tipos_mantenimiento (id, codigo) VALUES (1, 'PREV-X')"))
+        conn.execute(
+            text(
+                f"INSERT INTO {s}.planes_mantenimiento (id, equipo_id, tipo_mantenimiento_id, frecuencia_dias, activo) "
+                "VALUES (1, 1, 1, 30, true)"
+            )
+        )
+        for day in ("2026-01-10", "2026-01-10", "2026-01-10", "2026-02-09"):
+            conn.execute(
+                text(
+                    f"INSERT INTO {s}.calendario_mantenimientos (plan_id, fecha_programada, estado) "
+                    f"VALUES (1, '{day}', 'PENDING')"
+                )
+            )
+
+    _with_connection(repeated_days)
+    command.upgrade(_alembic_config(), "head")
+    assert _with_connection(_schema_diff) == []
+    rows = _with_connection(
+        lambda conn: [
+            (r[0], str(r[1]))
+            for r in conn.execute(
+                text(
+                    f'SELECT id, fecha_programada FROM "{DATABASE_SCHEMA}".calendario_mantenimientos ORDER BY id'
+                )
+            )
+        ]
+    )
+    assert rows == [(1, "2026-01-10"), (4, "2026-02-09")]  # the oldest of each day is kept
+    command.downgrade(_alembic_config(), "0006")

@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import EvidenceStage
+from app.enums import EvidenceStage, WorkOrderStatus
 from app.models import DigitalSignature, Evidence, WorkOrder, WorkOrderActivity, WorkOrderReview
 from app.repositories.base import Repository
 
@@ -28,6 +28,15 @@ class WorkOrderRepository(Repository[WorkOrder]):
         return await self.session.scalar(
             select(WorkOrder).where(WorkOrder.id == order_id).with_for_update().execution_options(populate_existing=True)
         )
+
+    async def has_open_for_calendar(self, calendar_id: int) -> bool:
+        """Whether a non-cancelled order already executes this calendar occurrence (C-28)."""
+        found = await self.session.scalar(
+            select(WorkOrder.id)
+            .where(WorkOrder.calendar_id == calendar_id, WorkOrder.status != WorkOrderStatus.CANCELLED)
+            .limit(1)
+        )
+        return found is not None
 
     async def list_for_equipment(
         self,

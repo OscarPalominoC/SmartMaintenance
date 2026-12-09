@@ -1388,6 +1388,7 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 }
 ```
 
+- **Errores:** `409` si el plan ya tiene una ocurrencia ese día (par único `plan_id` + `scheduled_date`, C-28).
 - **Salida:** `201 Created` - Evento agendado en calendario.
 
 ```json
@@ -1464,6 +1465,7 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
     - `priority` (*Priority*, default: `MEDIUM`): `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`.
     - `description` (*string*, opcional): Descripción de los trabajos requeridos.
     - `scheduled_date` (*datetime*, formato ISO-8601, opcional): Fecha y hora programada.
+    - `calendar_id` (*integer*, opcional, C-28): ocurrencia del calendario preventivo que ejecuta la OT. Debe ser de la empresa (si no, 404) y de un plan del mismo equipo (si no, 400). Si la ocurrencia está `COMPLETED` o ya tiene otra OT no cancelada → 409. Al aprobar la OT se programa la siguiente.
 
 **Ejemplo de Solicitud:**
 ```json
@@ -1772,7 +1774,8 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 - **Quién:** un `SUPERVISOR` o `WORKSHOP_MANAGER` activo (`SIGNATURES:approve`) distinto del técnico asignado; cualquier otro (incluidos el propietario y ADMIN) → 403.
 - **Entrada (`multipart/form-data`):** `signature` (PNG del pad, máx. 512 KB), `selfie` (foto tomada en el momento, JPEG/PNG/WebP) y `notes` opcional (≤ 1000). Falta alguna o no es válida → 422 sin cambiar nada.
 - **Regla:** la OT debe estar `IN_REVIEW` (bloqueada durante la operación; otra aprobación simultánea → 409). En una transacción: firma `SUPERVISOR` con IP y user-agent, selfie WebP sin metadatos en `EVIDENCE_DIR/<company_id>/selfies/`, `COMPLETED` con `completion_date` y `closed_by`, fila en el historial de revisiones, auditoría y notificación al técnico.
-- **Salida:** `200 OK` con la OT (`status`, `closed_by`, `exceptional_close`).
+- **Recurrencia preventiva (C-28):** si la OT tiene `calendar_id`, en la misma transacción la ocurrencia pasa a `COMPLETED`. Si el plan está activo, se programa la siguiente en la fecha de cierre (UTC) + `frequency_days`, o se reutiliza la que ya exista ese día. Un plan inactivo o una OT correctiva no programan nada.
+- **Salida:** `200 OK` con la OT (`status`, `closed_by`, `exceptional_close`, `calendar_id`) y `next_maintenance`: la siguiente ocurrencia (`id`, `plan_id`, `scheduled_date`, `status`) o `null`.
 
 #### `POST /api/v1/work-orders/{order_id}/reject`
 - **Quién:** como en `approve`.
@@ -1782,7 +1785,7 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 #### `POST /api/v1/work-orders/{order_id}/approve-exception`
 - **Quién:** el propietario o un rol `ADMIN` activo; otro → 403.
 - **Entrada (`multipart/form-data`):** `signature` (PNG) y `justification` (20 a 1000 caracteres). Sin selfie: para cuando no hay cámara.
-- **Regla:** como `approve`, pero marca `exceptional_close = true` y registra la auditoría `EXCEPTIONAL_CLOSE` con la justificación.
+- **Regla:** como `approve`, pero marca `exceptional_close = true` y registra la auditoría `EXCEPTIONAL_CLOSE` con la justificación. También programa la siguiente ocurrencia preventiva y responde con `next_maintenance`.
 
 #### `GET /api/v1/work-orders/{order_id}/reviews`
 - **Salida:** historial de decisiones (`decision` `APPROVED`/`REJECTED`, `reason`, `reviewer_id`, `created_at`), del más antiguo al más reciente.

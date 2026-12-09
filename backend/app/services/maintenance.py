@@ -220,6 +220,11 @@ class MaintenanceService:
             Created MaintenanceCalendar entry.
         """
         plan = await self.get_plan(payload.plan_id, actor)
+        if await self.calendar.find(plan.id, payload.scheduled_date) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The plan already has a maintenance scheduled on that date",
+            )
         today = datetime.now(UTC).date()
         cal_status = (
             CalendarStatus.OVERDUE
@@ -232,7 +237,14 @@ class MaintenanceService:
             status=cal_status,
         )
         await self.calendar.add(item)
-        await self.calendar.save()
+        try:
+            await self.calendar.save()
+        except IntegrityError as error:  # a concurrent request took the same day
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The plan already has a maintenance scheduled on that date",
+            ) from error
         return await self.calendar.refresh(item)
 
     async def list_calendar(self, actor: User) -> Sequence[MaintenanceCalendar]:

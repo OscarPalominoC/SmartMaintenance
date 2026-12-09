@@ -290,6 +290,8 @@ class MaintenanceCalendar(Base):
     """Scheduled occurrence of a maintenance plan."""
 
     __tablename__ = "calendario_mantenimientos"
+    # One occurrence per plan and day: the automatic recurrence is idempotent (C-28).
+    __table_args__ = (UniqueConstraint("plan_id", "fecha_programada", name="uq_calendario_plan_fecha"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     plan_id: Mapped[int] = mapped_column(
         "plan_id", ForeignKey("planes_mantenimiento.id", ondelete="CASCADE")
@@ -340,6 +342,10 @@ class WorkOrder(Base, TimestampedModel):
     closed_by: Mapped[int | None] = mapped_column("cerrada_por", ForeignKey("usuarios.id"))
     exceptional_close: Mapped[bool] = mapped_column(
         "cierre_excepcional", Boolean, default=False, server_default=false()
+    )
+    # C-28: the preventive calendar occurrence this order executes, if any.
+    calendar_id: Mapped[int | None] = mapped_column(
+        "calendario_id", ForeignKey("calendario_mantenimientos.id", ondelete="SET NULL"), index=True
     )
 
 

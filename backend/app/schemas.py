@@ -538,6 +538,8 @@ class WorkOrderCreate(StrictModel):
     scheduled_date: datetime | None = None
     start_date: datetime | None = None
     completion_date: datetime | None = None
+    # C-28: the preventive occurrence it executes; approving it schedules the next one.
+    calendar_id: int | None = None
 
 
 class WorkOrderUpdate(StrictModel):
@@ -576,6 +578,13 @@ class WorkOrderRead(ORMModel):
     completion_date: datetime | None
     closed_by: int | None = None
     exceptional_close: bool = False
+    calendar_id: int | None = None
+
+
+class WorkOrderApprovalRead(WorkOrderRead):
+    """Approved order plus the next preventive occurrence it scheduled, if any (C-28)."""
+
+    next_maintenance: MaintenanceCalendarRead | None = None
 
 
 class WorkOrderRejectRequest(StrictModel):

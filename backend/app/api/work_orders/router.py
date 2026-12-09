@@ -14,15 +14,17 @@ from app.schemas import (
     ActivityRead,
     ActivityUpdate,
     EvidenceRead,
+    MaintenanceCalendarRead,
     SignatureCreate,
     SignatureRead,
+    WorkOrderApprovalRead,
     WorkOrderCreate,
     WorkOrderRead,
     WorkOrderRejectRequest,
     WorkOrderReviewRead,
     WorkOrderUpdate,
 )
-from app.services.work_orders import MAX_EVIDENCES_PER_STAGE, WorkOrderService
+from app.services.work_orders import MAX_EVIDENCES_PER_STAGE, ClosureResult, WorkOrderService
 
 router = APIRouter(prefix="/work-orders", tags=["Work Orders"])
 
@@ -327,7 +329,7 @@ async def submit_work_order(order_id: int, actor: CurrentUser, session: SessionD
 
 @router.post(
     "/{order_id}/approve",
-    response_model=WorkOrderRead,
+    response_model=WorkOrderApprovalRead,
     dependencies=[Depends(require_permission("SIGNATURES", "approve"))],
     openapi_extra=_multipart_schema(
         ["signature", "selfie"],
@@ -336,7 +338,7 @@ async def submit_work_order(order_id: int, actor: CurrentUser, session: SessionD
 )
 async def approve_work_order(
     order_id: int, request: Request, actor: CurrentUser, session: SessionDep, ip: ClientIP
-) -> WorkOrderRead:
+) -> WorkOrderApprovalRead:
     """
     A SUPERVISOR or WORKSHOP_MANAGER other than the technician accepts the closure with
     the signature-pad PNG and a selfie taken now (IN_REVIEW -> COMPLETED).
@@ -347,14 +349,15 @@ async def approve_work_order(
         signature = await _form_file(form, "signature", _SIGNATURE_LIMIT)
         selfie = await _form_file(form, "selfie", limit)
         notes = _form_text(form, "notes", max_length=1000)
-    return await WorkOrderService(session).approve(
+    result = await WorkOrderService(session).approve(
         order_id, signature, selfie, notes, actor, ip, request.headers.get("user-agent")
     )
+    return _approval_read(result)
 
 
 @router.post(
     "/{order_id}/approve-exception",
-    response_model=WorkOrderRead,
+    response_model=WorkOrderApprovalRead,
     dependencies=[Depends(require_permission("SIGNATURES", "approve"))],
     openapi_extra=_multipart_schema(
         ["signature", "justification"],
@@ -363,14 +366,23 @@ async def approve_work_order(
 )
 async def approve_work_order_exception(
     order_id: int, request: Request, actor: CurrentUser, session: SessionDep, ip: ClientIP
-) -> WorkOrderRead:
+) -> WorkOrderApprovalRead:
     """Closure without a selfie when no camera works: owner or ADMIN, with a justification."""
     _check_length(request, _SIGNATURE_LIMIT + _FORM_OVERHEAD_BYTES, "The signature is too large")
     async with request.form(max_files=1, max_fields=2) as form:
         signature = await _form_file(form, "signature", _SIGNATURE_LIMIT)
         justification = _form_text(form, "justification", min_length=20, max_length=1000) or ""
-    return await WorkOrderService(session).approve_exception(
+    result = await WorkOrderService(session).approve_exception(
         order_id, signature, justification, actor, ip, request.headers.get("user-agent")
+    )
+    return _approval_read(result)
+
+
+def _approval_read(result: ClosureResult) -> WorkOrderApprovalRead:
+    """The approved order plus the next preventive occurrence (C-28)."""
+    upcoming = result.next_maintenance
+    return WorkOrderApprovalRead.model_validate(result.order).model_copy(
+        update={"next_maintenance": MaintenanceCalendarRead.model_validate(upcoming) if upcoming else None}
     )
 
 

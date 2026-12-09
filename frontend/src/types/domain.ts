@@ -165,6 +165,13 @@ export interface WorkOrder {
   closed_by?: number | null;
   /** Closed by the owner/admin without a selfie (no camera). */
   exceptional_close?: boolean;
+  /** Preventive calendar occurrence this order executes (C-28). */
+  calendar_id?: number | null;
+}
+
+/** Approval response: the next preventive occurrence it scheduled, if any (C-28). */
+export interface WorkOrderApproval extends WorkOrder {
+  next_maintenance: CalendarEvent | null;
 }
 
 /** A closure decision kept in the work order history (C-27). */
@@ -583,6 +590,8 @@ export interface WorkOrderCreatePayload {
   scheduled_date?: string | null;
   start_date?: string | null;
   completion_date?: string | null;
+  /** Preventive occurrence it executes; approving the order schedules the next one (C-28). */
+  calendar_id?: number | null;
 }
 
 export interface WorkOrderUpdatePayload {

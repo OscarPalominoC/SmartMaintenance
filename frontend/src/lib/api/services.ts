@@ -46,6 +46,7 @@ import {
   MaintenancePlan,
   CalendarEvent,
   WorkOrder,
+  WorkOrderApproval,
   WorkOrderActivity,
   WorkOrderEvidence,
   WorkOrderReview,
@@ -262,7 +263,7 @@ export const workOrdersApi = {
     body.append('signature', signature, 'signature.png');
     body.append('selfie', selfie, 'selfie.jpg');
     if (notes && notes.trim()) body.append('notes', notes.trim());
-    return apiClient<WorkOrder>(`/work-orders/${orderId}/approve`, { method: 'POST', body });
+    return apiClient<WorkOrderApproval>(`/work-orders/${orderId}/approve`, { method: 'POST', body });
   },
   reject: (orderId: number, reason: string) =>
     apiClient<WorkOrder>(`/work-orders/${orderId}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
@@ -271,7 +272,7 @@ export const workOrdersApi = {
     const body = new FormData();
     body.append('signature', signature, 'signature.png');
     body.append('justification', justification.trim());
-    return apiClient<WorkOrder>(`/work-orders/${orderId}/approve-exception`, { method: 'POST', body });
+    return apiClient<WorkOrderApproval>(`/work-orders/${orderId}/approve-exception`, { method: 'POST', body });
   },
   getReviews: (orderId: number) => apiClient<WorkOrderReview[]>(`/work-orders/${orderId}/reviews`),
   getSelfieBlob: async (signatureId: number) => {
