@@ -271,3 +271,35 @@ def test_offline_sql_mode_is_refused() -> None:
     config.attributes["configure_logger"] = False
     with pytest.raises(RuntimeError, match="Offline"):
         command.upgrade(config, "head", sql=True)
+
+
+@needs_postgres
+def test_duplicate_companies_stop_the_upgrade_with_the_offending_values() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0001")
+
+    def two_acmes(conn: Connection) -> None:
+        schema = f'"{DATABASE_SCHEMA}"'
+        conn.execute(text(f"INSERT INTO {schema}.empresas (nombre, nit, activo) VALUES ('Acme', ' ', true)"))
+        conn.execute(text(f"INSERT INTO {schema}.empresas (nombre, nit, activo) VALUES (' ACME ', '', true)"))
+
+    _with_connection(two_acmes)
+    with pytest.raises(RuntimeError, match="acme"):
+        command.upgrade(_alembic_config(), "head")
+
+
+@needs_postgres
+def test_existing_global_types_survive_the_tenant_scoping() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0001")
+    _with_connection(
+        lambda conn: conn.execute(
+            text(f"INSERT INTO \"{DATABASE_SCHEMA}\".tipos_mantenimiento (codigo, nombre) VALUES ('PREVENTIVE', 'P')")
+        )
+    )
+    command.upgrade(_alembic_config(), "head")
+    owners = _with_connection(
+        lambda conn: [r[0] for r in conn.execute(text(f'SELECT empresa_id FROM "{DATABASE_SCHEMA}".tipos_mantenimiento'))]
+    )
+    assert owners == [None]
+    command.downgrade(_alembic_config(), "0001")  # no company types: allowed

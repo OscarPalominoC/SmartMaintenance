@@ -88,6 +88,9 @@ npm run build    # tsc && vite build
    - **Solicitud de cierre:** solo el técnico asignado pasa la OT a `IN_REVIEW`, y solo si hay fotos de inicio y de fin.
    - **Aprobación o rechazo:** solo `SUPERVISOR` o `WORKSHOP_MANAGER`, distinto del técnico asignado. Aprobar exige firma en pantalla y selfie, y deja la OT en `COMPLETED`; rechazar exige un motivo y la devuelve a `IN_PROGRESS`.
    - Nunca se llega a `COMPLETED` por `PATCH` ni desde el Kanban.
+   - **Usuarios con historial** (auditoría, incluido un LOGIN, u OT, evidencias, firmas, incidentes o reportes): no se borran (409); se desactivan.
+   - **Empresas:** nombre (sin distinguir mayúsculas) y NIT únicos. **Tipos de mantenimiento:** los globales (`company_id` nulo) y los de cada empresa; un tipo propio no puede repetir un código global.
+   - En los `*Update`, un `null` explícito en un campo NOT NULL es 422 (`not_null(...)` en `schemas.py`); para no cambiarlo, se omite.
    - **Selfies:** visibles solo para `OWNER`, `ADMIN`, `SUPERVISOR` y `WORKSHOP_MANAGER`; se conservan indefinidamente.
 4. **Nada de SQL en routers.** La lógica va en `services` y el acceso a datos en `repositories`. Los endpoints declaran `response_model` y el tipo de retorno.
 5. **i18n total:** cero textos hardcodeados en JSX. Toda clave nueva se agrega en `es.json` **y** `en.json`.

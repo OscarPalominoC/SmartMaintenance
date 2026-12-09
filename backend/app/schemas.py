@@ -1,7 +1,7 @@
 """Pydantic request and response schemas for SmartMaintenance."""
 
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -34,6 +34,32 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _reject_null(cls: type[BaseModel], value: object) -> object:
+    if value is None:
+        raise ValueError("must not be null: omit the field to leave it unchanged")
+    return value
+
+
+def not_null(*fields: str) -> Any:
+    """
+    Validator for ``*Update`` fields backed by NOT NULL columns: omitting the field
+    leaves it unchanged, an explicit null is a 422 (never a database error).
+    """
+    return field_validator(*fields, mode="before")(_reject_null)
+
+
+def _strip(cls: type[BaseModel], value: object) -> object:
+    """Leading/trailing spaces never make a value different (e.g. company names)."""
+    return value.strip() if isinstance(value, str) else value
+
+
+def _blank_to_none(cls: type[BaseModel], value: object) -> object:
+    """A blank optional text (e.g. NIT) is stored as no value."""
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
 class ORMModel(BaseModel):
     """Base response model enabling ORM mode."""
 
@@ -51,6 +77,8 @@ class CompanyCreate(StrictModel):
     address: str | None = None
     phone: str | None = Field(default=None, max_length=30)
     email: EmailStr | None = None
+    normalize_nit = field_validator("nit", mode="before")(_blank_to_none)
+    strip_name = field_validator("name", mode="before")(_strip)
 
 
 class CompanyUpdate(StrictModel):
@@ -63,6 +91,10 @@ class CompanyUpdate(StrictModel):
     email: EmailStr | None = None
     logo: str | None = None
     active: bool | None = None
+
+    check_not_null = not_null("name", "active")
+    normalize_nit = field_validator("nit", mode="before")(_blank_to_none)
+    strip_name = field_validator("name", mode="before")(_strip)
 
 
 class CompanyRead(ORMModel):
@@ -161,13 +193,7 @@ class UserUpdate(StrictModel):
     role_id: int | None = None
     role_ids: UniqueIds | None = None
 
-    @field_validator("active")
-    @classmethod
-    def _active_not_null(cls, value: bool | None) -> bool | None:
-        """Omit ``active`` to leave it unchanged; an explicit null is invalid (NOT NULL)."""
-        if value is None:
-            raise ValueError("active must be true or false")
-        return value
+    check_not_null = not_null("first_name", "active")
 
 
 class PasswordChangeRequest(StrictModel):
@@ -246,14 +272,8 @@ class RoleUpdate(StrictModel):
     description: str | None = None
     active: bool | None = None
 
-    @field_validator("active")
-    @classmethod
-    def _active_not_null(cls, value: bool | None) -> bool | None:
-        """Omit ``active`` to leave it unchanged; an explicit null is invalid (NOT NULL)."""
-        if value is None:
-            raise ValueError("active must be true or false")
-        return value
 
+    check_not_null = not_null("name", "active")
 
 
 class AssignPermissionsRequest(StrictModel):
@@ -278,6 +298,8 @@ class CategoryUpdate(StrictModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = None
+
+    check_not_null = not_null("name")
 
 
 class CategoryRead(ORMModel):
@@ -320,6 +342,8 @@ class EquipmentUpdate(StrictModel):
     acquisition_date: date | None = None
     status: EquipmentStatus | None = None
     criticality: Criticality | None = None
+
+    check_not_null = not_null("name", "status", "criticality")
 
 
 class EquipmentRead(ORMModel):
@@ -393,6 +417,12 @@ class MaintenanceTypeCreate(StrictModel):
     code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=100)
 
+    @field_validator("code", mode="before")
+    @classmethod
+    def _normalize_code(cls, value: object) -> object:
+        """Codes are compared as written: store them trimmed and upper-case (LUBE, not ' lube')."""
+        return value.strip().upper() if isinstance(value, str) else value
+
 
 class MaintenanceTypeRead(ORMModel):
     """Maintenance type response model."""
@@ -400,6 +430,8 @@ class MaintenanceTypeRead(ORMModel):
     id: int
     code: str
     name: str | None
+    # None: a global type available to every tenant; otherwise the owning company (C-19).
+    company_id: int | None = None
 
 
 class MaintenancePlanCreate(StrictModel):
@@ -417,6 +449,8 @@ class MaintenancePlanUpdate(StrictModel):
     frequency_days: int | None = Field(default=None, gt=0)
     description: str | None = None
     active: bool | None = None
+
+    check_not_null = not_null("active")
 
 
 class MaintenancePlanRead(ORMModel):
@@ -441,6 +475,8 @@ class MaintenanceCalendarUpdate(StrictModel):
     """Payload to update calendar occurrence state."""
 
     status: CalendarStatus
+
+    check_not_null = not_null("status")
 
 
 class MaintenanceCalendarRead(ORMModel):
@@ -483,6 +519,8 @@ class WorkOrderUpdate(StrictModel):
     start_date: datetime | None = None
     completion_date: datetime | None = None
 
+    check_not_null = not_null("priority", "status")
+
 
 class WorkOrderRead(ORMModel):
     """Work order response representation."""
@@ -515,6 +553,8 @@ class ActivityUpdate(StrictModel):
 
     description: str | None = None
     completed: bool | None = None
+
+    check_not_null = not_null("description", "completed")
 
 
 class ActivityRead(ORMModel):
@@ -582,6 +622,8 @@ class IncidentUpdate(StrictModel):
     status: IncidentStatus | None = None
     description: str | None = None
     photo: str | None = None
+
+    check_not_null = not_null("urgency", "status")
 
 
 class IncidentRead(ORMModel):
@@ -728,6 +770,8 @@ class NotificationUpdate(StrictModel):
     """Payload to mark notification read."""
 
     read: bool = True
+
+    check_not_null = not_null("read")
 
 
 class NotificationRead(ORMModel):

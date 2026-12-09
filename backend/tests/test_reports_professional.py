@@ -33,7 +33,8 @@ def register_user(
     res = client.post(
         "/api/v1/auth/register",
         json={
-            "company": {"name": company_name, "nit": "NIT-900123456"},
+            # NITs are unique per company since C-19.
+            "company": {"name": company_name, "nit": f"NIT-{company_name}"},
             "first_name": "Carlos",
             "last_name": "Mendoza",
             "email": email,

@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Equipment, MaintenanceCalendar, MaintenancePlan, MaintenanceType
@@ -21,28 +21,33 @@ class MaintenanceTypeRepository(Repository[MaintenanceType]):
         """
         super().__init__(session, MaintenanceType)
 
-    async def by_code(self, code: str) -> MaintenanceType | None:
-        """
-        Find maintenance type by code.
-
-        Args:
-            code: Maintenance type code.
-
-        Returns:
-            MaintenanceType instance or None.
-        """
+    async def global_by_code(self, code: str) -> MaintenanceType | None:
+        """Find a global (every tenant's) maintenance type by code, ignoring case."""
         return await self.session.scalar(
-            select(MaintenanceType).where(MaintenanceType.code == code)
+            select(MaintenanceType).where(
+                func.upper(MaintenanceType.code) == code.strip().upper(), MaintenanceType.company_id.is_(None)
+            )
         )
 
-    async def list_all(self) -> Sequence[MaintenanceType]:
-        """
-        List all maintenance types catalog entries.
+    @staticmethod
+    def _visible_to(company_id: int):  # type: ignore[no-untyped-def]
+        """Global types plus the company's own (C-19)."""
+        return or_(MaintenanceType.company_id.is_(None), MaintenanceType.company_id == company_id)
 
-        Returns:
-            Sequence of maintenance types.
-        """
-        return (await self.session.scalars(select(MaintenanceType))).all()
+    async def list_visible(self, company_id: int) -> Sequence[MaintenanceType]:
+        """List the global types and the company's own, global first."""
+        stmt = (
+            select(MaintenanceType)
+            .where(self._visible_to(company_id))
+            .order_by(MaintenanceType.company_id.is_not(None), MaintenanceType.id)
+        )
+        return (await self.session.scalars(stmt)).all()
+
+    async def get_visible(self, type_id: int, company_id: int) -> MaintenanceType | None:
+        """A type the company may use (global or its own), or None (another tenant's: 404)."""
+        return await self.session.scalar(
+            select(MaintenanceType).where(MaintenanceType.id == type_id, self._visible_to(company_id))
+        )
 
 
 class MaintenancePlanRepository(Repository[MaintenancePlan]):

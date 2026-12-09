@@ -323,13 +323,17 @@ def test_seed_tolerates_concurrent_insert(monkeypatch: pytest.MonkeyPatch) -> No
         async def never_found(self: MaintenanceTypeRepository, code: str) -> None:
             return None  # simulates the race: the other worker inserted after our check
 
-        monkeypatch.setattr(MaintenanceTypeRepository, "by_code", never_found)
+        monkeypatch.setattr(MaintenanceTypeRepository, "global_by_code", never_found)
         async with SessionLocal() as session:
             await MaintenanceService(session).ensure_default_types()
             await session.commit()
         monkeypatch.undo()
         async with SessionLocal() as session:
-            return [t.code for t in await MaintenanceTypeRepository(session).list_all()]
+            from sqlalchemy import select
+
+            from app.models import MaintenanceType
+
+            return [t.code for t in (await session.scalars(select(MaintenanceType))).all()]
 
     codes = asyncio.run(scenario())
     assert sorted(codes) == ["CORRECTIVE", "PREVENTIVE", "SCHEDULED"]

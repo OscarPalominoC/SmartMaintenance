@@ -16,6 +16,8 @@ from app.schemas import (
     UserUpdate,
 )
 
+# Stable 409 detail (the UI deactivates users and never deletes them).
+USER_HAS_HISTORY_DETAIL = "User has activity history: deactivate the account instead of deleting it"
 
 class UserService:
     """Business logic for user operations within a tenant company."""
@@ -240,18 +242,28 @@ class UserService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Company owner cannot be deleted",
             )
-        from app.repositories.revoked_tokens import RevokedTokenRepository
+        from sqlalchemy.exc import IntegrityError
 
         from app.enums import AuditAction
+        from app.repositories.revoked_tokens import RevokedTokenRepository
         from app.services.audit import AuditService
+
+        if await self.users.has_history(user.id):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=USER_HAS_HISTORY_DETAIL)
 
         # The row disappears: keep who it was in the entry (C-08).
         await AuditService(self.session).record(
             actor, "usuarios", user.id, AuditAction.DELETE, ip=ip, details=f"deleted user {user.email}"
         )
-        await RevokedTokenRepository(self.session).delete_for_user(user.id)
-        await self.users.delete(user)
-        await self.users.save()
+        try:
+            await RevokedTokenRepository(self.session).delete_for_user(user.id)
+            await self.users.delete_notifications(user.id)
+            await self.users.delete(user)  # flushes: a foreign-key failure surfaces here
+            await self.users.save()
+        except IntegrityError as error:
+            # A reference has_history does not know about (PostgreSQL enforces every FK).
+            await self.session.rollback()
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=USER_HAS_HISTORY_DETAIL) from error
 
     async def deactivate_user(
         self, user_id: int, actor: User, ip: str | None = None
@@ -318,9 +330,10 @@ class UserService:
         """
         Calculate work orders load and availability for technicians.
         """
-        from app.models import WorkOrder
+        from sqlalchemy import func, select
+
         from app.enums import WorkOrderStatus
-        from sqlalchemy import select, func
+        from app.models import WorkOrder
 
         users = await self.users.list_by_company(actor.company_id)
         res = []

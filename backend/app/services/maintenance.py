@@ -56,7 +56,7 @@ class MaintenanceService:
         as a Docker init script, so fresh databases built by `create_all` get it too.
         """
         for code, name in DEFAULT_MAINTENANCE_TYPES:
-            if await self.types.by_code(code) is not None:
+            if await self.types.global_by_code(code) is not None:
                 continue
             try:
                 # SAVEPOINT: a concurrent worker may insert the same code first.
@@ -65,17 +65,24 @@ class MaintenanceService:
             except IntegrityError:
                 continue  # already seeded by another process
 
-    async def create_type(self, payload: MaintenanceTypeCreate) -> MaintenanceType:
+    async def create_type(self, payload: MaintenanceTypeCreate, actor: User) -> MaintenanceType:
         """
-        Create a new maintenance type entry.
+        Create a maintenance type owned by the actor's company (C-19).
 
         Args:
             payload: Maintenance type creation data.
+            actor: Authenticated user; the type belongs to their company.
 
         Returns:
             Created MaintenanceType entity.
         """
-        m_type = MaintenanceType(code=payload.code, name=payload.name)
+        if await self.types.global_by_code(payload.code) is not None:
+            # A tenant type must not shadow a global code (ambiguous in reports and forms).
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Maintenance type code already exists",
+            )
+        m_type = MaintenanceType(code=payload.code, name=payload.name, company_id=actor.company_id)
         try:
             await self.types.add(m_type)
             await self.types.save()
@@ -87,14 +94,14 @@ class MaintenanceService:
             ) from error
         return await self.types.refresh(m_type)
 
-    async def list_types(self) -> Sequence[MaintenanceType]:
+    async def list_types(self, actor: User) -> Sequence[MaintenanceType]:
         """
-        List all catalog maintenance types.
+        List the maintenance types the actor's company can use: global and its own.
 
         Returns:
             Sequence of MaintenanceType entities.
         """
-        return await self.types.list_all()
+        return await self.types.list_visible(actor.company_id)
 
     # --- Maintenance Plans ---
 
@@ -122,7 +129,7 @@ class MaintenanceService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Decommissioned equipment cannot receive new maintenance plans",
             )
-        m_type = await self.types.get(payload.maintenance_type_id)
+        m_type = await self.types.get_visible(payload.maintenance_type_id, actor.company_id)
         if not m_type:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep, require_owner, require_permission
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import (
     MaintenanceCalendarCreate,
     MaintenanceCalendarRead,
@@ -25,9 +25,8 @@ router = APIRouter(prefix="/maintenance", tags=["Maintenance"])
 
 @router.post(
     "/types", response_model=MaintenanceTypeRead, status_code=status.HTTP_201_CREATED,
-    # Maintenance types are a GLOBAL catalog shared by every tenant (company scoping
-    # pending C-19): only an owner may extend it, never tenant staff roles.
-    dependencies=[Depends(require_owner())],
+    # A new type belongs to the actor's company (C-19); global types are seeded at startup.
+    dependencies=[Depends(require_permission("MAINTENANCE", "write"))],
 )
 async def create_maintenance_type(
     payload: MaintenanceTypeCreate, actor: CurrentUser, session: SessionDep
@@ -43,7 +42,7 @@ async def create_maintenance_type(
     Returns:
         MaintenanceTypeRead schema.
     """
-    return await MaintenanceService(session).create_type(payload)
+    return await MaintenanceService(session).create_type(payload, actor)
 
 
 @router.get("/types", response_model=list[MaintenanceTypeRead], dependencies=[Depends(require_permission("MAINTENANCE", "read"))])
@@ -60,7 +59,7 @@ async def list_maintenance_types(
     Returns:
         List of MaintenanceTypeRead schemas.
     """
-    return await MaintenanceService(session).list_types()
+    return await MaintenanceService(session).list_types(actor)
 
 
 # --- Plans ---

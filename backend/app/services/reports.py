@@ -39,7 +39,6 @@ from app.models import (
     Incident,
     MaintenanceCalendar,
     MaintenancePlan,
-    MaintenanceType,
     Report,
     User,
     WorkOrder,
@@ -254,8 +253,9 @@ class ReportService:
         all_users = (await self.session.scalars(users_stmt)).all()
         user_map = {u.id: u for u in all_users}
 
-        types_stmt = select(MaintenanceType)
-        all_types = (await self.session.scalars(types_stmt)).all()
+        from app.repositories.maintenance import MaintenanceTypeRepository
+
+        all_types = await MaintenanceTypeRepository(self.session).list_visible(actor.company_id)
         type_map = {t.id: t.name for t in all_types}
 
         order_ids = [o.id for o in matched_orders]

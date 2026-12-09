@@ -113,8 +113,12 @@ def _revoked_rows(user_id: int) -> int:
     return asyncio.run(count())
 
 
-def test_deleting_a_user_removes_their_revoked_tokens() -> None:
-    """C-04 review: tokens_revocados.usuario_id must not block DELETE /users/{id} (FK on PostgreSQL)."""
+def test_a_user_who_signed_in_is_kept_with_their_tokens() -> None:
+    """
+    C-19: signing in leaves an audit entry, so the user has history and is deactivated,
+    never deleted (409); their revoked-token rows stay. Deleting a user without history
+    still clears their tokens (see delete_user and test_schema_hardening).
+    """
     with TestClient(app) as client:
         owner_tokens = _register(client)
         owner = {"Authorization": f"Bearer {owner_tokens['access_token']}"}
@@ -127,8 +131,8 @@ def test_deleting_a_user_removes_their_revoked_tokens() -> None:
         tokens = client.post("/api/v1/auth/login", json={"email": email, "password": "Password123*"}).json()
         assert _refresh(client, tokens["refresh_token"]) == 200
         assert _revoked_rows(user_id) == 1
-        assert client.delete(f"/api/v1/users/{user_id}", headers=owner).status_code == 204
-        assert _revoked_rows(user_id) == 0
+        assert client.delete(f"/api/v1/users/{user_id}", headers=owner).status_code == 409
+        assert _revoked_rows(user_id) == 1
 
 
 def test_legacy_refresh_token_without_jti_still_works_once(no_reuse_grace: None) -> None:

@@ -111,9 +111,11 @@ CASES = [
     ("OPERATOR", "GET", "/work-orders/{work_order}/evidences", True),  # SIGNATURES_READ
     ("OPERATOR", "POST", "/work-orders/{work_order}/evidences", False),
     ("FIELD_TECHNICIAN", "POST", "/work-orders/{work_order}/evidences", True),
-    # Maintenance types are a global catalog (company scoping pending C-19): owner only.
-    ("ADMIN", "POST", "/maintenance/types", False),
-    ("SUPERVISOR", "POST", "/maintenance/types", False),
+    # Maintenance types belong to the company since C-19: MAINTENANCE:write.
+    ("ADMIN", "POST", "/maintenance/types", True),
+    ("SUPERVISOR", "POST", "/maintenance/types", True),
+    ("FIELD_TECHNICIAN", "POST", "/maintenance/types", False),
+    ("OPERATOR", "POST", "/maintenance/types", False),
     ("OWNER", "POST", "/maintenance/types", True),
     # ALERTS (maintenance-derived)
     ("OPERATOR", "GET", "/alerts", True),

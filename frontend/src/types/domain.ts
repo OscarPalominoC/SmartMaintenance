@@ -116,6 +116,8 @@ export interface MaintenanceType {
   id: number;
   code: string;
   name: string;
+  /** null: a global type available to every company; otherwise the owning company. */
+  company_id?: number | null;
 }
 
 export interface MaintenancePlan {
@@ -407,7 +409,7 @@ export interface RegisterPayload {
 }
 
 export interface CompanyUpdatePayload {
-  name?: string | null;
+  name?: string;
   nit?: string | null;
   address?: string | null;
   phone?: string | null;
@@ -426,8 +428,9 @@ export interface UserCreatePayload {
   role_ids?: number[] | null;
 }
 
+/** Fields backed by NOT NULL columns are never null in *UpdatePayload types: omit them instead (422 otherwise). */
 export interface UserUpdatePayload {
-  first_name?: string | null;
+  first_name?: string;
   last_name?: string | null;
   phone?: string | null;
   /** Omit to leave unchanged; null is rejected. */
@@ -448,7 +451,7 @@ export interface RoleCreatePayload {
 }
 
 export interface RoleUpdatePayload {
-  name?: string | null;
+  name?: string;
   description?: string | null;
   active?: boolean;
 }
@@ -460,7 +463,7 @@ export interface CategoryCreatePayload {
 }
 
 export interface CategoryUpdatePayload {
-  name?: string | null;
+  name?: string;
   description?: string | null;
 }
 
@@ -505,7 +508,7 @@ export interface MaintenancePlanCreatePayload {
 export interface MaintenancePlanUpdatePayload {
   frequency_days?: number | null;
   description?: string | null;
-  active?: boolean | null;
+  active?: boolean;
 }
 
 export interface CalendarEventCreatePayload {
@@ -528,8 +531,8 @@ export interface WorkOrderCreatePayload {
 
 export interface WorkOrderUpdatePayload {
   technician_id?: number | null;
-  priority?: Priority | null;
-  status?: WorkOrderStatus | null;
+  priority?: Priority;
+  status?: WorkOrderStatus;
   description?: string | null;
   notes?: string | null;
   estimated_hours?: number | null;
@@ -539,8 +542,8 @@ export interface WorkOrderUpdatePayload {
 }
 
 export interface ActivityUpdatePayload {
-  description?: string | null;
-  completed?: boolean | null;
+  description?: string;
+  completed?: boolean;
 }
 
 export interface EvidenceCreatePayload {
@@ -561,8 +564,8 @@ export interface IncidentCreatePayload {
 }
 
 export interface IncidentUpdatePayload {
-  urgency?: Urgency | null;
-  status?: IncidentStatus | null;
+  urgency?: Urgency;
+  status?: IncidentStatus;
   description?: string | null;
   photo?: string | null;
 }

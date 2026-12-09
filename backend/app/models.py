@@ -9,12 +9,14 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy import (
     Enum as SqlEnum,
@@ -55,6 +57,11 @@ class Company(Base, TimestampedModel):
     """Tenant organization representation."""
 
     __tablename__ = "empresas"
+    # C-19: one tenant per NIT and per name (case-insensitive). Several NULL NITs coexist.
+    __table_args__ = (
+        UniqueConstraint("nit", name="uq_empresas_nit"),
+        Index("uq_empresas_nombre", func.lower(text("nombre")), unique=True),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column("nombre", String(150))
     nit: Mapped[str | None] = mapped_column(String(30))
@@ -208,8 +215,20 @@ class MaintenanceType(Base):
     """Maintenance classification catalog."""
 
     __tablename__ = "tipos_mantenimiento"
+    # C-19: NULL company = global type seeded for every tenant; otherwise the tenant's own.
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "codigo", name="uq_tipos_mantenimiento_empresa_codigo"),
+        Index(
+            "uq_tipos_mantenimiento_global_codigo",
+            "codigo",
+            unique=True,
+            postgresql_where=text("empresa_id IS NULL"),
+            sqlite_where=text("empresa_id IS NULL"),
+        ),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column("codigo", String(50), unique=True)
+    company_id: Mapped[int | None] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    code: Mapped[str] = mapped_column("codigo", String(50))
     name: Mapped[str | None] = mapped_column("nombre", String(100))
 
 

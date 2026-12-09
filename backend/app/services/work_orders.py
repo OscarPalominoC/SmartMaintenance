@@ -103,6 +103,14 @@ class WorkOrderService:
             )
         if payload.technician_id:
             await self._validate_technician(payload.technician_id, actor.company_id)
+        if payload.maintenance_type_id is not None:
+            from app.repositories.maintenance import MaintenanceTypeRepository
+
+            visible = await MaintenanceTypeRepository(self.session).get_visible(
+                payload.maintenance_type_id, actor.company_id
+            )
+            if visible is None:  # another tenant's type (C-19)
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maintenance type not found")
 
         initial_status = (
             WorkOrderStatus.ASSIGNED
