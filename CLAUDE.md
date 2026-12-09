@@ -10,7 +10,7 @@ Idioma de trabajo: español. La UI es bilingüe (es/en).
 |---|---|
 | Backend | Python 3.13, FastAPI, SQLAlchemy 2 async, Pydantic v2 + pydantic-settings, PyJWT (HS256), pwdlib[argon2], Alembic |
 | Base de datos | PostgreSQL 17 (asyncpg) en dev/prod · SQLite (aiosqlite) en tests |
-| Frontend | React 18, TypeScript, Vite 6, Tailwind CSS 3, react-router-dom v6, react-i18next, Recharts, lucide-react |
+| Frontend | React 18, TypeScript, Vite 6, Tailwind CSS 3, react-router-dom v7, react-i18next, Recharts, lucide-react |
 | Pruebas | pytest + pytest-asyncio + httpx · Vitest + React Testing Library + jsdom |
 
 ## Comandos
@@ -23,7 +23,7 @@ pip install -r requirements-dev.txt
 alembic upgrade head          # con PostgreSQL: aplicar migraciones antes de arrancar
 alembic revision --autogenerate -m "descripcion"   # nueva migración (revisarla a mano)
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000   # Swagger en /docs
-$env:PYTHONPATH="."; .\venv\Scripts\python -m pytest -v       # 76 pruebas
+$env:PYTHONPATH="."; .\venv\Scripts\python -m pytest -v       # 477 pruebas
 # Pruebas de migraciones contra un PostgreSQL desechable (su esquema se borra):
 # $env:TEST_POSTGRES_URL="postgresql+asyncpg://user:pass@127.0.0.1:5432/scratch"
 ruff check app tests
@@ -41,13 +41,14 @@ docker compose logs -f app
 - **Una sola imagen (ADR-010):** la etapa Node compila el frontend y FastAPI lo sirve (`app/core/spa.py`) junto con la API. La SPA debe registrarse **después** de todos los routers.
 - **Subruta de producción:** `PUBLIC_BASE_PATH=/smartmaintenance/` y `ROOT_PATH=/smartmaintenance`. `PUBLIC_BASE_PATH` se fija al compilar el frontend, así que hay que reconstruir tras cambiarlo. El proxy del VPS recorta el prefijo.
 - **Sondas:** `/health/live` y `/health/ready` (verifica la BD). Los puertos se publican solo en `127.0.0.1`.
+- **Despliegue y CI (C-21):** `deploy/` contiene el proxy (Caddy o Nginx con HTTPS y HSTS), `backup.sh` y `restore.sh` y el manual. `.github/workflows/ci.yml` ejecuta ruff, mypy, bandit, pip-audit, pytest (con PostgreSQL), npm audit, tsc, vitest, el build y la imagen. mypy usa una lista de deuda en `backend/pyproject.toml`, que solo puede reducirse.
 
 Frontend (desde `frontend/`):
 
 ```powershell
 npm install
 npm run dev      # http://localhost:3000, proxy /api -> http://127.0.0.1:8000
-npm test         # vitest run, 88 pruebas
+npm test         # vitest run, 345 pruebas
 npm run build    # tsc && vite build
 ```
 
@@ -95,7 +96,7 @@ npm run build    # tsc && vite build
 4. **Nada de SQL en routers.** La lógica va en `services` y el acceso a datos en `repositories`. Los endpoints declaran `response_model` y el tipo de retorno.
 5. **i18n total:** cero textos hardcodeados en JSX. Toda clave nueva se agrega en `es.json` **y** `en.json`.
 6. **El frontend llama a la API solo vía `lib/api/services.ts`.** Si cambia la forma de una respuesta, actualiza en el mismo cambio `schemas.py`, `types/domain.ts`, `services.ts` y las pruebas.
-7. **TDD:** escribe la prueba primero. No dejes en rojo las suites (76 backend / 88 frontend). Todo endpoint nuevo prueba: caso feliz, 401, 403 por rol, 404 de otra empresa y 422.
+7. **TDD:** escribe la prueba primero. No dejes en rojo las suites (477 backend / 345 frontend). Todo endpoint nuevo prueba: caso feliz, 401, 403 por rol, 404 de otra empresa y 422.
 8. **Reportes y descargas** (PDF): requieren permiso `REPORTS`, filtro por tenant, nombre de archivo generado por el servidor y registro en auditoría.
 
 ## Deuda técnica conocida (no empeorar)

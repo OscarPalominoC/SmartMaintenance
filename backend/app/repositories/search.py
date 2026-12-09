@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.models import Equipment, Incident, User, WorkOrder
 
@@ -16,7 +17,7 @@ def like_pattern(text: str) -> str:
     return f"%{escaped}%"
 
 
-def _matches(pattern: str, *columns: ColumnElement[str | None]) -> ColumnElement[bool]:
+def _matches(pattern: str, *columns: InstrumentedAttribute[str] | InstrumentedAttribute[str | None]) -> ColumnElement[bool]:
     return or_(*(column.ilike(pattern, escape="\\") for column in columns))
 
 

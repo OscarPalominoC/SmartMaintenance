@@ -28,7 +28,7 @@ const renderAt = (ui: React.ReactNode, path = '/dashboard') =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <MemoryRouter initialEntries={[path]}>
             {ui}
             <Routes>
               <Route path="*" element={<Location />} />

@@ -25,7 +25,7 @@ const renderPage = (page: React.ReactNode) =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{page}</BrowserRouter>
+          <BrowserRouter>{page}</BrowserRouter>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>,
@@ -467,7 +467,7 @@ describe('C-05 third code review follow-ups', () => {
     const operator = { id: 2, company_id: 1, code: 'OPERATOR', name: 'Operario', system: true, active: true } as never;
     const view = renderPage(<PermissionMatrixModal isOpen onClose={() => {}} role={admin} />);
     view.rerender(
-      <ThemeProvider><AuthProvider><ToastProvider><BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ThemeProvider><AuthProvider><ToastProvider><BrowserRouter>
         <PermissionMatrixModal isOpen onClose={() => {}} role={operator} />
       </BrowserRouter></ToastProvider></AuthProvider></ThemeProvider>,
     );

@@ -33,7 +33,7 @@ const renderAt = (path: string, element: React.ReactNode) =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path={path} element={element} />
               <Route path="/dashboard" element={<div>DASHBOARD-PAGE</div>} />
@@ -200,7 +200,7 @@ describe('C-03 second code review follow-ups', () => {
       <ThemeProvider>
         <AuthProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/register']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <MemoryRouter initialEntries={['/register']}>
               <Routes>
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/login" element={<LoginPage />} />
@@ -258,7 +258,7 @@ describe('C-03 second code review follow-ups', () => {
       <ThemeProvider>
         <AuthProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/private']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <MemoryRouter initialEntries={['/private']}>
               <Routes>
                 <Route path="/private" element={<ProtectedRoute><div>PRIVATE-PAGE</div></ProtectedRoute>} />
                 <Route path="/login" element={<div>LOGIN-PAGE</div>} />
@@ -352,7 +352,7 @@ describe('C-03 fourth code review follow-ups', () => {
       <ThemeProvider>
         <AuthProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/private']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <MemoryRouter initialEntries={['/private']}>
               <Routes>
                 <Route path="/private" element={<ProtectedRoute><div>PRIVATE-PAGE</div></ProtectedRoute>} />
                 <Route path="/login" element={<div>LOGIN-PAGE</div>} />

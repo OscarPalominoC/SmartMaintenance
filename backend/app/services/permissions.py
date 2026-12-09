@@ -1,10 +1,11 @@
 """Permission query and system catalog initialization service use cases."""
 
 from collections.abc import Sequence
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Module, Permission, Role, RolePermission
+from app.models import Module, Permission, Role
 from app.repositories.roles import RoleRepository
 
 SYSTEM_MODULES = [

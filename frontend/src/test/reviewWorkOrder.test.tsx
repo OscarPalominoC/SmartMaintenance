@@ -39,7 +39,7 @@ const renderUi = (ui: React.ReactNode) =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{ui}</BrowserRouter>
+          <BrowserRouter>{ui}</BrowserRouter>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>,

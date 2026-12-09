@@ -677,7 +677,7 @@ def test_cut_off_after_a_restart_with_the_clock_behind_still_covers_earlier_toke
     """C-04 review 11: tokens issued before a restart (clock later stepped back) must be cut off."""
     import asyncio
 
-    import app.core.security as security
+    from app.core import security
     from app.database.session import SessionLocal
     from app.repositories.revoked_tokens import RevokedTokenRepository
 

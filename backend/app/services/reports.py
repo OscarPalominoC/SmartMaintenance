@@ -1,47 +1,36 @@
 """Reporting and executive dashboard KPIs service use cases with professional maintenance report generation."""
 
 import asyncio
+import csv
 import os
 import re
-import csv
-import io
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import uuid4
-from datetime import date, datetime, timezone
-from collections.abc import Sequence
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_
+import openpyxl
 from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
+from fpdf import FPDF
+from openpyxl.styles import Font, PatternFill
+from PIL import Image, ImageDraw
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from fpdf import FPDF
-from PIL import Image, ImageDraw, ImageFont
-import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-
 from app.enums import (
     AuditAction,
     CalendarStatus,
-    Criticality,
     EquipmentStatus,
     IncidentStatus,
-    Priority,
-    SignatureType,
     WorkOrderStatus,
 )
 from app.models import (
-    Company,
     DigitalSignature,
-    Equipment,
     Evidence,
-    Incident,
-    MaintenanceCalendar,
-    MaintenancePlan,
     Report,
     User,
-    WorkOrder,
     WorkOrderActivity,
 )
 from app.repositories.audit import AuditRepository
@@ -91,9 +80,14 @@ class SmartMaintenancePDF(FPDF):
         self.line(10, self.get_y(), 200, self.get_y())
         self.set_font("helvetica", "", 8)
         self.set_text_color(148, 163, 184)
-        now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+        now_str = datetime.now(UTC).strftime("%d/%m/%Y %H:%M")
         self.cell(100, 8, f"Generado: {now_str}  |  Documento Confidencial", align="L")
         self.cell(90, 8, f"Página {self.page_no()} / {{nb}}", align="R")
+
+
+def _today() -> date:
+    """Today in UTC: the server and the stored dates use UTC."""
+    return datetime.now(UTC).date()
 
 
 def _create_bar_chart(
@@ -304,7 +298,7 @@ class ReportService:
         completed_wo = [o for o in matched_orders if o.status == WorkOrderStatus.COMPLETED]
         in_progress_wo = [o for o in matched_orders if o.status == WorkOrderStatus.IN_PROGRESS]
         open_wo = [o for o in matched_orders if o.status in {WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED, WorkOrderStatus.IN_REVIEW}]
-        overdue_wo = [o for o in matched_orders if o.status != WorkOrderStatus.COMPLETED and _to_date(o.scheduled_date) and _to_date(o.scheduled_date) < date.today()]
+        overdue_wo = [o for o in matched_orders if o.status != WorkOrderStatus.COMPLETED and _to_date(o.scheduled_date) and _to_date(o.scheduled_date) < _today()]
 
         preventive_orders = [o for o in matched_orders if o.maintenance_type_id and "prev" in type_map.get(o.maintenance_type_id, "").lower() or (o.description and "prev" in o.description.lower())]
         corrective_orders = [o for o in matched_orders if o not in preventive_orders]
@@ -337,7 +331,7 @@ class ReportService:
             eq_orders = [o for o in matched_orders if o.equipment_id == eq.id]
             completed_eq_orders = [o for o in eq_orders if o.completion_date]
             last_maint = max((o.completion_date for o in completed_eq_orders), default=None)
-            scheduled_eq_orders = [o for o in eq_orders if o.scheduled_date and _to_date(o.scheduled_date) >= date.today()]
+            scheduled_eq_orders = [o for o in eq_orders if o.scheduled_date and _to_date(o.scheduled_date) >= _today()]
             next_maint = min((o.scheduled_date for o in scheduled_eq_orders), default=None)
 
             eq_summary_items.append(
@@ -492,7 +486,7 @@ class ReportService:
             "company": company_data,
             "period": {
                 "start_date": payload.start_date.strftime("%d/%m/%Y") if payload.start_date else "Histórico completo",
-                "end_date": payload.end_date.strftime("%d/%m/%Y") if payload.end_date else date.today().strftime("%d/%m/%Y"),
+                "end_date": payload.end_date.strftime("%d/%m/%Y") if payload.end_date else _today().strftime("%d/%m/%Y"),
             },
             "generated_by": f"{actor.first_name} {actor.last_name or ''}".strip(),
             "selected_equipment_count": len(selected_equipment),
@@ -621,7 +615,7 @@ class ReportService:
         pdf.cell(60, 5, f"Equipos evaluados: {dataset['selected_equipment_count']} unidades", align="R", ln=True)
 
         pdf.set_x(15)
-        pdf.cell(120, 5, f"Fecha de emisión: {datetime.now().strftime('%d/%m/%Y %H:%M')}", ln=False)
+        pdf.cell(120, 5, f"Fecha de emisión: {datetime.now(UTC).strftime('%d/%m/%Y %H:%M')}", ln=False)
         pdf.cell(60, 5, f"Contacto: {dataset['company']['phone']} | {dataset['company']['email']}", align="R", ln=True)
 
         pdf.ln(12)
@@ -1107,7 +1101,7 @@ class ReportService:
 
         # Dynamic monthly trends for the past 6 months
         import calendar
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         monthly_trends = []
         for i in range(5, -1, -1):
             month_num = (now.month - i - 1) % 12 + 1

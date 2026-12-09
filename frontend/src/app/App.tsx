@@ -11,7 +11,7 @@ export const App: React.FC = () => {
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter basename={ROUTER_BASENAME} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <BrowserRouter basename={ROUTER_BASENAME}>
             <AppRouter />
           </BrowserRouter>
         </ToastProvider>

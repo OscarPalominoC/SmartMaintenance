@@ -30,7 +30,7 @@ const renderApp = async (path: string) => {
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <MemoryRouter initialEntries={[path]}>
             <AppRouter />
           </MemoryRouter>
         </ToastProvider>

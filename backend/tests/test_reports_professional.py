@@ -1,16 +1,17 @@
 """TDD unit and integration tests for the Professional Maintenance Reports module."""
 
 import asyncio
-from datetime import date, datetime, timedelta, timezone
-import os
-import io
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.database.base import Base
 from app.database.session import engine
+from app.enums import (
+    WorkOrderStatus,
+)
 from app.main import app
-from app.enums import EquipmentStatus, Criticality, Priority, WorkOrderStatus, SignatureType, IncidentStatus, Urgency
 
 
 async def reset_database() -> None:
@@ -59,7 +60,7 @@ def _force_completed(order_id: int) -> None:
             order = await session.get(WorkOrder, order_id)
             assert order is not None
             order.status = WorkOrderStatus.COMPLETED
-            order.completion_date = datetime.now(timezone.utc)
+            order.completion_date = datetime.now(UTC)
             await session.commit()
 
     asyncio.run(complete())
@@ -134,7 +135,7 @@ def setup_sample_maintenance_data(client: TestClient, headers: dict[str, str]) -
     eq3_id = eq3_res.json()["id"]
 
     # 5. Create Work Order 1 on EQ1 (Completed with Technician, Activities, Signature)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     wo1_res = client.post(
         "/api/v1/work-orders",
         headers=headers,
@@ -232,7 +233,7 @@ def test_report_preview_endpoint_returns_operational_data() -> None:
         headers = get_headers(tokens)
         seed = setup_sample_maintenance_data(client, headers)
 
-        today = date.today()
+        today = datetime.now(UTC).date()
         start_date = (today - timedelta(days=30)).isoformat()
         end_date = (today + timedelta(days=5)).isoformat()
 
@@ -276,7 +277,7 @@ def test_report_generation_with_explicit_equipment_selection() -> None:
         headers = get_headers(tokens)
         seed = setup_sample_maintenance_data(client, headers)
 
-        today = date.today()
+        today = datetime.now(UTC).date()
         start_date = (today - timedelta(days=15)).isoformat()
         end_date = (today + timedelta(days=5)).isoformat()
 
@@ -326,7 +327,7 @@ def test_report_tenant_isolation_cannot_include_other_company_equipment() -> Non
         headers2 = get_headers(tokens2)
 
         # Tenant 2 tries to generate report specifying Tenant 1's equipment ID
-        today = date.today()
+        today = datetime.now(UTC).date()
         res = client.post(
             "/api/v1/reports/preview",
             headers=headers2,
@@ -351,7 +352,7 @@ def test_report_excel_and_csv_generation_with_operational_data() -> None:
         headers = get_headers(tokens)
         seed = setup_sample_maintenance_data(client, headers)
 
-        today = date.today()
+        today = datetime.now(UTC).date()
         # Generate XLSX
         xlsx_res = client.post(
             "/api/v1/reports",

@@ -97,7 +97,7 @@ El sistema implementa una arquitectura desacoplada y desacoplable cliente-servid
 - **Framework**: [React 19](https://react.dev/) + [TypeScript 5.8](https://www.typescriptlang.org/)
 - **Build Tool**: [Vite 6](https://vite.dev/) (HMR ultra-rápido y bundling optimizado)
 - **Estilos & Diseño**: TailwindCSS v3 + Vanilla CSS (Variables HSL, Dark/Light Mode, Glassmorphism, Micro-animaciones)
-- **Enrutamiento**: React Router v6 (`createBrowserRouter`, `ProtectedRoute`, `RoleGuard`)
+- **Enrutamiento**: React Router v7 (`createBrowserRouter`, `ProtectedRoute`, `RoleGuard`)
 - **Internacionalización**: `i18next` + `react-i18next` (Bilingüe Español e Inglés sin textos hardcodeados)
 - **Iconografía**: `lucide-react`
 - **Firmas Digitales**: `react-signature-canvas`

@@ -22,7 +22,7 @@ const renderAt = (path: string) =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />

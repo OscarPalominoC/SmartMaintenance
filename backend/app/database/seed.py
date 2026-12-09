@@ -1,46 +1,44 @@
 """Seed demo data into the SmartMaintenance database."""
 
 import asyncio
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.database.base import Base
-from app.database.session import engine, SessionLocal
 from app.core.security import hash_password
+from app.database.base import Base
+from app.database.session import SessionLocal, engine
 from app.enums import (
+    CalendarStatus,
     Criticality,
     EquipmentStatus,
-    Priority,
-    WorkOrderStatus,
     IncidentStatus,
+    Priority,
     Urgency,
-    CalendarStatus,
+    WorkOrderStatus,
 )
 from app.models import (
-    Company,
-    User,
-    Role,
-    UserRole,
-    Module,
-    Permission,
-    RolePermission,
     Category,
+    Company,
     Equipment,
-    TechnicalSpec,
-    MaintenanceType,
-    MaintenancePlan,
+    Incident,
     MaintenanceCalendar,
+    MaintenancePlan,
+    MaintenanceType,
+    Role,
+    TechnicalSpec,
+    User,
+    UserRole,
     WorkOrder,
     WorkOrderActivity,
-    Incident,
 )
 
 
 async def seed_demo_data() -> None:
     """Populate initial demo data for trial and demonstration."""
-    from app.models import DATABASE_SCHEMA
     from sqlalchemy import text
+
+    from app.models import DATABASE_SCHEMA
 
     async with engine.begin() as conn:
         if not str(engine.url).startswith("sqlite"):
@@ -194,7 +192,7 @@ async def seed_demo_data() -> None:
         await session.flush()
 
         # 5. Equipment Assets
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         equipment_data = [
             ("MAC-001", "Haas VF-2SS", "Haas Automation", "VF-2SS", "SN-849201", "Taller de Mecanizado - Celda 1", "CNC", EquipmentStatus.ACTIVE, Criticality.HIGH),
             ("CNV-102", "Banda Transportadora Principal C2", "FlexLink", "X45", "SN-294819", "Línea de Ensamble A", "CONVEYOR", EquipmentStatus.MAINTENANCE, Criticality.HIGH),

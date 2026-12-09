@@ -13,3 +13,32 @@ target-version = "py313"
 
 [tool.black]
 line-length = 100
+
+[tool.mypy]
+python_version = "3.13"
+files = ["app"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+# Ratchet (C-21): CI type-checks everything except these modules with known debt,
+# mostly routers that return ORM objects under a *Read response_model. Remove a
+# module from the list once it is clean; never add one.
+[[tool.mypy.overrides]]
+module = [
+    "app.api.audit.router",
+    "app.api.categories.router",
+    "app.api.companies.router",
+    "app.api.equipments.router",
+    "app.api.incidents.router",
+    "app.api.maintenance.router",
+    "app.api.notifications.router",
+    "app.api.permissions.router",
+    "app.api.reports.router",
+    "app.api.roles.router",
+    "app.api.users.router",
+    "app.api.work_orders.router",
+    "app.repositories.base",
+    "app.services.reports",
+    "app.services.users",
+]
+ignore_errors = true

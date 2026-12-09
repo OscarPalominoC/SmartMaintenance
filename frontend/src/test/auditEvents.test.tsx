@@ -26,7 +26,7 @@ const LOGS: AuditLog[] = [
 const renderPage = () =>
   render(
     <ToastProvider>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <BrowserRouter>
         <AuditPage />
       </BrowserRouter>
     </ToastProvider>,

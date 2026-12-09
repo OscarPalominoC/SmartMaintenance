@@ -25,7 +25,7 @@ const renderPage = (page: React.ReactNode) =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{page}</BrowserRouter>
+          <BrowserRouter>{page}</BrowserRouter>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>,

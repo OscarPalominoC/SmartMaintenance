@@ -21,7 +21,7 @@ const renderPage = (path = '/equipment/7/history') =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path="/equipment/:id/history" element={<EquipmentHistoryPage />} />
               <Route path="/equipment" element={<div data-testid="equipment-list" />} />

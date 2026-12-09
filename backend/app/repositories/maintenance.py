@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Equipment, MaintenanceCalendar, MaintenancePlan, MaintenanceType
@@ -30,7 +30,7 @@ class MaintenanceTypeRepository(Repository[MaintenanceType]):
         )
 
     @staticmethod
-    def _visible_to(company_id: int):  # type: ignore[no-untyped-def]
+    def _visible_to(company_id: int) -> ColumnElement[bool]:
         """Global types plus the company's own (C-19)."""
         return or_(MaintenanceType.company_id.is_(None), MaintenanceType.company_id == company_id)
 

@@ -1,7 +1,7 @@
 """Comprehensive integration tests for all SmartMaintenance modules and endpoints."""
 
 import asyncio
-from datetime import date
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -330,7 +330,7 @@ def test_maintenance_types_plans_and_calendar() -> None:
         cal_res = client.post(
             "/api/v1/maintenance/calendar",
             headers=headers,
-            json={"plan_id": plan_id, "scheduled_date": str(date.today())},
+            json={"plan_id": plan_id, "scheduled_date": str(datetime.now(UTC).date())},
         )
         assert cal_res.status_code == 201
         cal_id = cal_res.json()["id"]

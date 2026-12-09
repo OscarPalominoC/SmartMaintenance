@@ -19,7 +19,7 @@ const renderUi = () =>
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <BrowserRouter>
             <AlertEmailPreferences />
           </BrowserRouter>
         </ToastProvider>

@@ -1,14 +1,14 @@
 """Integration tests for extended User Stories (HU-011 through HU-042)."""
 
 import asyncio
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.database.base import Base
 from app.database.session import engine
 from app.main import app
-from app.enums import WorkOrderStatus, EquipmentStatus, Priority
-import pytest
 
 
 async def reset_database() -> None:
@@ -60,7 +60,7 @@ def test_supervisor_dashboard_metrics_and_kpis() -> None:
             json={"code": "CNC", "name": "Mecanizado"},
         ).json()
 
-        eq1 = client.post(
+        client.post(
             "/api/v1/equipment",
             headers=headers,
             json={
@@ -72,7 +72,7 @@ def test_supervisor_dashboard_metrics_and_kpis() -> None:
             },
         ).json()
 
-        eq2 = client.post(
+        client.post(
             "/api/v1/equipment",
             headers=headers,
             json={
@@ -123,7 +123,7 @@ def test_workshop_manager_kanban_and_workload() -> None:
                 "description": "Cambio de rodamientos",
                 "estimated_hours": 3.5,
                 "notes": "Requiere kit SKF",
-                "scheduled_date": datetime.now(timezone.utc).isoformat(),
+                "scheduled_date": datetime.now(UTC).isoformat(),
             },
         ).json()
 
@@ -138,7 +138,7 @@ def test_workshop_manager_kanban_and_workload() -> None:
         assert patch_res.status_code == 409
 
         # Reprogram Work Order
-        new_date = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+        new_date = (datetime.now(UTC) + timedelta(days=2)).isoformat()
         reprog_res = client.patch(
             f"/api/v1/work-orders/{wo['id']}",
             headers=headers,
