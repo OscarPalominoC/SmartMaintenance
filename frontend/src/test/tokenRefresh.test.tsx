@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiError, apiClient } from '../lib/api/client';
 import { tokenStorage } from '../lib/auth/tokenStorage';
@@ -257,11 +257,20 @@ describe('C-04 third review: logout and other tabs', () => {
         <Grab />
       </AuthProvider>,
     );
-    await screen.findByText('true-false');
-    window.dispatchEvent(new Event('auth:expired'));
-    await screen.findByText('false-true');
-    await ctx!.logout();
-    expect(await screen.findByText('false-false')).toBeInTheDocument();
+    // Every step waits for its end state (generous timeout: the suite runs in parallel workers).
+    const settled = { timeout: 5000 };
+    await screen.findByText('true-false', undefined, settled);
+    // userRef (read by the expiry handler) is synced in an effect: flush it before expiring.
+    await act(async () => {});
+    act(() => {
+      window.dispatchEvent(new Event('auth:expired'));
+    });
+    await screen.findByText('false-true', undefined, settled);
+    await act(async () => {
+      await ctx!.logout();
+    });
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('false-false'), settled);
+    expect(tokenStorage.getRefreshToken()).toBeNull();
   });
 });
 
@@ -750,6 +759,7 @@ describe('C-04 eleventh review: AuthProvider and login page', () => {
       </AuthProvider>,
     );
     await screen.findByText('inside');
+    await act(async () => {}); // flush the effect that syncs userRef before expiring
     window.dispatchEvent(new Event('auth:expired'));
     expect(await screen.findByText(i18n.t('auth.login.sessionExpired'))).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('flag').textContent).toBe('false'));
@@ -938,9 +948,13 @@ describe('C-04: AuthProvider ends the session when renewal fails', () => {
         <Probe />
       </AuthProvider>,
     );
-    expect(await screen.findByText('true-false')).toBeInTheDocument();
-    window.dispatchEvent(new Event('auth:expired'));
-    expect(await screen.findByText('false-true')).toBeInTheDocument();
+    expect(await screen.findByText('true-false', undefined, { timeout: 5000 })).toBeInTheDocument();
+    // userRef (read by the expiry handler) is synced in an effect: flush it before expiring.
+    await act(async () => {});
+    act(() => {
+      window.dispatchEvent(new Event('auth:expired'));
+    });
+    expect(await screen.findByText('false-true', undefined, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('logout sends the refresh token so the server revokes it', async () => {

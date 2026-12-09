@@ -19,6 +19,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
+from urllib.parse import urlparse
 
 import httpx
 from PIL import Image
@@ -663,12 +664,22 @@ class QA:
                    self.req("OTHER", "GET", "/work-orders"), note=f"total={lst['meta'].get('total', len(lst['data']))}")
 
 
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://127.0.0.1:8000")
     ap.add_argument("--password", required=True)
     ap.add_argument("--out", default="resultados-qa.json")
+    ap.add_argument("--i-know-this-is-disposable", action="store_true", dest="disposable",
+                    help="allow a --base that is not the local machine (the run creates and changes data)")
     args = ap.parse_args()
+    host = urlparse(args.base).hostname or ""
+    if host not in LOCAL_HOSTS and not args.disposable:
+        print(f"Refusing to run against {host or args.base!r}: this script creates and changes data. "
+              "Use a local server or pass --i-know-this-is-disposable.", file=sys.stderr)
+        return 2
     qa = QA(args.base, args.password)
     for flow in (qa.flow_login, qa.flow_second_technician, qa.flow_evidences_and_review, qa.flow_assignment,
                  qa.flow_preventive, qa.flow_incidents, qa.flow_reports_audit, qa.flow_company, qa.flow_manual, qa.flow_tenant):

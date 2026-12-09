@@ -58,11 +58,62 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/export_openapi.py --check
-      - name: Tests (pytest, SQLite + PostgreSQL migrations)
+      - name: Tests (pytest, SQLite + PostgreSQL migrations and concurrency races)
         env:
           PYTHONPATH: .
           TEST_POSTGRES_URL: postgresql+asyncpg://smtest:ci-throwaway-password@127.0.0.1:5432/smtest
         run: python -m pytest -q -p no:cacheprovider
+
+  smoke-roles:
+    # Role-by-role smoke run of the real API (C-42). Informative: it never blocks a merge.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    needs: backend
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      PYTHONPATH: .
+      ENVIRONMENT: development
+      DEMO_PASSWORD: ci-throwaway-demo-password
+      JWT_SECRET_KEY: ci-throwaway-jwt-secret-key-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Start the API on a throwaway SQLite database
+        run: |
+          export DATABASE_URL="sqlite+aiosqlite:///$RUNNER_TEMP/qa.db"
+          export EVIDENCE_DIR="$RUNNER_TEMP/evidence"
+          export EXPORTS_DIR="$RUNNER_TEMP/exports"
+          nohup uvicorn app.main:app --port 8121 > "$RUNNER_TEMP/uvicorn.log" 2>&1 &
+          for _ in $(seq 60); do
+            curl -fsS http://127.0.0.1:8121/health/ready && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/uvicorn.log"
+          exit 1
+      - name: Create the demo accounts
+        run: |
+          export DATABASE_URL="sqlite+aiosqlite:///$RUNNER_TEMP/qa.db"
+          export EVIDENCE_DIR="$RUNNER_TEMP/evidence"
+          export EXPORTS_DIR="$RUNNER_TEMP/exports"
+          python -m app.jobs.demo
+      - name: Role smoke run
+        run: python scripts/qa_perfiles.py --base http://127.0.0.1:8121 --password "$DEMO_PASSWORD" --out "$RUNNER_TEMP/qa.json"
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-roles
+          path: ${{ runner.temp }}/qa.json
+          if-no-files-found: ignore
 
   frontend:
     runs-on: ubuntu-latest
