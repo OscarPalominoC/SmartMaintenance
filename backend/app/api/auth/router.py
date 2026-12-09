@@ -19,8 +19,8 @@ from app.schemas import (
     UserRead,
 )
 from app.services.auth import AuthService, issue_tokens
-from app.services.email import EmailSender, provide_email_sender, send_quietly
-from app.services.password_reset import PasswordResetService
+from app.services.email import EmailSender, provide_email_sender
+from app.services.password_reset import PasswordResetService, issue_reset_link
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -145,21 +145,19 @@ FORGOT_PASSWORD_ANSWER = "If the address belongs to an active account, a recover
 async def forgot_password(
     payload: ForgotPasswordRequest,
     background: BackgroundTasks,
-    session: SessionDep,
     ip: ClientIP,
     sender: EmailSenderDep,
 ) -> MessageResponse:
     """
     Send a password recovery link (C-13).
 
-    Always 202 with the same message, whether or not the address exists, and the email
-    goes out after the response so its timing reveals nothing either. Rate limited by
-    client address and by email (429 with Retry-After).
+    Always 202 with the same message, whether or not the address exists. The lookup,
+    the token and the email all run after the response, so its timing reveals nothing
+    either. Rate limited by client address and by email (429 with Retry-After).
 
     Args:
         payload: The account email.
-        background: Runs the delivery after responding.
-        session: Async database session.
+        background: Runs the lookup and the delivery after responding.
         ip: Client address.
         sender: Outgoing email.
 
@@ -168,9 +166,7 @@ async def forgot_password(
     """
     FORGOT_BY_IP.check(ip or "unknown")
     FORGOT_BY_EMAIL.check(str(payload.email).lower())
-    message = await PasswordResetService(session).request(str(payload.email))
-    if message is not None:
-        background.add_task(send_quietly, sender, message)
+    background.add_task(issue_reset_link, str(payload.email), sender)
     return MessageResponse(message=FORGOT_PASSWORD_ANSWER)
 
 

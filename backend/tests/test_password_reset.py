@@ -224,3 +224,29 @@ def test_reset_password_is_rate_limited(outbox: InMemoryEmailSender) -> None:
                  for i in range(11)]
         assert codes[:10] == [400] * 10
         assert codes[10] == 429
+
+
+def test_the_answer_does_the_same_work_for_any_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review: an existing account wrote and committed its token before the 202, so the
+    response time told which addresses exist. The lookup and the token now run after
+    the response, identically for every address."""
+    import app.api.auth.router as auth_router
+
+    scheduled: list[str] = []
+
+    async def record(email: str, sender: object) -> None:
+        scheduled.append(email)
+
+    monkeypatch.setattr(auth_router, "issue_reset_link", record)
+    with TestClient(app) as client:
+        _register(client)
+        for email in ("ana@reset.co", "nobody@reset.co"):
+            res = client.post("/api/v1/auth/forgot-password", json={"email": email})
+            assert res.status_code == 202
+    assert scheduled == ["ana@reset.co", "nobody@reset.co"]
+
+    async def tokens() -> int:
+        async with SessionLocal() as session:
+            return len((await session.scalars(select(PasswordResetToken))).all())
+
+    assert asyncio.run(tokens()) == 0  # nothing was written while answering

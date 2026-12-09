@@ -4873,7 +4873,7 @@
     },
     "/api/v1/auth/forgot-password": {
       "post": {
-        "description": "Send a password recovery link (C-13).\n\nAlways 202 with the same message, whether or not the address exists, and the email\ngoes out after the response so its timing reveals nothing either. Rate limited by\nclient address and by email (429 with Retry-After).\n\nArgs:\n    payload: The account email.\n    background: Runs the delivery after responding.\n    session: Async database session.\n    ip: Client address.\n    sender: Outgoing email.\n\nReturns:\n    A message that does not say whether the account exists.",
+        "description": "Send a password recovery link (C-13).\n\nAlways 202 with the same message, whether or not the address exists. The lookup,\nthe token and the email all run after the response, so its timing reveals nothing\neither. Rate limited by client address and by email (429 with Retry-After).\n\nArgs:\n    payload: The account email.\n    background: Runs the lookup and the delivery after responding.\n    ip: Client address.\n    sender: Outgoing email.\n\nReturns:\n    A message that does not say whether the account exists.",
         "operationId": "forgot_password_api_v1_auth_forgot_password_post",
         "requestBody": {
           "content": {

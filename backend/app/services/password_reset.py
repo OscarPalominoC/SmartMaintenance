@@ -7,6 +7,7 @@
 """
 
 import hashlib
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -21,7 +22,9 @@ from app.models import PasswordResetToken, User
 from app.repositories.revoked_tokens import RevokedTokenRepository
 from app.repositories.users import UserRepository
 from app.services.audit import AuditService
-from app.services.email import EmailMessage
+from app.services.email import EmailMessage, EmailSender, send_quietly
+
+logger = logging.getLogger(__name__)
 
 TOKEN_TTL = timedelta(minutes=30)
 INVALID_LINK = "The recovery link is invalid or has expired"
@@ -124,3 +127,22 @@ class PasswordResetService:
         )
         # Commits the new hash, the used link and the audit entry with the cut-off.
         await RevokedTokenRepository(self.session).cut_off(user_id)
+
+
+async def issue_reset_link(email: str, sender: EmailSender) -> None:
+    """
+    Background half of forgot-password: look the address up, store the token and send the
+    link, after the 202 went out. Done here and not while answering, so the response
+    time is the same whether or not the account exists. Uses its own session, because
+    the request's one is closed by then; a failure is logged, never shown.
+    """
+    from app.database.session import SessionLocal
+
+    try:
+        async with SessionLocal() as session:
+            message = await PasswordResetService(session).request(email)
+    except Exception:
+        logger.exception("password recovery link could not be issued")
+        return
+    if message is not None:
+        await send_quietly(sender, message)
