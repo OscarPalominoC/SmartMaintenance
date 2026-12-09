@@ -29,20 +29,21 @@ router = APIRouter(prefix="/roles", tags=["Roles"])
     dependencies=[Depends(require_owner())],
 )
 async def create_role(
-    payload: RoleCreate, actor: CurrentUser, session: SessionDep
+    payload: RoleCreate, actor: CurrentUser, session: SessionDep, ip: ClientIP
 ) -> RoleRead:
     """
-    Create custom tenant role (Owner only).
+    Create custom tenant role with its permissions in one transaction (Owner only).
 
     Args:
-        payload: Role creation payload.
+        payload: Role creation payload, with the permission IDs to grant.
         actor: Authenticated actor.
         session: Database session.
+        ip: Client IP for the audit entry.
 
     Returns:
         RoleRead schema.
     """
-    return await RoleService(session).create_role(payload, actor)
+    return await RoleService(session).create_role(payload, actor, ip)
 
 
 @router.get("", response_model=list[RoleRead])

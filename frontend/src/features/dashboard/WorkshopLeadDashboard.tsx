@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatNumber } from '../../lib/utils/formatters';
 import { WorkOrder, User, DashboardMetrics } from '../../types/domain';
 import { usersApi } from '../../lib/api/services';
 import {
@@ -103,7 +104,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-blue-200 dark:border-blue-900/40 bg-blue-50/50 dark:bg-blue-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{t('workshop.kpi.pending')}</span>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-2">{pendingOrders.length}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{pendingOrders.length}</p>
           <p className="text-[11px] text-slate-500 mt-1">{t('workshop.kpi.pendingHint')}</p>
         </div>
 
@@ -112,7 +113,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{t('workshop.kpi.assigned')}</span>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-2">{assignedOrders.length}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{assignedOrders.length}</p>
           <p className="text-[11px] text-slate-500 mt-1">{t('workshop.kpi.assignedHint')}</p>
         </div>
 
@@ -121,7 +122,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('workshop.kpi.inProgress')}</span>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-2">{inProgressOrders.length}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{inProgressOrders.length}</p>
           <p className="text-[11px] text-slate-500 mt-1">En taller / campo</p>
         </div>
 
@@ -130,7 +131,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-purple-200 dark:border-purple-900/40 bg-purple-50/50 dark:bg-purple-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">{t('common.inReview')}</span>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-2">{inReviewOrders.length}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{inReviewOrders.length}</p>
           <p className="text-[11px] text-purple-600 dark:text-purple-400 mt-1 font-medium">{t('workshop.kpi.inProgressHint')}</p>
         </div>
 
@@ -139,7 +140,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t('workshop.kpi.completed')}</span>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-2">{completedOrders.length}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{completedOrders.length}</p>
           <p className="text-[11px] text-slate-500 mt-1">{t('workshop.kpi.completedHint')}</p>
         </div>
       </div>
@@ -233,7 +234,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
                     </p>
                     {wo.estimated_hours && (
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Tiempo estimado: {wo.estimated_hours} horas
+                        {t('workshop.estimatedTime', { hours: formatNumber(wo.estimated_hours) })}
                       </p>
                     )}
                   </div>

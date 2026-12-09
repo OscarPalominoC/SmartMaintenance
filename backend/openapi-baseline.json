@@ -2766,6 +2766,13 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "permission_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Permission Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -8110,7 +8117,7 @@
         ]
       },
       "post": {
-        "description": "Create custom tenant role (Owner only).\n\nArgs:\n    payload: Role creation payload.\n    actor: Authenticated actor.\n    session: Database session.\n\nReturns:\n    RoleRead schema.",
+        "description": "Create custom tenant role with its permissions in one transaction (Owner only).\n\nArgs:\n    payload: Role creation payload, with the permission IDs to grant.\n    actor: Authenticated actor.\n    session: Database session.\n    ip: Client IP for the audit entry.\n\nReturns:\n    RoleRead schema.",
         "operationId": "create_role_api_v1_roles_post",
         "requestBody": {
           "content": {

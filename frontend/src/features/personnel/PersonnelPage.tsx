@@ -14,6 +14,8 @@ import { formatDate } from '../../lib/utils/formatters';
 import { Users, Plus, Shield, Check, X, ShieldAlert, Key, Eye, Edit } from 'lucide-react';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { PermissionMatrixModal } from '../roles/components/PermissionMatrixModal';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 
 /** Example role code: a technical identifier, the same in every language. */
 const ROLE_CODE_EXAMPLE = 'TECH_SPECIALIST';
@@ -54,14 +56,20 @@ export const PersonnelPage: React.FC = () => {
   });
 
   const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
   const { success, error: toastError } = useToast();
-  const [loadError, setLoadError] = useState(false);
+  // One load error per tab (C-23): a failed request never hides the other tab's data.
+  const [usersError, setUsersError] = useState(false);
+  const [rolesError, setRolesError] = useState(false);
   const showApiError = useApiErrorToast();
 
   // No invented users/roles/permissions (C-05): real data or an error with retry.
   const loadData = useCallback(async () => {
     setIsLoading(true);
-    setLoadError(false);
+    setUsersError(false);
+    setRolesError(false);
     const [uRes, rRes, mRes, pRes] = await Promise.allSettled([
       usersApi.getAll(),
       rolesApi.getAll(),
@@ -69,8 +77,9 @@ export const PersonnelPage: React.FC = () => {
       permissionsApi.getAll(),
     ]);
     if (uRes.status === 'fulfilled') setUsers(uRes.value);
-    else setLoadError(true);
+    else setUsersError(true);
     if (rRes.status === 'fulfilled') setRoles(rRes.value);
+    else setRolesError(true);
     if (mRes.status === 'fulfilled') setModules(mRes.value);
     if (pRes.status === 'fulfilled') setPermissions(pRes.value);
     const failure = firstRejection([uRes, rRes, mRes, pRes]);
@@ -82,7 +91,7 @@ export const PersonnelPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const handleCreateUser = async (e: React.FormEvent) => {
+  const handleCreateUser = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     const payload: UserCreatePayload = {
       first_name: userForm.first_name,
@@ -100,9 +109,9 @@ export const PersonnelPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
-  const handleCreateRole = async (e: React.FormEvent) => {
+  const handleCreateRole = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const r = await rolesApi.create(roleForm);
@@ -112,7 +121,7 @@ export const PersonnelPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
   const handleViewUser = (u: User) => {
     setUserModalMode('view');
@@ -142,7 +151,7 @@ export const PersonnelPage: React.FC = () => {
     setIsUserModalOpen(true);
   };
 
-  const handleToggleUserActive = async (u: User) => {
+  const handleToggleUserActive = rowGuard.guard((u) => u.id, async (u: User) => {
     const newActive = !u.active;
     try {
       if (!newActive) {
@@ -155,9 +164,9 @@ export const PersonnelPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
-  const handleUpdateUser = async (e: React.FormEvent) => {
+  const handleUpdateUser = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
     const payload: UserUpdatePayload = {
@@ -174,12 +183,16 @@ export const PersonnelPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal open with the user's input
     }
-  };
+  });
 
   const handleOpenPermissions = (role: Role) => {
     setSelectedRole(role);
     setIsPermModalOpen(true);
   };
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const userDirty = useDirty(userForm, isUserModalOpen && userModalMode !== 'view');
+  const roleDirty = useDirty(roleForm, isRoleModalOpen);
 
   return (
     <div className="space-y-6">
@@ -233,7 +246,7 @@ export const PersonnelPage: React.FC = () => {
             activeTab === 'users' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-400'
           }`}
         >
-          Directorio de Usuarios ({users.length})
+          {t('personnel.tabs.usersCount', { count: users.length })}
         </button>
         {isOwner && (
           <button
@@ -242,7 +255,7 @@ export const PersonnelPage: React.FC = () => {
               activeTab === 'roles' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-400'
             }`}
           >
-            Roles y Accesos ({roles.length})
+            {t('personnel.tabs.rolesCount', { count: roles.length })}
           </button>
         )}
       </div>
@@ -252,7 +265,7 @@ export const PersonnelPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
-      ) : loadError ? (
+      ) : (activeTab === 'users' ? usersError : rolesError) ? (
         <ErrorState onRetry={loadData} />
       ) : activeTab === 'users' ? (
         <Card>
@@ -320,6 +333,7 @@ export const PersonnelPage: React.FC = () => {
                           </button>
                           <button
                             onClick={() => handleToggleUserActive(u)}
+                              disabled={rowGuard.isBusy(u.id)}
                             data-testid="user-deactivate-btn"
                             className={`p-1 text-slate-400 transition-colors cursor-pointer ${u.active ? 'hover:text-red-500' : 'hover:text-green-500'}`}
                             title={u.active ? t('personnel.disable') : t('personnel.enable')}
@@ -367,6 +381,7 @@ export const PersonnelPage: React.FC = () => {
       {/* Modal Crear Usuario */}
       <Modal
         isOpen={isUserModalOpen}
+        dirty={userDirty}
         onClose={() => setIsUserModalOpen(false)}
         dataTestId={
           userModalMode === 'view'
@@ -496,7 +511,7 @@ export const PersonnelPage: React.FC = () => {
               <Button variant="secondary" type="button" onClick={() => setIsUserModalOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button variant="primary" type="submit">
+              <Button variant="primary" type="submit" isLoading={busy}>
                 {userModalMode === 'edit' ? t('personnel.form.saveChanges') : t('personnel.form.saveUser')}
               </Button>
             </div>
@@ -507,6 +522,7 @@ export const PersonnelPage: React.FC = () => {
       {/* Modal Crear Rol */}
       <Modal
         isOpen={isRoleModalOpen}
+        dirty={roleDirty}
         onClose={() => setIsRoleModalOpen(false)}
         title={t('personnel.roleForm.title')}
       >
@@ -535,7 +551,7 @@ export const PersonnelPage: React.FC = () => {
             <Button variant="secondary" type="button" onClick={() => setIsRoleModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" type="submit">
+            <Button variant="primary" type="submit" isLoading={busy}>
               {t('personnel.roleForm.submit')}
             </Button>
           </div>

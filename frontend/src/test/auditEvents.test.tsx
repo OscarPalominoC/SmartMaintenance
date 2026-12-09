@@ -3,13 +3,13 @@
  * their context and the real IP (never an invented one).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import i18n from '../lib/i18n';
 import { ToastProvider } from '../app/providers/ToastProvider';
 import { AuditPage } from '../features/audit/AuditPage';
-import { auditApi } from '../lib/api/services';
+import { auditApi, reportsApi } from '../lib/api/services';
 import type { AuditLog } from '../types/domain';
 import es from '../lib/i18n/locales/es.json';
 import en from '../lib/i18n/locales/en.json';
@@ -124,5 +124,37 @@ describe('C-08: executive audit dashboard', () => {
     await renderDashboard();
     expect(await screen.findByText(i18n.t('common.noData'))).toBeInTheDocument();
     expect(screen.queryByText(/OT #1 finalizada/)).not.toBeInTheDocument();
+  });
+});
+
+describe('C-23: "Export log" really exports', () => {
+  it('generates the audit package report and downloads it once, even on a double click', async () => {
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    const generate = vi.spyOn(reportsApi, 'generate').mockResolvedValue({ id: 31 } as never);
+    let finish: () => void = () => {};
+    const download = vi
+      .spyOn(reportsApi, 'download')
+      .mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderPage();
+    const button = await screen.findByRole('button', { name: i18n.t('audit.exportLog') });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(download).toHaveBeenCalledWith(31));
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith({ type: 'AUDIT_PACKAGE', format: 'PDF' });
+    expect(button).toBeDisabled();
+    await act(async () => finish());
+    expect(button).not.toBeDisabled();
+  });
+
+  it('a failed export shows the error and enables the button again', async () => {
+    const { ApiError } = await import('../lib/api/client');
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    vi.spyOn(reportsApi, 'generate').mockRejectedValue(new ApiError(403, 'Forbidden'));
+    renderPage();
+    const button = await screen.findByRole('button', { name: i18n.t('audit.exportLog') });
+    fireEvent.click(button);
+    expect(await screen.findByText(i18n.t('common.errors.forbidden'))).toBeInTheDocument();
+    expect(button).not.toBeDisabled();
   });
 });

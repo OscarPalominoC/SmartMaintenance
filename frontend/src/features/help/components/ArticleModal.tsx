@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, BookOpen, CheckCircle2, ArrowRight } from 'lucide-react';
 import { HelpArticle, faqsData } from '../data/helpData';
+import { useDialog } from '../../../lib/ui/useDialog';
 
 interface ArticleModalProps {
   article: HelpArticle | null;
@@ -21,6 +22,10 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
   const { i18n } = useTranslation();
   const isEn = i18n.language.startsWith('en');
 
+  // Escape, focus trap and focus return shared with every dialog (C-23).
+  const dialogTitleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(isOpen && !!article, onClose);
+
   if (!isOpen || !article) return null;
 
   const title = isEn ? article.title_en : article.title_es;
@@ -32,7 +37,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
     : [];
 
   return (
-    <div
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={dialogTitleId}
       data-testid="article-modal"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
@@ -49,7 +54,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
                   {categoryTitle}
                 </span>
               )}
-              <h3 className="font-bold text-base text-slate-800 dark:text-white leading-tight">
+              <h3 id={dialogTitleId} className="font-bold text-base text-slate-800 dark:text-white leading-tight">
                 {title}
               </h3>
             </div>

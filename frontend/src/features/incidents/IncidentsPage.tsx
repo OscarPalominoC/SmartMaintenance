@@ -15,9 +15,14 @@ import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackSta
 import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDate } from '../../lib/utils/formatters';
 import { AlertTriangle, Plus, CheckCircle2, Clock, Wrench } from 'lucide-react';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 
 export const IncidentsPage: React.FC = () => {
   const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,7 +61,7 @@ export const IncidentsPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     const equipmentId = Number(form.equipment_id);
     if (!Number.isInteger(equipmentId) || equipmentId <= 0) return; // explicit choice required
@@ -74,9 +79,9 @@ export const IncidentsPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal open with the user's input
     }
-  };
+  });
 
-  const handleResolve = async (id: number) => {
+  const handleResolve = rowGuard.guard((id) => id, async (id: number) => {
     try {
       const updated = await incidentsApi.update(id, { status: 'CLOSED' });
       setIncidents((prev) => prev.map((inc) => (inc.id === id ? updated : inc)));
@@ -84,7 +89,7 @@ export const IncidentsPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
   const handleConvertToWorkOrder = async (inc: Incident) => {
     // Guard set synchronously: a double click must not send a second request.
@@ -113,6 +118,9 @@ export const IncidentsPage: React.FC = () => {
       });
     }
   };
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const incidentDirty = useDirty(form, isModalOpen);
 
   return (
     <div className="space-y-6 font-sans">
@@ -205,6 +213,7 @@ export const IncidentsPage: React.FC = () => {
                           variant="outline"
                           size="sm"
                           onClick={() => handleResolve(inc.id)}
+                              disabled={rowGuard.isBusy(inc.id)}
                           className="text-xs py-1 h-auto"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-success" />
@@ -221,7 +230,7 @@ export const IncidentsPage: React.FC = () => {
       )}
 
       {/* Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('incidents.reportIncident')}>
+      <Modal isOpen={isModalOpen} dirty={incidentDirty} onClose={() => setIsModalOpen(false)} title={t('incidents.reportIncident')}>
         <form onSubmit={handleCreate} className="space-y-4">
           <Select
             label={t('incidents.table.equipment')}
@@ -256,7 +265,7 @@ export const IncidentsPage: React.FC = () => {
             <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" type="submit">
+            <Button variant="primary" type="submit" isLoading={busy}>
               {t('incidents.reportIncident')}
             </Button>
           </div>

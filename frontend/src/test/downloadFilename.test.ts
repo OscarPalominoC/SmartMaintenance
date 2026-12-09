@@ -26,8 +26,8 @@ describe('C-06: reportDownloadFilename (pure)', () => {
     ).toBe('report_7_x.pdf');
   });
 
-  it('keeps escaped quotes inside a quoted filename', () => {
-    expect(reportDownloadFilename(7, 'attachment; filename="a\\"b.pdf"', 'application/pdf')).toBe('a"b.pdf');
+  it('reads escaped quotes inside a quoted filename (then made safe for Windows, C-23)', () => {
+    expect(reportDownloadFilename(7, 'attachment; filename="a\\"b.pdf"', 'application/pdf')).toBe('a_b.pdf');
   });
 
   it('does not read the name from another parameter that ends in "filename"', () => {
@@ -41,7 +41,7 @@ describe('C-06: reportDownloadFilename (pure)', () => {
   it('does not read filename* from inside a quoted filename value', () => {
     expect(
       reportDownloadFilename(7, "attachment; filename=\"a; filename*=UTF-8''evil.exe\"", 'application/pdf'),
-    ).toBe("a; filename*=UTF-8''evil.exe");
+    ).toBe("a; filename_=UTF-8''evil.exe");
   });
 
   it('does not read filename= from inside another quoted parameter', () => {
@@ -50,9 +50,9 @@ describe('C-06: reportDownloadFilename (pure)', () => {
     );
   });
 
-  it('decodes filename* only when the charset is UTF-8; otherwise uses filename=', () => {
+  it('decodes filename* only in UTF-8 or ISO-8859-1; another charset uses filename=', () => {
     expect(
-      reportDownloadFilename(7, "attachment; filename=\"plain.pdf\"; filename*=ISO-8859-1''other.pdf", 'application/pdf'),
+      reportDownloadFilename(7, "attachment; filename=\"plain.pdf\"; filename*=KOI8-R''other.pdf", 'application/pdf'),
     ).toBe('plain.pdf');
   });
 
@@ -150,5 +150,30 @@ describe('C-06: download toasts are translated', () => {
       expect(es.reports).toHaveProperty(key);
       expect(en.reports).toHaveProperty(key);
     }
+  });
+});
+
+describe('C-23: download names are always safe to save', () => {
+  const name = (disposition: string) => reportDownloadFilename(7, disposition, 'application/pdf');
+
+  it('decodes an ISO-8859-1 filename* instead of ignoring it', () => {
+    expect(name("attachment; filename=\"fallback.pdf\"; filename*=ISO-8859-1''Informe%20a%F1o.pdf")).toBe('Informe año.pdf');
+  });
+
+  it('drops control characters, characters Windows forbids and leading dots', () => {
+    expect(name('attachment; filename="..\u0007hidden:report?.pdf"')).toBe('hidden_report_.pdf');
+    expect(name("attachment; filename*=UTF-8''%2E%2Eenv%0D%0A.pdf")).toBe('env.pdf');
+  });
+
+  it('falls back to the generated name when nothing usable is left', () => {
+    expect(name('attachment; filename="...."')).toBe('report_7.pdf');
+    expect(name("attachment; filename*=UTF-8''%00%01")).toBe('report_7.pdf');
+  });
+
+  it('keeps names short enough for every file system', () => {
+    const long = `${'a'.repeat(300)}.pdf`;
+    const result = name(`attachment; filename="${long}"`);
+    expect(result.length).toBeLessThanOrEqual(180);
+    expect(result.endsWith('.pdf')).toBe(true);
   });
 });

@@ -211,7 +211,10 @@ async function performRefresh(): Promise<RefreshOutcome> {
         window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
         return { kind: 'changed' };
       }
-      // Logged out meanwhile (maybe in another tab): this tab must leave too.
+      // Logged out meanwhile (maybe in another tab): this tab must leave too. The pair just
+      // received is revoked on its own: a token from before C-04 has no family the logout
+      // could end, so it would otherwise stay valid (C-23). Never the family itself.
+      revokeDroppedToken(tokens.refresh_token);
       announceSessionEnd();
       return { kind: 'ended' };
     }

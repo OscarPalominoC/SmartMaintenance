@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Shield, Plus, Edit2, Trash2, CheckSquare, Square, Loader2, X } from 'lucide-react';
 import { useToast } from '../../app/providers/ToastProvider';
 import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { ErrorState } from '../../components/ui/FeedbackStates';
+import { useDialog } from '../../lib/ui/useDialog';
 import { rolesApi, permissionsApi } from '../../lib/api/services';
 import { Role, Permission, PermissionModule } from '../../types/domain';
 import { PermissionMatrixModal } from './components/PermissionMatrixModal';
@@ -129,26 +130,22 @@ export const RolesPage: React.FC = () => {
 
     try {
       setIsSaving(true);
-      let roleId: number;
-
       if (editingRole) {
-        roleId = editingRole.id;
-        await rolesApi.update(roleId, {
+        await rolesApi.update(editingRole.id, {
           name: roleForm.name,
           description: roleForm.description,
           active: roleForm.active,
         });
+        await rolesApi.assignPermissions(editingRole.id, selectedPermIds);
       } else {
-        const created = await rolesApi.create({
+        // One request: the role and its permissions are saved together or not at all (C-23).
+        await rolesApi.create({
           code: roleForm.code.toUpperCase().replace(/\s+/g, '_'),
           name: roleForm.name,
           description: roleForm.description,
+          permission_ids: selectedPermIds,
         });
-        roleId = created.id;
       }
-
-      // Assign permissions
-      await rolesApi.assignPermissions(roleId, selectedPermIds);
 
       success(
         editingRole
@@ -163,6 +160,10 @@ export const RolesPage: React.FC = () => {
       setIsSaving(false);
     }
   };
+
+  // Escape, focus trap and focus return shared with every dialog (C-23).
+  const roleDialogTitleId = useId();
+  const roleDialogRef = useDialog<HTMLDivElement>(modalOpen, () => setModalOpen(false));
 
   return (
     <div className="space-y-6 font-sans" data-testid="roles-page">
@@ -299,13 +300,17 @@ export const RolesPage: React.FC = () => {
       {/* Modal Crear / Editar Rol con Matriz de Permisos */}
       {modalOpen && (
         <div
+          ref={roleDialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={roleDialogTitleId}
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
           data-testid="role-modal"
         >
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-3xl my-8 overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                <h2 id={roleDialogTitleId} className="text-lg font-black text-slate-900 dark:text-white">
                   {editingRole
                     ? t('rolesPage.modal.editTitle', { name: editingRole.name })
                     : t('rolesPage.modal.createTitle')}

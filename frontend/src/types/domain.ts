@@ -524,6 +524,8 @@ export interface RoleCreatePayload {
   code: string;
   name: string;
   description?: string | null;
+  /** Granted in the same transaction as the role (C-23); omit for an empty role. */
+  permission_ids?: number[];
 }
 
 export interface RoleUpdatePayload {

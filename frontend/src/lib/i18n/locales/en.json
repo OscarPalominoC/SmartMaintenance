@@ -154,7 +154,8 @@
     "unknownEquipment": "Unknown equipment",
     "noDescription": "No description.",
     "incidentNumber": "Incident #{{id}}",
-    "roleLabel": "Role: {{role}}"
+    "roleLabel": "Role: {{role}}",
+    "alertsUnavailable": "Alerts could not be loaded."
   },
   "equipment": {
     "title": "Equipment Directory",
@@ -619,7 +620,9 @@
     },
     "tabs": {
       "users": "Users",
-      "roles": "Roles & Permissions"
+      "roles": "Roles & Permissions",
+      "usersCount": "User directory ({{count}})",
+      "rolesCount": "Roles and access ({{count}})"
     },
     "toast": {
       "created": "Team member registered",
@@ -949,6 +952,12 @@
       "title": "Access denied",
       "body": "You don't have permission to open this resource. Navigation and actions depend on your role's permissions.",
       "back": "Back to the dashboard"
+    },
+    "unsaved": {
+      "title": "Discard your changes?",
+      "body": "This form has unsaved changes. They will be lost if you close it.",
+      "keep": "Keep editing",
+      "discard": "Discard"
     }
   },
   "roles": {
@@ -1006,7 +1015,8 @@
     "noTechnicians": "No technicians registered",
     "manage": "Manage",
     "todayAndReview": "Today's work orders and those in review",
-    "supervise": "Supervise"
+    "supervise": "Supervise",
+    "estimatedTime": "Estimated time: {{hours}} h"
   },
   "technician": {
     "title": "My Work Orders",

@@ -30,7 +30,11 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, acknowledgeSessionExpired } = useAuth();
+  // Shown once: a later redirect to the login page does not repeat it (C-23).
+  useEffect(() => {
+    if (sessionExpired) acknowledgeSessionExpired();
+  }, [sessionExpired, acknowledgeSessionExpired]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

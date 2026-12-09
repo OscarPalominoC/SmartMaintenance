@@ -85,7 +85,7 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
   it('HU-002 & HU-011: Administra colaboradores, roles y permisos de acceso RBAC', () => {
     renderWithProviders(<PersonnelPage />);
     expect(screen.getByRole('heading', { name: /Personal, Roles y Matriz de Permisos|Staff, roles and permission matrix/i })).toBeInTheDocument();
-    expect(screen.getByText(/Directorio de Usuarios/i)).toBeInTheDocument();
+    expect(screen.getByText(/Directorio de usuarios|User directory/i)).toBeInTheDocument();
   });
 
   it('HU-008 & HU-009: Centro de notificaciones y alertas de vencimiento', () => {

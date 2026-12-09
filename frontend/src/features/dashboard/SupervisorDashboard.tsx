@@ -92,7 +92,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white" data-testid="kpi-compliance">
+            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white" data-testid="kpi-compliance">
               {complianceRate}%
             </span>
             <span className="text-xs font-medium text-emerald-600 flex items-center">
@@ -115,7 +115,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">
+            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white">
               {operationalCount}
             </span>
             <span className="text-xs text-slate-500">/ {totalCount} {t('nav.equipment').toLowerCase()}</span>
@@ -136,7 +136,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">
+            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white">
               {mttr} h
             </span>
           </div>
@@ -156,7 +156,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-red-600 dark:text-red-400">
+            <span className="tabular-nums text-3xl font-bold text-red-600 dark:text-red-400">
               {metrics.open_incidents}
             </span>
             <span className="text-xs text-slate-500">{t('supervisor.openIncidents')}</span>

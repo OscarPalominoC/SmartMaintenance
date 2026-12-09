@@ -25,9 +25,14 @@ import {
   ClipboardList,
   Repeat
 } from 'lucide-react';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 
 export const CalendarPage: React.FC = () => {
   const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<string>();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [plans, setPlans] = useState<MaintenancePlan[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
@@ -108,7 +113,7 @@ export const CalendarPage: React.FC = () => {
     loadData();
   }, []);
 
-  const handleCreatePlan = async (e: React.FormEvent) => {
+  const handleCreatePlan = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     // Required fields are also enforced here (not only by HTML `required`).
     if (!planForm.equipment_id || !planForm.maintenance_type_id) return;
@@ -125,9 +130,9 @@ export const CalendarPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal/state as it was
     }
-  };
+  });
 
-  const handleScheduleEvent = async (e: React.FormEvent) => {
+  const handleScheduleEvent = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const ev = await maintenanceApi.createCalendarEvent({
@@ -140,9 +145,9 @@ export const CalendarPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal/state as it was
     }
-  };
+  });
 
-  const handleUpdateStatus = async (eventId: number, newStatus: CalendarStatus) => {
+  const handleUpdateStatus = rowGuard.guard((eventId) => `status-${eventId}`, async (eventId: number, newStatus: CalendarStatus) => {
     try {
       await maintenanceApi.updateCalendarStatus(eventId, newStatus);
       setEvents(events.map((ev) => (ev.id === eventId ? { ...ev, status: newStatus } : ev)));
@@ -150,7 +155,11 @@ export const CalendarPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal/state as it was
     }
-  };
+  });
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const planDirty = useDirty(planForm, isPlanModalOpen);
+  const scheduleDirty = useDirty(scheduleForm, isScheduleModalOpen);
 
   return (
     <div className="space-y-6">
@@ -246,6 +255,7 @@ export const CalendarPage: React.FC = () => {
                               variant="success"
                               size="sm"
                               onClick={() => handleUpdateStatus(ev.id, 'COMPLETED')}
+                              disabled={rowGuard.isBusy(`status-${ev.id}`)}
                               leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                             >
                               {t('calendar.complete')}
@@ -298,6 +308,7 @@ export const CalendarPage: React.FC = () => {
       {/* Modal Crear Plan */}
       <Modal
         isOpen={isPlanModalOpen}
+        dirty={planDirty}
         onClose={() => setIsPlanModalOpen(false)}
         title={t('calendar.planForm.title')}
       >
@@ -336,7 +347,7 @@ export const CalendarPage: React.FC = () => {
             <Button variant="secondary" type="button" onClick={() => setIsPlanModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" type="submit">
+            <Button variant="primary" type="submit" isLoading={busy}>
               {t('calendar.planForm.submit')}
             </Button>
           </div>
@@ -346,6 +357,7 @@ export const CalendarPage: React.FC = () => {
       {/* Modal Agendar Evento en Calendario */}
       <Modal
         isOpen={isScheduleModalOpen}
+        dirty={scheduleDirty}
         onClose={() => setIsScheduleModalOpen(false)}
         title={t('calendar.scheduleForm.title')}
       >
@@ -372,7 +384,7 @@ export const CalendarPage: React.FC = () => {
             <Button variant="secondary" type="button" onClick={() => setIsScheduleModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" type="submit">
+            <Button variant="primary" type="submit" isLoading={busy}>
               {t('calendar.scheduleForm.submit')}
             </Button>
           </div>

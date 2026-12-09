@@ -8,7 +8,7 @@ import { AuthProvider } from '../app/providers/AuthProvider';
 import { ToastProvider } from '../app/providers/ToastProvider';
 import { ThemeProvider } from '../app/providers/ThemeProvider';
 import { ApiError } from '../lib/api/client';
-import { authApi, companyApi, reportsApi } from '../lib/api/services';
+import { authApi, companyApi, incidentsApi, reportsApi } from '../lib/api/services';
 import { tokenStorage } from '../lib/auth/tokenStorage';
 import { mockSampleApi } from './fixtures/sampleApi';
 import type { User } from '../types/domain';
@@ -107,6 +107,28 @@ describe('Permission matrix with *_ALL permissions (seeded for OWNER/ADMIN)', ()
 });
 
 describe('C-07 code review follow-ups (frontend)', () => {
+  it('while incidents load the urgent badge never claims zero (C-23)', async () => {
+    mockSampleApi();
+    vi.mocked(incidentsApi.getAll).mockReturnValue(new Promise(() => undefined) as never);
+    sessionAs({ roles: [role('OPERATOR')] as never });
+    await renderApp('/dashboard');
+    await screen.findByTestId('dashboard-page');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText(`0 ${i18n.t('dashboard.urgent')}`)).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('dashboard.noCriticalAlerts'))).not.toBeInTheDocument();
+    expect(screen.getByTestId('urgent-badge')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('when incidents fail the alerts say so instead of "no critical alerts" (C-23)', async () => {
+    mockSampleApi();
+    vi.mocked(incidentsApi.getAll).mockRejectedValue(new ApiError(500, 'boom'));
+    sessionAs({ roles: [role('OPERATOR')] as never });
+    await renderApp('/dashboard');
+    expect(await screen.findByText(i18n.t('dashboard.alertsUnavailable'))).toBeInTheDocument();
+    expect(screen.queryByText(`0 ${i18n.t('dashboard.urgent')}`)).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('dashboard.noCriticalAlerts'))).not.toBeInTheDocument();
+  });
+
   it('without REPORTS:read the dashboard hides charts and counts urgent alerts from real incidents', async () => {
     mockSampleApi();
     vi.mocked(reportsApi.getDashboardMetrics).mockRejectedValue(new ApiError(403, 'Forbidden'));

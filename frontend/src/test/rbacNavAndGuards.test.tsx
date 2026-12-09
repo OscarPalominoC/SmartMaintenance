@@ -45,6 +45,7 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
       refreshUserData: vi.fn(),
       sessionError: false,
       sessionExpired: false,
+      acknowledgeSessionExpired: vi.fn(),
       retrySession: vi.fn(),
     replaceUser: vi.fn(),
     });
@@ -95,6 +96,7 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
       refreshUserData: vi.fn(),
       sessionError: false,
       sessionExpired: false,
+      acknowledgeSessionExpired: vi.fn(),
       retrySession: vi.fn(),
     replaceUser: vi.fn(),
     });
@@ -226,6 +228,7 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
       refreshUserData: vi.fn(),
       sessionError: false,
       sessionExpired: false,
+      acknowledgeSessionExpired: vi.fn(),
       retrySession: vi.fn(),
     replaceUser: vi.fn(),
     });

@@ -710,3 +710,44 @@ def test_an_old_rotated_token_cannot_log_the_live_session_out(no_reuse_grace: No
         client.post("/api/v1/auth/logout", json={"refresh_token": tokens["refresh_token"]})
         assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {live['access_token']}"}).status_code == 200
         assert _refresh(client, live["refresh_token"]) == 200
+
+
+def test_repeated_cut_offs_do_not_push_the_issue_clock_ever_further_ahead() -> None:
+    """C-23 (C-04 leftover): each cut-off used to add ~10 min to the issue clock, without bound.
+
+    The cut-off now lies at most CLOCK_SKEW_MARGIN_US past the wall clock (and always past
+    every stamp already issued), so twenty password changes in a row barely move the clock.
+    (Each app start in these tests re-seeds the clock, so the bound is relative to before.)
+    """
+    import asyncio
+    import time
+
+    from app.core.security import next_issue_us
+    from app.database.session import SessionLocal
+    from app.repositories.revoked_tokens import CLOCK_SKEW_MARGIN_US, RevokedTokenRepository
+
+    with TestClient(app) as client:
+        tokens = _register(client)
+        headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+        me = client.get("/api/v1/auth/me", headers=headers).json()
+
+    async def many_cut_offs() -> None:
+        async with SessionLocal() as session:
+            repo = RevokedTokenRepository(session)
+            for _ in range(20):
+                await repo.cut_off(me["id"])
+
+    before = next_issue_us()
+    asyncio.run(many_cut_offs())
+    from app.repositories import revoked_tokens
+
+    # The start-up floor is paid once per start; the cut-offs themselves add nothing.
+    bound = max(before, time.time_ns() // 1000 + CLOCK_SKEW_MARGIN_US, revoked_tokens._cut_off_floor_us)
+    assert next_issue_us() - bound <= 5_000_000, next_issue_us() - bound
+
+    # And a token issued afterwards is still valid (stamped after the last cut-off).
+    with TestClient(app) as client:
+        fresh = client.post("/api/v1/auth/login", json={"email": me["email"], "password": "Password123*"})
+        assert fresh.status_code == 200, fresh.text
+        token = fresh.json()["access_token"]
+        assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200

@@ -190,8 +190,9 @@ describe('C-04 third review: logout and other tabs', () => {
     });
     await apiClient('/equipment').catch(() => undefined);
     expect(tokenStorage.getAccessToken()).toBeNull();
-    // Never POST a late pair to /auth/logout: that would end the family for every tab.
-    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/auth/logout'))).toBe(false);
+    // The late pair is revoked alone (C-23), never with a request that ends the family.
+    const logouts = fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/auth/logout'));
+    expect(logouts.every(([, init]) => JSON.parse(String(init?.body)).only_this_token === true)).toBe(true);
   });
 
   it('never replays a request with the tokens of a different user signed in by another tab', async () => {
@@ -505,6 +506,24 @@ describe('C-04 eighth review', () => {
     expect(JSON.parse(String(logoutCall?.[1]?.body))).toEqual({ refresh_token: fakeJwt(1, 1, 'pw') });
   });
 
+  it('a pair renewed after storage was emptied is revoked, even from a pre-C-04 token (C-23)', async () => {
+    // A token issued before C-04 has no session family: the other tab's logout could not
+    // end it, so the pair this renewal produced would stay valid for its lifetime.
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (isRefresh(input)) {
+        tokenStorage.clearTokens(); // logged out meanwhile
+        return json(200, { access_token: 'late', refresh_token: fakeJwt(1, 1, 'late') });
+      }
+      if (String(input).endsWith('/auth/logout')) return json(200, { message: 'ok' });
+      return json(401, { detail: 'expired' });
+    });
+    await apiClient('/equipment').catch(() => undefined);
+    const logoutCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/auth/logout'));
+    // Revoked on its own (only_this_token): no family is ended from here.
+    expect(JSON.parse(String(logoutCall?.[1]?.body))).toEqual({ refresh_token: fakeJwt(1, 1, 'late'), only_this_token: true });
+    expect(tokenStorage.getRefreshToken()).toBeNull();
+  });
+
   it('another tab signing out during a renewal ends this tab too', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       if (isRefresh(input)) {
@@ -704,6 +723,36 @@ describe('C-04 eleventh review: AuthProvider and login page', () => {
     await screen.findByText('true-false');
     window.dispatchEvent(new CustomEvent('auth:expired', { detail: { reason: 'logout' } }));
     expect(await screen.findByText('false-false')).toBeInTheDocument();
+  });
+
+  it('showing the notice clears sessionExpired, so a later redirect does not repeat it (C-23)', async () => {
+    tokenStorage.setTokens('a', OLD_R);
+    vi.spyOn(authApi, 'getMe').mockResolvedValue({ id: 1, email: 'x@example.com', roles: [], permissions: {} } as never);
+    vi.spyOn(companyApi, 'getMe').mockResolvedValue({ id: 1 } as never);
+    const { LoginPage } = await import('../features/auth/AuthPages');
+    const Probe = () => <div data-testid="flag">{String(useAuth().sessionExpired)}</div>;
+    const Gate = () => {
+      const { isAuthenticated, sessionExpired } = useAuth();
+      if (isAuthenticated) return <div>inside</div>;
+      return <LoginPageWithNotice notice={sessionExpired ? 'sessionExpired' : undefined} />;
+    };
+    const LoginPageWithNotice = ({ notice }: { notice?: string }) => (
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: notice ? { notice } : null }]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    render(
+      <AuthProvider>
+        <Probe />
+        <Gate />
+      </AuthProvider>,
+    );
+    await screen.findByText('inside');
+    window.dispatchEvent(new Event('auth:expired'));
+    expect(await screen.findByText(i18n.t('auth.login.sessionExpired'))).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('flag').textContent).toBe('false'));
   });
 
   it('the login page clears the notice from history after showing it', async () => {

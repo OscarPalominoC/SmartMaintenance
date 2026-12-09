@@ -23,7 +23,7 @@ pip install -r requirements-dev.txt
 alembic upgrade head          # con PostgreSQL: aplicar migraciones antes de arrancar
 alembic revision --autogenerate -m "descripcion"   # nueva migración (revisarla a mano)
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000   # Swagger en /docs
-$env:PYTHONPATH="."; .\venv\Scripts\python -m pytest -v       # 500 pruebas
+$env:PYTHONPATH="."; .\venv\Scripts\python -m pytest -v       # 507 pruebas
 # Pruebas de migraciones contra un PostgreSQL desechable (su esquema se borra):
 # $env:TEST_POSTGRES_URL="postgresql+asyncpg://user:pass@127.0.0.1:5432/scratch"
 ruff check app tests
@@ -49,7 +49,7 @@ Frontend (desde `frontend/`):
 ```powershell
 npm install
 npm run dev      # http://localhost:3000, proxy /api -> http://127.0.0.1:8000
-npm test         # vitest run, 373 pruebas
+npm test         # vitest run, 404 pruebas
 npm run build    # tsc && vite build
 ```
 
@@ -99,7 +99,7 @@ npm run build    # tsc && vite build
 4. **Nada de SQL en routers.** La lógica va en `services` y el acceso a datos en `repositories`. Los endpoints declaran `response_model` y el tipo de retorno.
 5. **i18n total:** cero textos hardcodeados en JSX. Toda clave nueva se agrega en `es.json` **y** `en.json`. `test/i18nCoverage.test.ts` lo vigila (también toasts, atributos y la paridad de claves). Fechas y números, con `lib/utils/formatters.ts`, que sigue el idioma activo; los nombres que no se traducen van en `lib/brand.ts`.
 6. **El frontend llama a la API solo vía `lib/api/services.ts`.** Si cambia la forma de una respuesta, actualiza en el mismo cambio `schemas.py`, `types/domain.ts`, `services.ts` y las pruebas.
-7. **TDD:** escribe la prueba primero. No dejes en rojo las suites (500 backend / 373 frontend). Todo endpoint nuevo prueba: caso feliz, 401, 403 por rol, 404 de otra empresa y 422.
+7. **TDD:** escribe la prueba primero. No dejes en rojo las suites (507 backend / 404 frontend). Todo endpoint nuevo prueba: caso feliz, 401, 403 por rol, 404 de otra empresa y 422.
 8. **Reportes y descargas** (PDF): requieren permiso `REPORTS`, filtro por tenant, nombre de archivo generado por el servidor y registro en auditoría.
 
 ## Deuda técnica conocida (no empeorar)

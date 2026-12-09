@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { contextualRoutesMap, faqsData, helpCategories } from '../data/helpData';
 import { ContactSupportModal } from './ContactSupportModal';
+import { useDialog } from '../../../lib/ui/useDialog';
 
 interface ContextualHelpDrawerProps {
   isOpen: boolean;
@@ -30,6 +31,10 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
   const [expandedFaqId, setExpandedFaqId] = useState<number | null>(null);
   const [drawerSearch, setDrawerSearch] = useState('');
   const [supportModalOpen, setSupportModalOpen] = useState(false);
+
+  // Escape, focus trap and focus return shared with every dialog (C-23).
+  const drawerTitleId = useId();
+  const drawerRef = useDialog<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -66,6 +71,10 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
   return (
     <>
       <div
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={drawerTitleId}
         data-testid="contextual-help-drawer"
         className="fixed inset-0 z-50 overflow-hidden"
       >
@@ -89,7 +98,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                       {isEn ? 'Contextual Guide' : 'Guía Contextual'}
                     </span>
                   </div>
-                  <h3 className="font-bold text-base text-white leading-tight mt-0.5">
+                  <h3 id={drawerTitleId} className="font-bold text-base text-white leading-tight mt-0.5">
                     {isEn ? 'Smart Assistant' : 'Asistente de Ayuda'}
                   </h3>
                 </div>

@@ -24,6 +24,7 @@ import { SignaturePad } from '../../components/forms/SignaturePad';
 import { CameraEvidenceCapture } from '../maintenance/components/CameraEvidenceCapture';
 import { EvidenceGallery } from '../maintenance/components/EvidenceGallery';
 import { evidenceCounts, hasStartAndEndPhotos } from '../maintenance/evidenceCounts';
+import { useDirty } from '../../lib/ui/useDirty';
 
 interface TechnicianDashboardProps {
   workOrders: WorkOrder[];
@@ -175,6 +176,9 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
     }
   };
 
+  // Closing a form with unsaved changes asks first (C-23).
+  const execDirty = useDirty({ checklist, finalState, signatureData, notes }, execModalOpen);
+
   return (
     <div className="space-y-6" data-testid="technician-dashboard">
       {/* Header Banner */}
@@ -325,6 +329,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
       {execModalOpen && selectedWo && (
         <Modal
           isOpen={execModalOpen}
+          dirty={execDirty}
           onClose={() => closeExecution()}
           title={t('technician.executionTitle', { id: selectedWo.id })}
           size="lg"

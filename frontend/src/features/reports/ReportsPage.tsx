@@ -23,9 +23,12 @@ import {
   AlertTriangle,
   ShieldCheck,
 } from 'lucide-react';
+import { useRowGuard } from '../../lib/ui/useSubmitGuard';
 
 export const ReportsPage: React.FC = () => {
   const { t } = useTranslation();
+  // One download per report at a time: a second click is ignored (C-23).
+  const rowGuard = useRowGuard<number>();
   const [loadError, setLoadError] = useState(false);
   const showApiError = useApiErrorToast();
   // Generating writes a report: REPORTS:write (mirrors the server, C-07).
@@ -86,7 +89,7 @@ export const ReportsPage: React.FC = () => {
     fetchMetrics();
   }, []);
 
-  const handleDownload = async (r: ReportItem) => {
+  const handleDownload = rowGuard.guard((r) => r.id, async (r: ReportItem) => {
     try {
       // Informational, not a success: the download may still fail (C-06).
       info(t('reports.downloading'), t('reports.downloadTitle'));
@@ -94,7 +97,7 @@ export const ReportsPage: React.FC = () => {
     } catch (err) {
       showDownloadError(err);
     }
-  };
+  });
 
   const handleExportPdf = () => {
     setIsModalOpen(true);
@@ -166,7 +169,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.totalEquipment')}
               </span>
-              <div className="text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
                 {formatNumber(metrics.total_equipment)}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
@@ -182,7 +185,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.activeEquipment')}
               </span>
-              <div className="text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
                 {formatNumber(metrics.active_equipment)}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
@@ -198,7 +201,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.openWorkOrders')}
               </span>
-              <div className="text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
                 {metrics.open_work_orders}
               </div>
               <span className="text-[11px] font-semibold text-error flex items-center gap-1">
@@ -214,7 +217,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.completedWorkOrders')}
               </span>
-              <div className="text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
                 {metrics.completed_work_orders}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
@@ -233,7 +236,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.criticalDown')}
               </span>
-              <div className="text-2xl font-black text-error">{metrics.open_incidents}</div>
+              <div className="tabular-nums text-2xl font-black text-error">{metrics.open_incidents}</div>
               <span className="text-[11px] font-semibold text-danger flex items-center gap-1">
                 <AlertTriangle className="w-3 h-3" />{' '}
                 {t('reports.kpi.overdueMaintenances', { count: metrics.overdue_maintenances })}
@@ -247,7 +250,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.compliance')}
               </span>
-              <div className="text-2xl font-black text-primary">{compliancePct}%</div>
+              <div className="tabular-nums text-2xl font-black text-primary">{compliancePct}%</div>
               <span className="text-[11px] font-semibold text-secondary flex items-center gap-1">
                 {t('reports.kpi.complianceSub')}
               </span>
@@ -310,6 +313,7 @@ export const ReportsPage: React.FC = () => {
                       variant="outline"
                       size="sm"
                       onClick={() => handleDownload(r)}
+                      disabled={rowGuard.isBusy(r.id)}
                       className="flex items-center gap-1.5"
                     >
                       <Download className="w-4 h-4" />

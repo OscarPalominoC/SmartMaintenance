@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { auditApi } from '../../lib/api/services';
+import { auditApi, reportsApi } from '../../lib/api/services';
 import { AuditAction, AuditLog } from '../../types/domain';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
@@ -9,6 +9,7 @@ import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackSta
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDateTime } from '../../lib/utils/formatters';
 import { ShieldCheck, Download, Search } from 'lucide-react';
+import { useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 
 type BadgeVariant = 'success' | 'warning' | 'info' | 'danger';
 
@@ -31,6 +32,18 @@ export const AuditPage: React.FC = () => {
   const showApiError = useApiErrorToast();
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const { busy: exporting, guard } = useSubmitGuard();
+
+  // The export is the server's audit package report (C-23): named by the server,
+  // scoped to the company and itself recorded in the audit log. One at a time.
+  const handleExport = guard(async () => {
+    try {
+      const report = await reportsApi.generate({ type: 'AUDIT_PACKAGE', format: 'PDF' });
+      await reportsApi.download(report.id);
+    } catch (err) {
+      showApiError(err);
+    }
+  });
 
   const loadLogs = useCallback(async () => {
     setIsLoading(true);
@@ -82,7 +95,14 @@ export const AuditPage: React.FC = () => {
               className="pl-9 pr-3 py-1.5 bg-surface-container-low border border-border-light rounded-lg text-xs w-60 focus:ring-2 focus:ring-primary focus:outline-none"
             />
           </div>
-          <Button variant="outline" size="sm" className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleExport()}
+            isLoading={exporting}
+            data-testid="audit-export-btn"
+            className="flex items-center gap-1.5"
+          >
             <Download className="w-4 h-4" />
             {t('audit.exportLog')}
           </Button>

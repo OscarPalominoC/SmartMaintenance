@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Shield, CheckSquare, Square, Loader2, X, Check } from 'lucide-react';
 import { Role, PermissionModule, Permission } from '../../../types/domain';
 import { rolesApi, permissionsApi } from '../../../lib/api/services';
 import { useToast } from '../../../app/providers/ToastProvider';
 import { apiErrorMessage } from '../../../lib/api/apiErrors';
+import { useDialog } from '../../../lib/ui/useDialog';
 
 type MatrixAction = 'READ' | 'WRITE' | 'DELETE' | 'APPROVE';
 const MATRIX_ACTIONS: MatrixAction[] = ['READ', 'WRITE', 'DELETE', 'APPROVE'];
@@ -81,6 +82,10 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
       cancelled = true;
     };
   }, [isOpen, role]);
+
+  // Escape, focus trap and focus return shared with every dialog (C-23).
+  const dialogTitleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(isOpen && !!role, onClose);
 
   if (!isOpen || !role) return null;
 
@@ -188,7 +193,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
   };
 
   return (
-    <div
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={dialogTitleId}
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
       data-testid="permission-matrix-modal"
     >
@@ -201,7 +206,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                <h2 id={dialogTitleId} className="text-lg font-black text-slate-900 dark:text-white">
                   {t('rolesPage.matrix.title', { name: role.name })}
                 </h2>
                 <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 uppercase">

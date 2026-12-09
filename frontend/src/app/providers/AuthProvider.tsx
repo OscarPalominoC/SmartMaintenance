@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from 'react';
 import { User, Company } from '../../types/domain';
 import { tokenStorage } from '../../lib/auth/tokenStorage';
 import { authApi, companyApi } from '../../lib/api/services';
@@ -20,6 +20,8 @@ interface AuthContextType {
   sessionError: boolean;
   /** True after the session could not be renewed (C-04); the login page explains it. */
   sessionExpired: boolean;
+  /** The login page showed the "session expired" notice: clear it so it is not repeated (C-23). */
+  acknowledgeSessionExpired: () => void;
   login: (tokens: { access_token: string; refresh_token?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUserData: () => Promise<void>;
@@ -152,6 +154,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  const acknowledgeSessionExpired = useCallback(() => setSessionExpired(false), []);
+
   const login = async (tokens: { access_token: string; refresh_token?: string }) => {
     sessionGen.current += 1;
     tokenStorage.setTokens(tokens.access_token, tokens.refresh_token);
@@ -209,6 +213,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         sessionError,
         sessionExpired,
+        acknowledgeSessionExpired,
         login,
         logout,
         refreshUserData,

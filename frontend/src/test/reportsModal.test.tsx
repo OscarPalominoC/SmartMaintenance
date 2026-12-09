@@ -273,6 +273,19 @@ describe('C-06 follow-ups: download feedback', () => {
 
   const toastOf = (text: string) => screen.getByText(text).closest('[data-toast-type]') as HTMLElement;
 
+  it('a second click while the file downloads does nothing: one download, one audit entry (C-23)', async () => {
+    let finish: () => void = () => {};
+    vi.mocked(reportsApi.download).mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderWithProviders(<ReportsPage />);
+    const button = await screen.findByRole('button', { name: i18n.t('reports.download') });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(reportsApi.download).toHaveBeenCalledTimes(1);
+    expect(button).toBeDisabled();
+    finish();
+    await waitFor(() => expect(button).not.toBeDisabled());
+  });
+
   it('the download toast is informational, never a success next to an error', async () => {
     const { ApiError } = await import('../lib/api/client');
     vi.mocked(reportsApi.download).mockRejectedValueOnce(new ApiError(403, 'Forbidden'));

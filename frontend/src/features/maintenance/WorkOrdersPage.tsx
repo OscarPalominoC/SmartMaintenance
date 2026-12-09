@@ -51,6 +51,8 @@ import { ReviewWorkOrderModal } from './components/ReviewWorkOrderModal';
 import { ClosureSummary } from './components/ClosureSummary';
 import { canCloseByException, canReviewOrder, isAssignedTechnician } from './reviewRules';
 import { formatDate } from '../../lib/utils/formatters';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 
 const priorityColors: Record<string, string> = {
   CRITICAL: 'bg-red-100 text-red-900',
@@ -93,6 +95,9 @@ const isMaintenanceTechnician = (user: User): boolean => {
 
 export const WorkOrdersPage: React.FC = () => {
   const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
   const { canWrite, canDelete, canApprove, canRead, hasRole, canViewAudit } = usePermissions();
   const { user } = useAuth();
   const { success } = useToast();
@@ -278,7 +283,7 @@ export const WorkOrdersPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveWorkOrder = async (e: React.FormEvent) => {
+  const handleSaveWorkOrder = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     // Fields both DTOs accept. Equipment and maintenance type are fixed once the order
     // exists, and a new order always starts OPEN (C-09: unknown fields are a 422).
@@ -309,9 +314,9 @@ export const WorkOrdersPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal open so the user can fix the data
     }
-  };
+  });
 
-  const handleToggleArchive = async (wo: WorkOrder) => {
+  const handleToggleArchive = rowGuard.guard((wo) => wo.id, async (wo: WorkOrder) => {
     const nextStatus: WorkOrderStatus = wo.status === 'CANCELLED' ? 'OPEN' : 'CANCELLED';
     try {
       const updated = await workOrdersApi.update(wo.id, { status: nextStatus });
@@ -319,10 +324,10 @@ export const WorkOrdersPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
   // Activity handlers
-  const handleAddActivity = async (e: React.FormEvent) => {
+  const handleAddActivity = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedWo || !newActivityDesc.trim()) return;
     try {
@@ -332,7 +337,7 @@ export const WorkOrdersPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
   const handleToggleActivity = async (act: WorkOrderActivity) => {
     if (!selectedWo) return;
@@ -367,19 +372,19 @@ export const WorkOrdersPage: React.FC = () => {
   const replaceOrder = (updated: WorkOrder) =>
     setWorkOrders((prev) => prev.map((w) => (w.id === updated.id ? { ...w, ...updated } : w)));
 
-  const runTransition = async (action: () => Promise<WorkOrder>, message?: string) => {
+  const runTransition = guard(async (action: () => Promise<WorkOrder>, message?: string) => {
     try {
       replaceOrder(await action());
       if (message) success(message);
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
   const signatureType: 'TECHNICIAN' | 'CLIENT' = selectedWo && isAssignedTechnician(user, selectedWo) ? 'TECHNICIAN' : 'CLIENT';
 
   // Signature handlers
-  const handleSaveSignature = async (sigBase64: string) => {
+  const handleSaveSignature = guard(async (sigBase64: string) => {
     if (!selectedWo) return;
     try {
       // The SUPERVISOR signature only comes from the approval (C-27).
@@ -392,7 +397,11 @@ export const WorkOrdersPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const rescheduleDirty = useDirty({ rescheduleDate, rescheduleTechId, rescheduleReason }, rescheduleModalOpen);
+  const woDirty = useDirty(woForm, isModalOpen && modalMode !== 'view');
 
   return (
     <div className="space-y-6 font-sans">
@@ -589,6 +598,7 @@ export const WorkOrdersPage: React.FC = () => {
                             {canDelete('WORK_ORDERS') && (
                               <button
                                 onClick={() => handleToggleArchive(wo)}
+                              disabled={rowGuard.isBusy(wo.id)}
                                 data-testid="wo-archive-btn"
                                 className={`text-outline transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer ${wo.status === 'CANCELLED' ? 'hover:text-success' : 'hover:text-danger'}`}
                                 title={wo.status === 'CANCELLED' ? t('workOrders.actions.reopen') : t('workOrders.actions.cancel')}
@@ -752,6 +762,7 @@ export const WorkOrdersPage: React.FC = () => {
       {rescheduleModalOpen && rescheduleTarget && (
         <Modal
           isOpen={rescheduleModalOpen}
+          dirty={rescheduleDirty}
           onClose={() => setRescheduleModalOpen(false)}
           title={t('workOrders.reschedule.title', { id: rescheduleTarget.id })}
         >
@@ -808,7 +819,8 @@ export const WorkOrdersPage: React.FC = () => {
               <Button
                 variant="primary"
                 data-testid="confirm-reschedule-btn"
-                onClick={async () => {
+                isLoading={busy}
+                onClick={guard(async () => {
                   try {
                     const updated = await workOrdersApi.update(rescheduleTarget.id, {
                       scheduled_date: rescheduleDate ? new Date(rescheduleDate).toISOString() : undefined,
@@ -820,7 +832,7 @@ export const WorkOrdersPage: React.FC = () => {
                   } catch (err) {
                     showApiError(err); // keep the modal open with the user's input
                   }
-                }}
+                })}
               >
                 {t('workOrders.reschedule.save')}
               </Button>
@@ -832,6 +844,7 @@ export const WorkOrdersPage: React.FC = () => {
       {/* Work Order CRUD / Extended Modal */}
       <Modal
         isOpen={isModalOpen}
+        dirty={woDirty}
         onClose={() => setIsModalOpen(false)}
         dataTestId={
           modalMode === 'view'
@@ -967,7 +980,7 @@ export const WorkOrdersPage: React.FC = () => {
                     onChange={(e) => setNewActivityDesc(e.target.value)}
                     className="flex-1 border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
                   />
-                  <Button size="sm" variant="primary" type="submit">{t('workOrders.activities.add')}</Button>
+                  <Button size="sm" variant="primary" type="submit" isLoading={busy}>{t('workOrders.activities.add')}</Button>
                 </form>
 
                 <div className="space-y-1.5 max-h-60 overflow-y-auto">
@@ -1202,7 +1215,7 @@ export const WorkOrdersPage: React.FC = () => {
               <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button variant="primary" type="submit">
+              <Button variant="primary" type="submit" isLoading={busy}>
                 {modalMode === 'edit' ? t('workOrders.form.saveChanges') : t('workOrders.form.create')}
               </Button>
             </div>

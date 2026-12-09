@@ -1,5 +1,6 @@
 """Persistence for revoked refresh tokens."""
 
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -26,6 +27,11 @@ class RevokeResult:
 
 # Tolerated clock step between restarts/hosts when sealing a cut-off (5 minutes).
 CLOCK_SKEW_MARGIN_US = 300 * 1_000_000
+# Room for the stamps a previous process issued one microsecond apart past its own seed
+# (they were lost with it): up to 60 million tokens (C-23).
+RESTART_SLACK_US = 60 * 1_000_000
+# Set on start-up: every cut-off of this process lies above it (see seed_issue_clock).
+_cut_off_floor_us = 0
 
 
 class RevokedTokenRepository:
@@ -120,7 +126,14 @@ class RevokedTokenRepository:
             # Margin for clock steps (restart with the clock behind, NTP): the cut-off
             # lies above any token issued before it; the issue clock is moved past it
             # so pairs issued afterwards (this device's new pair) stay valid.
-            now_us = next_issue_us() + CLOCK_SKEW_MARGIN_US
+            # The margin is measured from the wall clock, not added to the issue clock:
+            # repeated cut-offs never push it further ahead (C-23); next_issue_us()
+            # still keeps the cut-off above every stamp already issued.
+            now_us = max(
+                next_issue_us(),
+                time.time_ns() // 1000 + CLOCK_SKEW_MARGIN_US,
+                _cut_off_floor_us,
+            )
             advance_issue_clock(now_us)
             statement = insert_fn(RefreshCutoff).values(user_id=user_id, not_before_us=now_us)
             statement = statement.on_conflict_do_update(
@@ -207,7 +220,15 @@ async def seed_issue_clock(session: AsyncSession) -> None:
     """
     At startup, move the issue clock past every stored cut-off: after a restart with
     a clock that is behind, a fresh login must never be stamped before a cut-off.
+
+    The stamps the previous process issued were lost with it. They lie below the latest
+    stored cut-off plus the margin plus a few microseconds per token, or below a wall
+    clock at most the margin ahead of this one. Every cut-off of this process is kept
+    above that floor, so it still covers every token issued before the restart. The
+    slack is paid once per start, never added on each cut-off (C-23).
     """
+    global _cut_off_floor_us
     latest = await session.scalar(select(func.max(RefreshCutoff.not_before_us)))
     if latest:
-        advance_issue_clock(int(latest))
+        advance_issue_clock(int(latest) + CLOCK_SKEW_MARGIN_US)
+        _cut_off_floor_us = int(latest) + CLOCK_SKEW_MARGIN_US + RESTART_SLACK_US

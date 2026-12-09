@@ -8,6 +8,7 @@ import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/api
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { buildStatusData, buildTrendData } from './dashboardCharts';
 import { ErrorState, Spinner } from '../../components/ui/FeedbackStates';
+import { Modal } from '../../components/ui/Modal';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, PieChart, Pie, Cell
@@ -64,6 +65,8 @@ export const DashboardPage: React.FC = () => {
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [technicians, setTechnicians] = useState<User[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  // Alerts are only counted once incidents arrived (C-23): never a false "0 urgent".
+  const [incidentsState, setIncidentsState] = useState<'loading' | 'ready' | 'error'>('loading');
   const showApiError = useApiErrorToast();
   const { hasPermission } = usePermissions();
   const [metricsError, setMetricsError] = useState(false);
@@ -95,9 +98,11 @@ export const DashboardPage: React.FC = () => {
       if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
       if (techRes.status === 'fulfilled') setTechnicians(techRes.value);
       if (incRes.status === 'fulfilled') setIncidents(incRes.value);
+      setIncidentsState(incRes.status === 'fulfilled' ? 'ready' : 'error');
       const failure = firstRejection(results);
       if (failure) showApiError(failure);
     } catch (err) {
+      setIncidentsState('error');
       showApiError(err);
     }
   };
@@ -162,7 +167,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.total_equipment}</div>
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.total_equipment}</div>
                   <div className="flex items-center gap-1 text-success text-[11px] font-semibold">
                     <TrendingUp className="w-3 h-3" />{' '}
                     {t('dashboard.kpi.activeRate', { active: metrics.active_equipment, rate: uptimeRate })}
@@ -181,7 +186,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.active_equipment}</div>
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.active_equipment}</div>
                   <div className="text-[11px] text-on-surface-variant font-medium">
                     {t('dashboard.kpi.availabilityRate', { rate: uptimeRate })}
                   </div>
@@ -199,7 +204,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
                     {metrics.overdue_maintenances || metrics.open_incidents}
                   </div>
                   <div className="flex items-center gap-1 text-danger text-[11px] font-semibold">
@@ -220,7 +225,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
                     {totalActiveOrders}
                   </div>
                   <div className="text-[11px] text-on-surface-variant font-medium">
@@ -299,13 +304,27 @@ export const DashboardPage: React.FC = () => {
         <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-semibold text-on-surface dark:text-white">{t('dashboard.criticalAlerts')}</h2>
-            <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-semibold">
+            <span
+              data-testid="urgent-badge"
+              aria-busy={incidentsState === 'loading'}
+              className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums"
+            >
               {/* Real open incidents (available to every role), never a placeholder metric. */}
-              {incidents.filter((i) => i.status !== 'CLOSED').length} {t('dashboard.urgent')}
+              {incidentsState === 'ready'
+                ? `${incidents.filter((i) => i.status !== 'CLOSED').length} ${t('dashboard.urgent')}`
+                : `— ${t('dashboard.urgent')}`}
             </span>
           </div>
           <div className="space-y-3 flex-1">
-            {incidents.filter((i) => i.status !== 'CLOSED').length === 0 ? (
+            {incidentsState === 'loading' ? (
+              <div className="flex justify-center py-8">
+                <Spinner size="sm" />
+              </div>
+            ) : incidentsState === 'error' ? (
+              <div className="text-center py-8 text-xs text-on-surface-variant" role="status">
+                {t('dashboard.alertsUnavailable')}
+              </div>
+            ) : incidents.filter((i) => i.status !== 'CLOSED').length === 0 ? (
               <div className="text-center py-8 text-xs text-on-surface-variant">
                 {t('dashboard.noCriticalAlerts')}
               </div>
@@ -417,26 +436,24 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {selectedAlert && (
-        <div
-          data-testid="alert-detail-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200"
-        >
-          <div className="bg-white dark:bg-card-dark rounded-xl p-6 max-w-md w-full border border-border-light dark:border-border-dark shadow-xl">
-            <h3 className="text-lg font-bold text-on-surface dark:text-white mb-2">{selectedAlert.title}</h3>
-            <p className="text-sm text-secondary mb-4">{selectedAlert.desc}</p>
-            <div className="flex justify-end gap-3">
-              <button
-                data-testid="alert-modal-close-btn"
-                onClick={() => setSelectedAlert(null)}
-                className="px-4 py-2 bg-surface-container border border-border-light rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
-              >
-                {t('common.close')}
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={!!selectedAlert}
+        onClose={() => setSelectedAlert(null)}
+        title={selectedAlert?.title}
+        size="sm"
+        dataTestId="alert-detail-modal"
+      >
+        <p className="text-sm text-secondary mb-4">{selectedAlert?.desc}</p>
+        <div className="flex justify-end gap-3">
+          <button
+            data-testid="alert-modal-close-btn"
+            onClick={() => setSelectedAlert(null)}
+            className="px-4 py-2 bg-surface-container border border-border-light rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
+          >
+            {t('common.close')}
+          </button>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

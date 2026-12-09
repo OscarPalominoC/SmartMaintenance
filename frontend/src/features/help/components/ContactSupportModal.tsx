@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Send, CheckCircle2, HelpCircle, LifeBuoy } from 'lucide-react';
+import { useDialog } from '../../../lib/ui/useDialog';
 
 interface ContactSupportModalProps {
   isOpen: boolean;
@@ -18,6 +19,10 @@ export const ContactSupportModal: React.FC<ContactSupportModalProps> = ({ isOpen
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  // Escape, focus trap and focus return shared with every dialog (C-23).
+  const dialogTitleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -39,7 +44,7 @@ export const ContactSupportModal: React.FC<ContactSupportModalProps> = ({ isOpen
   };
 
   return (
-    <div
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={dialogTitleId}
       data-testid="contact-support-modal"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
@@ -51,7 +56,7 @@ export const ContactSupportModal: React.FC<ContactSupportModalProps> = ({ isOpen
               <LifeBuoy className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h3 className="font-bold text-lg leading-tight">
+              <h3 id={dialogTitleId} className="font-bold text-lg leading-tight">
                 {isEn ? 'Contact Technical Support' : 'Contactar a Soporte Técnico'}
               </h3>
               <p className="text-xs text-blue-100 mt-0.5">

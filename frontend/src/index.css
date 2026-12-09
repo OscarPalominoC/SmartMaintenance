@@ -6,6 +6,10 @@
   body {
     @apply min-h-screen font-sans;
   }
+  /* Figures line up in every column (C-23). */
+  table {
+    @apply tabular-nums;
+  }
 }
 
 /* Glassmorphism custom styles */

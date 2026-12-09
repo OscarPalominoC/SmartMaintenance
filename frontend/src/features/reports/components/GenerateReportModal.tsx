@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../../lib/utils/formatters';
 import { equipmentApi, reportsApi, companyApi } from '../../../lib/api/services';
@@ -22,6 +22,7 @@ import {
   Building2,
   X,
 } from 'lucide-react';
+import { useDialog } from '../../../lib/ui/useDialog';
 
 interface GenerateReportModalProps {
   isOpen: boolean;
@@ -244,10 +245,14 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
     reportsApi.download(generated.id).catch(showDownloadError);
   };
 
+  // Escape, focus trap and focus return shared with every dialog (C-23).
+  const dialogTitleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto">
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={dialogTitleId} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto">
       <div className="bg-surface-container-lowest dark:bg-card-dark rounded-2xl shadow-2xl border border-border-light dark:border-slate-800 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden my-6">
         {/* Header */}
         <div className="px-6 py-4 border-b border-border-light dark:border-slate-800 flex items-center justify-between bg-surface-bright dark:bg-slate-900">
@@ -256,7 +261,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
               <FileText className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-on-surface dark:text-white">
+              <h2 id={dialogTitleId} className="text-lg font-bold text-on-surface dark:text-white">
                 {t('reports.modal.title')}
               </h2>
               <p className="text-xs text-secondary flex items-center gap-2 mt-0.5">
@@ -671,7 +676,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
               {/* Equipment Table Preview */}
               <div>
                 <h4 className="text-xs font-bold uppercase text-secondary tracking-wider mb-2">{t('reports.modal.includedEquipment')}</h4>
-                <div className="border border-border-light dark:border-slate-800 rounded-xl overflow-hidden text-xs">
+                <div className="border border-border-light dark:border-slate-800 rounded-xl overflow-x-auto text-xs">
                   <table className="w-full text-left">
                     <thead className="bg-slate-100 dark:bg-slate-800/80 font-bold">
                       <tr>

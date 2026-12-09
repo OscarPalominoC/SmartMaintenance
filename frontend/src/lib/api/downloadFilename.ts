@@ -20,12 +20,17 @@ function parseDispositionFilename(disposition: string | null): string | null {
   const params = dispositionParams(disposition);
   const extended = params.get('filename*');
   if (extended !== undefined) {
-    // RFC 5987: charset'language'value. Only UTF-8 is decoded; any other charset
-    // (or a malformed value) falls back to the plain filename= parameter.
+    // RFC 5987: charset'language'value. UTF-8 and ISO-8859-1 (the two the RFC requires)
+    // are decoded; another charset or a malformed value falls back to filename=.
     const match = /^([^']*)'[^']*'(.*)$/.exec(extended);
-    if (match && match[1].trim().toLowerCase() === 'utf-8') {
+    const charset = match?.[1].trim().toLowerCase();
+    if (match && (charset === 'utf-8' || charset === 'iso-8859-1')) {
       try {
-        const decoded = baseName(decodeURIComponent(match[2]));
+        const raw =
+          charset === 'utf-8'
+            ? decodeURIComponent(match[2])
+            : match[2].replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+        const decoded = baseName(raw);
         if (decoded) return decoded;
       } catch {
         // Malformed percent-encoding: fall back to the plain parameter.
@@ -84,7 +89,25 @@ function dispositionParams(header: string): Map<string, string> {
   return params;
 }
 
+const MAX_NAME = 180;
+
+/**
+ * A name safe to save on any system (C-23): only the last path segment, without control
+ * characters, with the characters Windows forbids replaced, without leading dots (no
+ * hidden files) or trailing dots and spaces, and at most MAX_NAME characters with the
+ * extension kept. Null when nothing usable is left.
+ */
 function baseName(name: string): string | null {
-  const last = name.split(/[\\/]/).pop()?.trim() ?? '';
-  return last && last !== '.' && last !== '..' ? last : null;
+  const last = name.split(/[\\/]/).pop() ?? '';
+  // eslint-disable-next-line no-control-regex
+  const cleaned = last
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[<>:"|?*]/g, '_')
+    .replace(/^[\s.]+/, '')
+    .replace(/[\s.]+$/, '');
+  if (!cleaned) return null;
+  if (cleaned.length <= MAX_NAME) return cleaned;
+  const dot = cleaned.lastIndexOf('.');
+  const ext = dot > 0 && cleaned.length - dot <= 10 ? cleaned.slice(dot) : '';
+  return cleaned.slice(0, MAX_NAME - ext.length) + ext;
 }

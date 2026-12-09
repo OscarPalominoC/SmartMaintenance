@@ -320,6 +320,8 @@ class RoleCreate(StrictModel):
     code: str = Field(pattern=r"^[A-Z0-9_]+$", max_length=50)
     name: str = Field(min_length=1, max_length=100)
     description: str | None = None
+    # Granted in the same transaction (C-23): the role is never left without them.
+    permission_ids: UniqueIds = Field(default_factory=list)
 
 
 class RoleUpdate(StrictModel):

@@ -95,7 +95,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('executiveAudit.compliance')}</span>
-          <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">
+          <p className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white mt-2">
             {metrics.preventive_compliance_rate ?? 94.2}%
           </p>
           <p className="text-xs text-emerald-600 mt-1">Conformidad con normas ISO 55001 / RCM</p>
@@ -103,7 +103,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('executiveAudit.signedOrders')}</span>
-          <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">
+          <p className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white mt-2">
             {workOrders.filter(o => o.status === 'COMPLETED').length}
           </p>
           <p className="text-xs text-slate-500 mt-1">{t('executiveAudit.signedOrdersHint')}</p>
@@ -111,7 +111,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('executiveAudit.auditedEquipment')}</span>
-          <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">{equipments.length}</p>
+          <p className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white mt-2">{equipments.length}</p>
           <p className="text-xs text-slate-500 mt-1">{t('executiveAudit.auditedEquipmentHint')}</p>
         </div>
       </div>

@@ -17,6 +17,8 @@ import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { ApiError } from '../../lib/api/client';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 
 const statusStyles: Record<string, string> = {
   ACTIVE: 'bg-green-50 text-green-700 border border-green-200',
@@ -61,6 +63,9 @@ const getStatusLabelKey = (status: string) => {
 
 export const EquipmentPage: React.FC = () => {
   const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
   const navigate = useNavigate();
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -200,7 +205,7 @@ export const EquipmentPage: React.FC = () => {
     setIsSpecModalOpen(true);
   };
 
-  const handleSaveSpec = async (e: React.FormEvent) => {
+  const handleSaveSpec = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEq) return;
     try {
@@ -210,9 +215,9 @@ export const EquipmentPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal open with the user's input
     }
-  };
+  });
 
-  const handleCreateCategory = async (e: React.FormEvent) => {
+  const handleCreateCategory = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const fresh = await categoriesApi.create(catForm);
@@ -222,9 +227,9 @@ export const EquipmentPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
 
-  const handleSaveEquipment = async (e: React.FormEvent) => {
+  const handleSaveEquipment = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     // Shared fields; the code is fixed once created, so the update never sends it
     // (C-09: an unknown field is a 422). An empty date is "no date", not "".
@@ -253,9 +258,9 @@ export const EquipmentPage: React.FC = () => {
     } catch (err) {
       showApiError(err); // keep the modal open so the user can fix the data
     }
-  };
+  });
 
-  const handleToggleActive = async (eq: Equipment) => {
+  const handleToggleActive = rowGuard.guard((eq) => eq.id, async (eq: Equipment) => {
     const nextStatus: EquipmentStatus = eq.status === 'DECOMMISSIONED' ? 'ACTIVE' : 'DECOMMISSIONED';
     try {
       const updated = await equipmentApi.update(eq.id, { status: nextStatus });
@@ -263,7 +268,12 @@ export const EquipmentPage: React.FC = () => {
     } catch (err) {
       showApiError(err);
     }
-  };
+  });
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const catDirty = useDirty(catForm, isCatModalOpen);
+  const specDirty = useDirty(specForm, isSpecModalOpen);
+  const eqDirty = useDirty(eqForm, isModalOpen && modalMode !== 'view');
 
   return (
     <div className="space-y-6 font-sans">
@@ -460,6 +470,7 @@ export const EquipmentPage: React.FC = () => {
                             <button
                               data-testid="eq-archive-btn"
                               onClick={() => handleToggleActive(eq)}
+                              disabled={rowGuard.isBusy(eq.id)}
                               className={`text-outline transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer ${eq.status === 'DECOMMISSIONED' ? 'hover:text-success' : 'hover:text-danger'}`}
                               title={eq.status === 'DECOMMISSIONED' ? t('equipment.actions.reactivate') : t('equipment.actions.disable')}
                             >
@@ -516,6 +527,7 @@ export const EquipmentPage: React.FC = () => {
       {/* ─── Modal: Category Management ─── */}
       <Modal
         isOpen={isCatModalOpen}
+        dirty={catDirty}
         onClose={() => setIsCatModalOpen(false)}
         title={t('equipment.categories.title')}
       >
@@ -547,7 +559,7 @@ export const EquipmentPage: React.FC = () => {
               rows={2}
               className="w-full bg-surface border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
             />
-            <Button size="sm" variant="primary" type="submit">{t('equipment.categories.save')}</Button>
+            <Button size="sm" variant="primary" type="submit" isLoading={busy}>{t('equipment.categories.save')}</Button>
           </form>
 
           <div className="space-y-2">
@@ -570,6 +582,7 @@ export const EquipmentPage: React.FC = () => {
       {/* ─── Modal: Technical Specs Editor ─── */}
       <Modal
         isOpen={isSpecModalOpen}
+        dirty={specDirty}
         onClose={() => setIsSpecModalOpen(false)}
         title={t('equipment.spec.modalTitle', { name: selectedEq?.name ?? '' })}
       >
@@ -667,7 +680,7 @@ export const EquipmentPage: React.FC = () => {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" type="button" onClick={() => setIsSpecModalOpen(false)}>{t('common.cancel')}</Button>
-            <Button variant="primary" type="submit">{t('equipment.spec.save')}</Button>
+            <Button variant="primary" type="submit" isLoading={busy}>{t('equipment.spec.save')}</Button>
           </div>
         </form>
       </Modal>
@@ -675,6 +688,7 @@ export const EquipmentPage: React.FC = () => {
       {/* ─── Modal: Equipment View / Create / Edit ─── */}
       <Modal
         isOpen={isModalOpen}
+        dirty={eqDirty}
         onClose={() => setIsModalOpen(false)}
         dataTestId={
           modalMode === 'view'
@@ -908,7 +922,7 @@ export const EquipmentPage: React.FC = () => {
               <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button variant="primary" type="submit">
+              <Button variant="primary" type="submit" isLoading={busy}>
                 {modalMode === 'edit' ? t('equipment.form.saveChanges') : t('equipment.form.create')}
               </Button>
             </div>

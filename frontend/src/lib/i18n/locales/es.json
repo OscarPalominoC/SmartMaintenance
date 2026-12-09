@@ -154,7 +154,8 @@
     "unknownEquipment": "Equipo desconocido",
     "noDescription": "Sin descripción.",
     "incidentNumber": "Incidencia #{{id}}",
-    "roleLabel": "Rol: {{role}}"
+    "roleLabel": "Rol: {{role}}",
+    "alertsUnavailable": "No se pudieron cargar las alertas."
   },
   "equipment": {
     "title": "Directorio de Equipos",
@@ -619,7 +620,9 @@
     },
     "tabs": {
       "users": "Usuarios",
-      "roles": "Roles y Permisos"
+      "roles": "Roles y Permisos",
+      "usersCount": "Directorio de usuarios ({{count}})",
+      "rolesCount": "Roles y accesos ({{count}})"
     },
     "toast": {
       "created": "Colaborador registrado",
@@ -949,6 +952,12 @@
       "title": "Acceso Denegado",
       "body": "No tienes permisos suficientes para acceder a este recurso. La navegación y las acciones dependen de los permisos de tu rol.",
       "back": "Volver al panel"
+    },
+    "unsaved": {
+      "title": "¿Descartar los cambios?",
+      "body": "Hay cambios sin guardar en este formulario. Si cierras, se perderán.",
+      "keep": "Seguir editando",
+      "discard": "Descartar"
     }
   },
   "roles": {
@@ -1006,7 +1015,8 @@
     "noTechnicians": "No hay técnicos registrados",
     "manage": "Gestionar",
     "todayAndReview": "Órdenes de trabajo del día y en revisión",
-    "supervise": "Supervisar"
+    "supervise": "Supervisar",
+    "estimatedTime": "Tiempo estimado: {{hours}} h"
   },
   "technician": {
     "title": "Mis Órdenes de Trabajo",
