@@ -183,7 +183,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
   return (
     <div className="space-y-6" data-testid="technician-dashboard">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-800 text-white p-6 shadow-md">
+      <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-800 text-bone p-6 shadow-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-semibold uppercase tracking-wider mb-2 border border-white/30">
@@ -212,7 +212,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
           className={`pb-3 px-4 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
             activeTab === 'today'
               ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+              : 'border-transparent text-slate-500 dark:text-bone-400 hover:text-slate-700 dark:hover:text-bone-300'
           }`}
         >
           {t('common.today')} ({todayOrders.length})
@@ -222,7 +222,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
           className={`pb-3 px-4 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
             activeTab === 'upcoming'
               ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+              : 'border-transparent text-slate-500 dark:text-bone-400 hover:text-slate-700 dark:hover:text-bone-300'
           }`}
         >
           {t('common.upcoming')}
@@ -232,7 +232,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
           className={`pb-3 px-4 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
             activeTab === 'completed'
               ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+              : 'border-transparent text-slate-500 dark:text-bone-400 hover:text-slate-700 dark:hover:text-bone-300'
           }`}
         >
           {t('common.completed')} ({completedOrders.length})
@@ -243,7 +243,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
       <div className="space-y-3" data-testid="technician-orders-list">
         {displayedOrders.length === 0 ? (
           <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
-            <p className="text-slate-500 text-sm">{t('common.noData')}</p>
+            <p className="text-slate-500 dark:text-bone-400 text-sm">{t('common.noData')}</p>
           </div>
         ) : (
           displayedOrders.map(wo => {
@@ -262,30 +262,30 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="flex items-start gap-4">
                     <div className={`p-3 rounded-xl mt-0.5 ${
-                      isInProgress ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50' :
-                      wo.priority === 'CRITICAL' ? 'bg-red-100 text-red-700 dark:bg-red-950/50' :
-                      'bg-blue-50 text-blue-600 dark:bg-blue-950/50'
+                      isInProgress ? 'bg-emerald-100 text-emerald-700 dark:text-emerald-300 dark:bg-emerald-950/50' :
+                      wo.priority === 'CRITICAL' ? 'bg-red-100 text-red-700 dark:text-red-300 dark:bg-red-950/50' :
+                      'bg-blue-50 text-blue-600 dark:text-blue-300 dark:bg-blue-950/50'
                     }`}>
                       <Wrench className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-base text-slate-900 dark:text-white">OT #{wo.id}</span>
+                        <span className="font-bold text-base text-slate-900 dark:text-bone">OT #{wo.id}</span>
                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                           isInProgress ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' :
-                          wo.status === 'COMPLETED' ? 'bg-slate-100 text-slate-800 dark:bg-slate-800' :
+                          wo.status === 'COMPLETED' ? 'bg-slate-100 text-slate-800 dark:text-bone-200 dark:bg-slate-800' :
                           'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
                         }`}>
                           {enumLabel(wo.status)}
                         </span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-400 font-medium">
                           Prioridad: {wo.priority}
                         </span>
                       </div>
-                      <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-sm mt-1">
+                      <h3 className="font-semibold text-slate-800 dark:text-bone-200 text-sm mt-1">
                         {eq ? `${eq.code} - ${eq.name}` : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      <p className="text-xs text-slate-500 dark:text-bone-400 mt-1">
                         {wo.description || t('dashboard.noDescription')}
                       </p>
                     </div>
@@ -338,8 +338,8 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
           <div className="space-y-6">
             {/* Step 1: Checklist */}
             <div>
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
-                <CheckSquare className="w-4 h-4 text-blue-600" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-bone flex items-center gap-2 mb-3">
+                <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-300" />
                 {t('technician.checklistProgress')}
               </h4>
               <div className="space-y-2">
@@ -350,11 +350,11 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                     className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer flex items-center gap-3 transition"
                   >
                     {item.done ? (
-                      <CheckSquare className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+                      <CheckSquare className="w-5 h-5 text-emerald-600 dark:text-emerald-300 flex-shrink-0" />
                     ) : (
                       <Square className="w-5 h-5 text-slate-400 flex-shrink-0" />
                     )}
-                    <span className={`text-xs ${item.done ? 'line-through text-slate-400 font-normal' : 'text-slate-800 dark:text-slate-200 font-medium'}`}>
+                    <span className={`text-xs ${item.done ? 'line-through text-slate-400 font-normal' : 'text-slate-800 dark:text-bone-200 font-medium'}`}>
                       {t(`technician.checklist.${item.key}`)}
                     </span>
                   </div>
@@ -364,8 +364,8 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
 
             {/* Step 2: Evidence Attachment */}
             <div>
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
-                <Camera className="w-4 h-4 text-indigo-600" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-bone flex items-center gap-2 mb-2">
+                <Camera className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
                 {t('technician.addEvidence')}
               </h4>
               <div className="space-y-3">
@@ -381,7 +381,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
             {/* Step 3: Final Equipment State & Notes */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">
                   {t('technician.finalEquipmentState')}
                 </label>
                 <select
@@ -395,7 +395,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">
                   {t('technician.resolutionNotes')}
                 </label>
                 <input
@@ -410,8 +410,8 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
 
             {/* Step 4: Signature Capture */}
             <div>
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
-                <PenTool className="w-4 h-4 text-blue-600" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-bone flex items-center gap-2 mb-2">
+                <PenTool className="w-4 h-4 text-blue-600 dark:text-blue-300" />
                 {t('technician.technicianSignature')}
               </h4>
               <SignaturePad

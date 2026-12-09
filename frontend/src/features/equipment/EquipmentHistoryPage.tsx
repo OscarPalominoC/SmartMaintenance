@@ -139,11 +139,11 @@ export const EquipmentHistoryPage: React.FC = () => {
     <div className="space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <Link to="/equipment" className="text-xs text-primary hover:underline flex items-center gap-1 mb-1">
+          <Link to="/equipment" className="text-xs text-primary dark:text-brand-300 hover:underline flex items-center gap-1 mb-1">
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             {t('equipment.history.back')}
           </Link>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white">{t('equipment.history.title')}</h1>
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone">{t('equipment.history.title')}</h1>
           {data && (
             <p className="text-xs text-on-surface-variant mt-1">
               {t('equipment.history.subtitle', { code: data.equipment.code, name: data.equipment.name })}

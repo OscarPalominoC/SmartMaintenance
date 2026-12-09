@@ -54,7 +54,7 @@ export const LandingPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-bg-light dark:bg-bg-dark text-on-surface dark:text-slate-100 selection:bg-brand-500 selection:text-white font-sans">
+    <div className="min-h-screen bg-bg-light dark:bg-bg-dark text-on-surface dark:text-bone selection:bg-brand-500 selection:text-white font-sans">
       {/* ─── Navigation Bar ─── */}
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-border-light dark:border-border-dark">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
@@ -63,19 +63,19 @@ export const LandingPage: React.FC = () => {
               {APP_INITIALS}
             </div>
             <div>
-              <span className="text-xl font-black tracking-tight text-on-surface dark:text-white block">
+              <span className="text-xl font-black tracking-tight text-on-surface dark:text-bone block">
                 {APP_NAME}
               </span>
-              <span className="text-[10px] text-primary font-bold uppercase tracking-widest block -mt-1">
+              <span className="text-[10px] text-primary dark:text-brand-300 font-bold uppercase tracking-widest block -mt-1">
                 {APP_EDITION}
               </span>
             </div>
           </div>
 
           <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-secondary">
-            <a href="#features" className="hover:text-primary transition-colors">{t('landing.nav.features')}</a>
-            <a href="#pricing" className="hover:text-primary transition-colors">{t('landing.nav.pricing')}</a>
-            <a href="#faq" className="hover:text-primary transition-colors">{t('landing.nav.faq')}</a>
+            <a href="#features" className="hover:text-primary dark:hover:text-brand-200 transition-colors">{t('landing.nav.features')}</a>
+            <a href="#pricing" className="hover:text-primary dark:hover:text-brand-200 transition-colors">{t('landing.nav.pricing')}</a>
+            <a href="#faq" className="hover:text-primary dark:hover:text-brand-200 transition-colors">{t('landing.nav.faq')}</a>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -85,7 +85,7 @@ export const LandingPage: React.FC = () => {
                 i18n.changeLanguage(next);
                 localStorage.setItem('sm-lang', next);
               }}
-              className="flex items-center gap-1 text-xs font-bold text-secondary hover:text-primary bg-surface-container-low px-2.5 py-1.5 rounded-lg border border-border-light transition-colors"
+              className="flex items-center gap-1 text-xs font-bold text-secondary hover:text-primary dark:hover:text-brand-200 bg-surface-container-low px-2.5 py-1.5 rounded-lg border border-border-light transition-colors"
             >
               <Globe className="w-3.5 h-3.5" />
               {i18n.language === 'en' ? '🇺🇸 EN' : '🇪🇸 ES'}
@@ -107,12 +107,12 @@ export const LandingPage: React.FC = () => {
       {/* ─── Hero Section ─── */}
       <section className="relative overflow-hidden pt-20 pb-28 border-b border-border-light dark:border-border-dark">
         <div className="max-w-7xl mx-auto px-6 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-8">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary dark:text-brand-300 text-xs font-bold uppercase tracking-wider mb-8">
             <Zap className="w-3.5 h-3.5" />
             {t('landing.hero.badge')}
           </div>
 
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-on-surface dark:text-white max-w-4xl mx-auto leading-tight whitespace-pre-line">
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-on-surface dark:text-bone max-w-4xl mx-auto leading-tight whitespace-pre-line">
             {t('landing.hero.title')}
           </h1>
 
@@ -139,7 +139,7 @@ export const LandingPage: React.FC = () => {
       {/* ─── Features Section ─── */}
       <section id="features" className="py-24 max-w-7xl mx-auto px-6">
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <h2 className="text-3xl font-black text-on-surface dark:text-white tracking-tight">
+          <h2 className="text-3xl font-black text-on-surface dark:text-bone tracking-tight">
             {t('landing.features.title')}
           </h2>
           <p className="text-base text-secondary mt-2">
@@ -152,7 +152,7 @@ export const LandingPage: React.FC = () => {
             <div className="w-12 h-12 rounded-xl bg-primary-container text-white flex items-center justify-center mb-6">
               <Wrench className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-on-surface dark:text-white mb-2">
+            <h3 className="text-lg font-bold text-on-surface dark:text-bone mb-2">
               {t('landing.features.f1Title')}
             </h3>
             <p className="text-sm text-secondary leading-relaxed">
@@ -164,7 +164,7 @@ export const LandingPage: React.FC = () => {
             <div className="w-12 h-12 rounded-xl bg-primary-container text-white flex items-center justify-center mb-6">
               <Calendar className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-on-surface dark:text-white mb-2">
+            <h3 className="text-lg font-bold text-on-surface dark:text-bone mb-2">
               {t('landing.features.f2Title')}
             </h3>
             <p className="text-sm text-secondary leading-relaxed">
@@ -176,7 +176,7 @@ export const LandingPage: React.FC = () => {
             <div className="w-12 h-12 rounded-xl bg-primary-container text-white flex items-center justify-center mb-6">
               <FileText className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-on-surface dark:text-white mb-2">
+            <h3 className="text-lg font-bold text-on-surface dark:text-bone mb-2">
               {t('landing.features.f3Title')}
             </h3>
             <p className="text-sm text-secondary leading-relaxed">
@@ -190,7 +190,7 @@ export const LandingPage: React.FC = () => {
       <section id="pricing" className="py-24 bg-surface-container-low dark:bg-slate-900 border-t border-border-light dark:border-border-dark">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center max-w-3xl mx-auto mb-12">
-            <h2 className="text-3xl font-black text-on-surface dark:text-white tracking-tight">
+            <h2 className="text-3xl font-black text-on-surface dark:text-bone tracking-tight">
               {t('landing.pricing.title')}
             </h2>
             <p className="text-base text-secondary mt-2">
@@ -237,11 +237,11 @@ export const LandingPage: React.FC = () => {
                   </div>
                 )}
                 <div className="mb-6">
-                  <h3 className="text-xl font-bold text-on-surface dark:text-white">{plan.name}</h3>
+                  <h3 className="text-xl font-bold text-on-surface dark:text-bone">{plan.name}</h3>
                   <p className="text-xs text-secondary mt-1">{plan.description}</p>
                 </div>
                 <div className="flex items-baseline gap-1 mb-6">
-                  <span className="text-4xl font-black text-on-surface dark:text-white">{plan.price}</span>
+                  <span className="text-4xl font-black text-on-surface dark:text-bone">{plan.price}</span>
                   <span className="text-xs font-semibold text-secondary">{plan.period}</span>
                 </div>
                 <ul className="space-y-3 mb-8 flex-1">
@@ -269,7 +269,7 @@ export const LandingPage: React.FC = () => {
       {/* ─── FAQ Section ─── */}
       <section id="faq" className="py-24 max-w-4xl mx-auto px-6">
         <div className="text-center mb-16">
-          <h2 className="text-3xl font-black text-on-surface dark:text-white tracking-tight">
+          <h2 className="text-3xl font-black text-on-surface dark:text-bone tracking-tight">
             {t('landing.faq.title')}
           </h2>
           <p className="text-base text-secondary mt-2">
@@ -279,7 +279,7 @@ export const LandingPage: React.FC = () => {
 
         <div className="space-y-6">
           <div className="p-6 rounded-2xl bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark">
-            <h3 className="text-base font-bold text-on-surface dark:text-white mb-2">
+            <h3 className="text-base font-bold text-on-surface dark:text-bone mb-2">
               {t('landing.faq.q1')}
             </h3>
             <p className="text-sm text-secondary leading-relaxed">
@@ -287,7 +287,7 @@ export const LandingPage: React.FC = () => {
             </p>
           </div>
           <div className="p-6 rounded-2xl bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark">
-            <h3 className="text-base font-bold text-on-surface dark:text-white mb-2">
+            <h3 className="text-base font-bold text-on-surface dark:text-bone mb-2">
               {t('landing.faq.q2')}
             </h3>
             <p className="text-sm text-secondary leading-relaxed">
@@ -304,7 +304,7 @@ export const LandingPage: React.FC = () => {
             <div className="w-6 h-6 rounded-lg bg-primary-container text-white flex items-center justify-center font-bold text-xs">
               {APP_INITIALS}
             </div>
-            <span className="font-bold text-on-surface dark:text-white">{APP_NAME_FULL}</span>
+            <span className="font-bold text-on-surface dark:text-bone">{APP_NAME_FULL}</span>
           </div>
           <p>{t('landing.footer')}</p>
         </div>

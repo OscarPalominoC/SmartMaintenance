@@ -166,11 +166,11 @@ export const CalendarPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-bone flex items-center gap-2">
             <CalendarDays className="w-5 h-5 text-brand-500" />
             {t('calendar.title')}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-bone-400">
             {t('calendar.subtitle')}
           </p>
         </div>
@@ -224,12 +224,12 @@ export const CalendarPage: React.FC = () => {
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            <span className="text-sm font-bold text-slate-900 dark:text-bone">
                               {eq ? eq.name : t('calendar.planNumber', { id: ev.plan_id })}
                             </span>
                             <Badge status={ev.status} />
                           </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                          <p className="text-xs text-slate-500 dark:text-bone-400">
                             {plan?.description || t('calendar.defaultPlanDescription')}
                           </p>
                           <p className="text-xs font-mono font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1">
@@ -290,11 +290,11 @@ export const CalendarPage: React.FC = () => {
                         key={p.id}
                         className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 space-y-1"
                       >
-                        <div className="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-slate-200">
+                        <div className="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-bone-200">
                           <span>{eq?.name || t('workOrders.equipmentNumber', { id: p.equipment_id })}</span>
                           <Badge variant="purple">{t('calendar.everyDays', { count: p.frequency_days })}</Badge>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.description}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-bone-400">{p.description}</p>
                       </div>
                     );
                   })

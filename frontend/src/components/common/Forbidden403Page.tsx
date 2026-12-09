@@ -18,10 +18,10 @@ export const Forbidden403Page: React.FC = () => {
       <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400 mb-2">
         {t('common.forbiddenPage.code')}
       </span>
-      <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight mb-3">
+      <h1 className="text-3xl font-black text-slate-900 dark:text-bone tracking-tight mb-3">
         {t('common.forbiddenPage.title')}
       </h1>
-      <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mb-8 leading-relaxed">
+      <p className="text-sm text-slate-600 dark:text-bone-400 max-w-md mb-8 leading-relaxed">
         {t('common.forbiddenPage.body')}
       </p>
       <button

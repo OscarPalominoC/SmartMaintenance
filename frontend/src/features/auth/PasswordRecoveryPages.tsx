@@ -18,7 +18,7 @@ const Shell: React.FC<{ title: string; subtitle: string; children: React.ReactNo
   <main className="min-h-screen flex items-center justify-center p-6 bg-bg-light font-sans text-on-surface">
     <div className="w-full max-w-md space-y-6">
       <div className="text-center">
-        <span className="inline-flex p-3 rounded-xl bg-primary/10 text-primary mb-3">
+        <span className="inline-flex p-3 rounded-xl bg-primary/10 text-primary dark:text-brand-300 mb-3">
           <KeyRound className="w-6 h-6" aria-hidden="true" />
         </span>
         <h1 className="text-2xl font-extrabold">{title}</h1>
@@ -73,7 +73,7 @@ export const ForgotPasswordPage: React.FC = () => {
           className="flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm"
           data-testid="forgot-sent"
         >
-          <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+          <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-primary dark:text-brand-300" aria-hidden="true" />
           {t('auth.forgot.sent')}
         </div>
       ) : (
@@ -103,7 +103,7 @@ export const ForgotPasswordPage: React.FC = () => {
         </form>
       )}
       <p className="text-center text-sm">
-        <Link to="/login" className="text-primary hover:underline font-medium">
+        <Link to="/login" className="text-primary dark:text-brand-300 hover:underline font-medium">
           {t('auth.forgot.backToLogin')}
         </Link>
       </p>
@@ -150,7 +150,7 @@ export const ResetPasswordPage: React.FC = () => {
       <Shell title={t('auth.reset.title')} subtitle={t('auth.reset.subtitle')}>
         <Alert testId="reset-invalid-link">{t('auth.reset.invalidLink')}</Alert>
         <p className="text-center text-sm">
-          <Link to="/forgot-password" className="text-primary hover:underline font-medium">
+          <Link to="/forgot-password" className="text-primary dark:text-brand-300 hover:underline font-medium">
             {t('auth.reset.requestNew')}
           </Link>
         </p>

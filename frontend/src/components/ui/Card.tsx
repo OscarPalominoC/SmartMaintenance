@@ -29,7 +29,7 @@ export const CardHeader: React.FC<HTMLAttributes<HTMLDivElement>> = ({ className
 );
 
 export const CardTitle: React.FC<HTMLAttributes<HTMLHeadingElement>> = ({ className, children, ...props }) => (
-  <h3 className={cn('text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2', className)} {...props}>
+  <h3 className={cn('text-base font-bold text-slate-900 dark:text-bone flex items-center gap-2', className)} {...props}>
     {children}
   </h3>
 );

@@ -12,7 +12,7 @@ export const PrivacyPage: React.FC = () => {
     <main className="min-h-screen bg-bg-light font-sans text-on-surface p-6">
       <article className="mx-auto w-full max-w-2xl space-y-6">
         <header className="space-y-2">
-          <span className="inline-flex p-3 rounded-xl bg-primary/10 text-primary">
+          <span className="inline-flex p-3 rounded-xl bg-primary/10 text-primary dark:text-brand-300">
             <ShieldCheck className="w-6 h-6" aria-hidden="true" />
           </span>
           <h1 className="text-2xl font-extrabold">{t('privacy.title')}</h1>
@@ -30,7 +30,7 @@ export const PrivacyPage: React.FC = () => {
             <p className="text-sm leading-relaxed text-on-surface-variant">{t(`privacy.${section}.body`)}</p>
           </section>
         ))}
-        <Link to="/" className="inline-block text-sm font-semibold text-primary hover:underline">
+        <Link to="/" className="inline-block text-sm font-semibold text-primary dark:text-brand-300 hover:underline">
           {t('privacy.back')}
         </Link>
       </article>

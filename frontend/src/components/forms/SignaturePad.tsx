@@ -91,11 +91,11 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">{title ?? t('signaturePad.title')}</h4>
+        <h4 className="text-sm font-semibold text-slate-800 dark:text-bone-200">{title ?? t('signaturePad.title')}</h4>
         <button
           type="button"
           onClick={clearCanvas}
-          className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 flex items-center gap-1 cursor-pointer"
+          className="text-xs text-slate-500 dark:text-bone-400 hover:text-slate-700 dark:hover:text-bone-300 flex items-center gap-1 cursor-pointer"
         >
           <Eraser className="w-3.5 h-3.5" />
           {t('signaturePad.clear')}

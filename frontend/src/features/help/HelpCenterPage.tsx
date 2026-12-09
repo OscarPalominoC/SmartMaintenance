@@ -98,7 +98,7 @@ export const HelpCenterPage: React.FC = () => {
   return (
     <div className="space-y-12 pb-16">
       {/* 1. Hero Search Section */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-8 sm:p-12 text-white shadow-2xl border border-white/10">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-8 sm:p-12 text-bone shadow-2xl border border-white/10">
         <div className="absolute -right-16 -top-16 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -left-16 -bottom-16 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
 
@@ -108,7 +108,7 @@ export const HelpCenterPage: React.FC = () => {
             <span>{isEn ? 'SmartMaintenance Knowledge Hub' : 'Base de Conocimiento SmartMaintenance'}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-bone leading-tight">
             {isEn ? 'How can we help you today?' : '¿Cómo podemos ayudarte?'}
           </h1>
 
@@ -131,12 +131,12 @@ export const HelpCenterPage: React.FC = () => {
                   ? 'Search questions, topics (e.g. work orders, permissions, reports)...'
                   : '🔍 Buscar en el Centro de ayuda (ej. órdenes de trabajo, permisos, reportes)...'
               }
-              className="w-full pl-12 pr-10 py-4 text-sm rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-500/40 border border-white/20 transition"
+              className="w-full pl-12 pr-10 py-4 text-sm rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-900 dark:text-bone placeholder:text-slate-400 shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-500/40 border border-white/20 transition"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-bone"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -149,10 +149,10 @@ export const HelpCenterPage: React.FC = () => {
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-bone flex items-center gap-2">
               <span>{isEn ? 'Explore Categories' : 'Categorías'}</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-bone-400 mt-1">
               {isEn
                 ? 'Select a category to browse detailed articles and guides'
                 : 'Selecciona una categoría para explorar artículos y guías temáticas'}
@@ -196,10 +196,10 @@ export const HelpCenterPage: React.FC = () => {
               >
                 <div>
                   <div className="text-3xl mb-3">{cat.icon}</div>
-                  <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-bone group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                     {isEn ? cat.title_en : cat.title_es}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-bone-400 line-clamp-2 mt-1">
                     {isEn ? cat.description_en : cat.description_es}
                   </p>
                 </div>
@@ -218,11 +218,11 @@ export const HelpCenterPage: React.FC = () => {
       <section id="articles-section" className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-bone flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-blue-500" />
               <span>{isEn ? 'Guides & Articles' : 'Guías y Artículos'}</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-bone-400 mt-1">
               {selectedCategoryFilter === 'all'
                 ? isEn ? 'Comprehensive documentation across all modules' : 'Documentación completa de todos los módulos'
                 : isEn ? 'Showing articles for selected category' : 'Artículos correspondientes a la categoría seleccionada'}
@@ -245,10 +245,10 @@ export const HelpCenterPage: React.FC = () => {
                       {isEn ? cat.title_en : cat.title_es}
                     </span>
                   </div>
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
+                  <h4 className="font-bold text-sm text-slate-900 dark:text-bone group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
                     {isEn ? article.title_en : article.title_es}
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-3 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-bone-400 line-clamp-3 leading-relaxed">
                     {isEn ? article.summary_en : article.summary_es}
                   </p>
                 </div>
@@ -267,11 +267,11 @@ export const HelpCenterPage: React.FC = () => {
       <section className="space-y-6 pt-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-bone flex items-center gap-2">
               <HelpCircle className="w-5 h-5 text-indigo-500" />
               <span>{isEn ? 'Frequently Asked Questions (FAQ)' : 'Preguntas Frecuentes'}</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-bone-400 mt-1">
               {isEn
                 ? 'Answers to the most common questions regarding permissions, work orders, photos, and compliance'
                 : 'Respuestas a las 25 consultas más habituales sobre permisos, órdenes de trabajo, evidencias y auditoría'}
@@ -285,7 +285,7 @@ export const HelpCenterPage: React.FC = () => {
               className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                 selectedCategoryFilter === 'all'
                   ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-300 hover:bg-slate-200'
               }`}
             >
               {isEn ? 'All' : 'Todas'} ({faqsData.length})
@@ -297,7 +297,7 @@ export const HelpCenterPage: React.FC = () => {
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1 ${
                   selectedCategoryFilter === c.id
                     ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-300 hover:bg-slate-200'
                 }`}
               >
                 <span>{c.icon}</span>
@@ -312,10 +312,10 @@ export const HelpCenterPage: React.FC = () => {
           {filteredFaqs.length === 0 ? (
             <div className="p-8 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
               <HelpCircle className="w-8 h-8 text-slate-400 mx-auto" />
-              <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">
+              <h4 className="text-sm font-bold text-slate-700 dark:text-bone-200">
                 {isEn ? 'No questions match your search' : 'No se encontraron preguntas coincidentes'}
               </h4>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-bone-400">
                 {isEn ? 'Try different keywords or browse categories above.' : 'Prueba con otros términos o navega por las categorías superiores.'}
               </p>
             </div>
@@ -345,12 +345,12 @@ export const HelpCenterPage: React.FC = () => {
                       <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
                         {faq.id}
                       </span>
-                      <span className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                      <span className="text-sm font-bold text-slate-900 dark:text-bone leading-snug">
                         {question}
                       </span>
                     </div>
 
-                    <div className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white shrink-0 mt-0.5">
+                    <div className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-bone shrink-0 mt-0.5">
                       {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                     </div>
                   </button>
@@ -358,7 +358,7 @@ export const HelpCenterPage: React.FC = () => {
                   {isExpanded && (
                     <div
                       data-testid={`faq-answer-${faq.id}`}
-                      className="px-6 pb-5 pt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800/80 leading-relaxed whitespace-pre-line bg-slate-50/50 dark:bg-slate-800/20"
+                      className="px-6 pb-5 pt-2 text-xs sm:text-sm text-slate-600 dark:text-bone-300 border-t border-slate-100 dark:border-slate-800/80 leading-relaxed whitespace-pre-line bg-slate-50/50 dark:bg-slate-800/20"
                     >
                       {answer}
                     </div>
@@ -371,7 +371,7 @@ export const HelpCenterPage: React.FC = () => {
       </section>
 
       {/* 5. Support / Contact Banner */}
-      <section className="p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-800 text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6">
+      <section className="p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-800 text-bone shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6">
         <div className="space-y-2 text-center sm:text-left">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-bold text-blue-100">
             <LifeBuoy className="w-4 h-4" />

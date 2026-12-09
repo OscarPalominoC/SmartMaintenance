@@ -130,7 +130,7 @@ export const SelfieCapture: React.FC<SelfieCaptureProps> = ({ onCapture }) => {
           <button
             type="button"
             onClick={retake}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-bone-300 flex items-center gap-1.5"
             data-testid="selfie-retake"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />

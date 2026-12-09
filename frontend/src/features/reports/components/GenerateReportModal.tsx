@@ -257,11 +257,11 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 border-b border-border-light dark:border-slate-800 flex items-center justify-between bg-surface-bright dark:bg-slate-900">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+            <div className="p-2.5 rounded-xl bg-primary/10 text-primary dark:text-brand-300">
               <FileText className="w-6 h-6" />
             </div>
             <div>
-              <h2 id={dialogTitleId} className="text-lg font-bold text-on-surface dark:text-white">
+              <h2 id={dialogTitleId} className="text-lg font-bold text-on-surface dark:text-bone">
                 {t('reports.modal.title')}
               </h2>
               <p className="text-xs text-secondary flex items-center gap-2 mt-0.5">
@@ -273,7 +273,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-secondary hover:text-on-surface dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-secondary hover:text-on-surface dark:hover:text-bone hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -293,15 +293,15 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-bold text-on-surface dark:text-white">
+                <Layers className="w-4 h-4 text-primary dark:text-brand-300" />
+                <h3 className="text-sm font-bold text-on-surface dark:text-bone">
                   {t('reports.modal.equipmentTitle')}
                 </h3>
                 <span
                   data-testid="selected-count-badge"
                   className={`text-xs px-2.5 py-0.5 rounded-full font-bold transition-colors ${
                     selectedEqIds.length > 0
-                      ? 'bg-primary/10 text-primary border border-primary/20'
+                      ? 'bg-primary/10 text-primary dark:text-brand-300 border border-primary/20'
                       : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
                   }`}
                 >
@@ -315,7 +315,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                   variant="ghost"
                   size="sm"
                   onClick={handleSelectAll}
-                  className="text-xs text-primary hover:text-primary-focus h-8 px-2"
+                  className="text-xs text-primary dark:text-brand-300 hover:text-primary-focus h-8 px-2"
                 >
                   {t('reports.modal.selectAll')}
                 </Button>
@@ -396,11 +396,11 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleToggleEquipment(eq.id)}
-                          className="w-4 h-4 rounded text-primary focus:ring-primary/20 cursor-pointer accent-primary"
+                          className="w-4 h-4 rounded text-primary dark:text-brand-300 focus:ring-primary/20 cursor-pointer accent-primary"
                         />
                         <div className="truncate">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-on-surface dark:text-white">
+                            <span className="font-bold text-xs text-on-surface dark:text-bone">
                               {eq.code}
                             </span>
                             <span className="text-xs text-secondary truncate">
@@ -421,7 +421,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                               ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
                               : eq.criticality === 'MEDIUM'
                               ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
-                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-bone-300'
                           }`}
                         >
                           {enumLabel(eq.criticality)}
@@ -448,8 +448,8 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
           {/* 2. FILTROS TEMPORALES */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-primary" />
-              <h3 className="text-sm font-bold text-on-surface dark:text-white">
+              <Calendar className="w-4 h-4 text-primary dark:text-brand-300" />
+              <h3 className="text-sm font-bold text-on-surface dark:text-bone">
                 {t('reports.modal.periodTitle')}
               </h3>
             </div>
@@ -460,35 +460,35 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleApplyPreset(7)}
-                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary transition-colors"
+                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary dark:hover:text-brand-200 transition-colors"
               >
                 {t('reports.modal.last7')}
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset(30)}
-                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary transition-colors"
+                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary dark:hover:text-brand-200 transition-colors"
               >
                 {t('reports.modal.last30')}
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset(90)}
-                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary transition-colors"
+                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary dark:hover:text-brand-200 transition-colors"
               >
                 {t('reports.modal.last3m')}
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset(180)}
-                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary transition-colors"
+                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary dark:hover:text-brand-200 transition-colors"
               >
                 {t('reports.modal.last6m')}
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('year')}
-                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary transition-colors"
+                className="text-xs px-2.5 py-1 rounded-lg border border-border-light dark:border-slate-800 bg-surface dark:bg-card-dark hover:border-primary text-secondary hover:text-primary dark:hover:text-brand-200 transition-colors"
               >
                 {t('reports.modal.thisYear')}
               </button>
@@ -514,7 +514,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                 }}
               />
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface dark:text-white">
+                <label className="text-xs font-semibold text-on-surface dark:text-bone">
                   {t('reports.modal.format')}
                 </label>
                 <select
@@ -537,8 +537,8 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CheckSquare className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-bold text-on-surface dark:text-white">
+                <CheckSquare className="w-4 h-4 text-primary dark:text-brand-300" />
+                <h3 className="text-sm font-bold text-on-surface dark:text-bone">
                   {t('reports.modal.sectionsTitle')}
                 </h3>
               </div>
@@ -555,7 +555,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                     key={sec.id}
                     className={`p-2.5 rounded-xl border flex items-center gap-2.5 cursor-pointer text-xs transition-all ${
                       isChecked
-                        ? 'bg-primary/5 border-primary/30 text-on-surface dark:text-white font-medium'
+                        ? 'bg-primary/5 border-primary/30 text-on-surface dark:text-bone font-medium'
                         : 'bg-surface dark:bg-card-dark border-border-light dark:border-slate-800 text-secondary'
                     }`}
                   >
@@ -563,7 +563,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => handleToggleSection(sec.id)}
-                      className="w-3.5 h-3.5 rounded text-primary focus:ring-primary/20 cursor-pointer accent-primary"
+                      className="w-3.5 h-3.5 rounded text-primary dark:text-brand-300 focus:ring-primary/20 cursor-pointer accent-primary"
                     />
                     <span>{t(`reports.sections.${sec.id}`)}</span>
                   </label>
@@ -595,7 +595,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
               onClick={handlePreview}
               isLoading={isPreviewLoading}
               disabled={isGenerating}
-              className="flex items-center gap-1.5 border-primary/30 text-primary hover:bg-primary/5"
+              className="flex items-center gap-1.5 border-primary/30 text-primary dark:text-brand-300 hover:bg-primary/5"
             >
               <Eye className="w-4 h-4" />
               <span>{t('reports.modal.preview')}</span>
@@ -622,8 +622,8 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
           <div className="bg-surface-container-lowest dark:bg-card-dark rounded-2xl shadow-2xl border border-border-light dark:border-slate-800 w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-border-light dark:border-slate-800 flex items-center justify-between bg-surface-bright dark:bg-slate-900">
               <div className="flex items-center gap-2.5">
-                <Eye className="w-5 h-5 text-primary" />
-                <h3 className="text-base font-bold text-on-surface dark:text-white">
+                <Eye className="w-5 h-5 text-primary dark:text-brand-300" />
+                <h3 className="text-base font-bold text-on-surface dark:text-bone">
                   {t('reports.modal.previewTitle')}
                 </h3>
               </div>
@@ -640,12 +640,12 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border-light dark:border-slate-800 flex flex-col sm:flex-row justify-between gap-4">
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-secondary">{t('reports.modal.company')}</h4>
-                  <div className="text-sm font-bold text-on-surface dark:text-white">{previewData.company.name}</div>
+                  <div className="text-sm font-bold text-on-surface dark:text-bone">{previewData.company.name}</div>
                   <div className="text-xs text-secondary mt-0.5">NIT: {previewData.company.nit}</div>
                 </div>
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-secondary">{t('reports.modal.scope')}</h4>
-                  <div className="text-sm font-bold text-primary">{t('reports.modal.evaluated', { count: previewData.selected_equipment_count })}</div>
+                  <div className="text-sm font-bold text-primary dark:text-brand-300">{t('reports.modal.evaluated', { count: previewData.selected_equipment_count })}</div>
                   <div className="text-xs text-secondary mt-0.5">{previewData.period.start_date ? formatDate(previewData.period.start_date) : t('reports.openStart')} ~ {previewData.period.end_date ? formatDate(previewData.period.end_date) : t('reports.openEnd')}</div>
                 </div>
               </div>
@@ -656,7 +656,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl bg-surface border border-border-light dark:border-slate-800">
                     <span className="text-[11px] text-secondary">{t('reports.modal.totalOrders')}</span>
-                    <div className="text-xl font-bold text-on-surface dark:text-white">{previewData.summary_metrics.total_work_orders}</div>
+                    <div className="text-xl font-bold text-on-surface dark:text-bone">{previewData.summary_metrics.total_work_orders}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50">
                     <span className="text-[11px] text-emerald-700 dark:text-emerald-300">{t('reports.modal.completedOrders')}</span>
@@ -668,7 +668,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                   </div>
                   <div className="p-3 rounded-xl bg-surface border border-border-light dark:border-slate-800">
                     <span className="text-[11px] text-secondary">{t('reports.modal.mttr')}</span>
-                    <div className="text-xl font-bold text-on-surface dark:text-white">{previewData.summary_metrics.mttr_hours == null ? formatNumber(null) : t('supervisor.hoursValue', { value: formatNumber(previewData.summary_metrics.mttr_hours) })}</div>
+                    <div className="text-xl font-bold text-on-surface dark:text-bone">{previewData.summary_metrics.mttr_hours == null ? formatNumber(null) : t('supervisor.hoursValue', { value: formatNumber(previewData.summary_metrics.mttr_hours) })}</div>
                   </div>
                 </div>
               </div>

@@ -206,7 +206,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 id={dialogTitleId} className="text-lg font-black text-slate-900 dark:text-white">
+                <h2 id={dialogTitleId} className="text-lg font-black text-slate-900 dark:text-bone">
                   {t('rolesPage.matrix.title', { name: role.name })}
                 </h2>
                 <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 uppercase">
@@ -218,7 +218,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-bone-400 mt-0.5">
                 {role.description || t('rolesPage.matrix.subtitle')}
               </p>
             </div>
@@ -226,7 +226,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg transition cursor-pointer"
+            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-bone rounded-lg transition cursor-pointer"
             data-testid="close-perm-matrix-modal"
           >
             <X className="w-5 h-5" />
@@ -237,7 +237,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
           {/* Controls bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 text-xs">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-700 dark:text-slate-300">
+              <span className="font-bold text-slate-700 dark:text-bone-300">
                 {t('rolesPage.matrix.activePerms')}
               </span>
               <span className="px-2 py-0.5 rounded-full font-black text-xs bg-blue-600 text-white" data-testid="active-perms-counter">
@@ -251,7 +251,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
               <button
                 type="button"
                 onClick={handleSelectAll}
-                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-bone-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer"
                 data-testid="select-all-perms-btn"
               >
                 {t('rolesPage.matrix.selectAll')}
@@ -259,7 +259,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
               <button
                 type="button"
                 onClick={handleDeselectAll}
-                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-bone-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer"
                 data-testid="deselect-all-perms-btn"
               >
                 {t('rolesPage.matrix.deselectAll')}
@@ -270,7 +270,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
           {/* Module Matrix Table */}
           {isLoading ? (
             <div className="py-12 flex justify-center items-center">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+              <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-300" />
             </div>
           ) : loadFailed ? (
             <p role="alert" className="py-8 text-center text-sm text-rose-700 dark:text-rose-300">
@@ -280,7 +280,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
             <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
               <div className="overflow-x-auto max-h-[380px]">
                 <table className="w-full text-xs text-left" data-testid="permission-matrix-table">
-                  <thead className="bg-slate-100 dark:bg-slate-800/80 sticky top-0 z-10 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-700">
+                  <thead className="bg-slate-100 dark:bg-slate-800/80 sticky top-0 z-10 text-slate-600 dark:text-bone-300 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-700">
                     <tr>
                       <th className="p-3.5 min-w-[200px]">{t('rolesPage.matrix.moduleResource')}</th>
                       <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.read')}</th>
@@ -311,7 +311,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                           className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition"
                           data-testid={`module-perm-row-${mod.code.toLowerCase()}`}
                         >
-                          <td className="p-3.5 font-bold text-slate-800 dark:text-slate-200">
+                          <td className="p-3.5 font-bold text-slate-800 dark:text-bone-200">
                             <div>{mod.name}</div>
                             <span className="font-mono text-[9px] font-semibold text-slate-400">{mod.code}</span>
                           </td>
@@ -400,7 +400,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                               className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
                                 isModAllChecked
                                   ? 'bg-blue-600 text-white border-blue-600'
-                                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-bone-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                               }`}
                               data-testid={`btn-toggle-all-${mod.code.toLowerCase()}`}
                             >
@@ -421,7 +421,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
             >
               {t('rolesPage.matrix.cancel')}
             </button>

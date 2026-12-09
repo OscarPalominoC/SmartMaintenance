@@ -57,28 +57,28 @@ import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/ui/usePagination';
 
 const priorityColors: Record<string, string> = {
-  CRITICAL: 'bg-red-100 text-red-900',
-  Critical: 'bg-red-100 text-red-900',
-  HIGH:     'bg-orange-100 text-orange-900',
-  High:     'bg-orange-100 text-orange-900',
+  CRITICAL: 'bg-red-100 dark:bg-red-950/40 text-red-900 dark:text-red-300',
+  Critical: 'bg-red-100 dark:bg-red-950/40 text-red-900 dark:text-red-300',
+  HIGH:     'bg-orange-100 dark:bg-orange-950/40 text-orange-900 dark:text-orange-300',
+  High:     'bg-orange-100 dark:bg-orange-950/40 text-orange-900 dark:text-orange-300',
   MEDIUM:   'bg-surface-container-high text-on-surface',
   Medium:   'bg-surface-container-high text-on-surface',
-  LOW:      'bg-gray-100 text-gray-700',
-  Low:      'bg-gray-100 text-gray-700',
+  LOW:      'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-bone-200',
+  Low:      'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-bone-200',
 };
 
 const statusColors: Record<string, string> = {
-  IN_PROGRESS: 'bg-green-100 text-green-800',
-  'In Progress': 'bg-green-100 text-green-800',
-  ASSIGNED: 'bg-yellow-100 text-yellow-800',
-  Assigned: 'bg-yellow-100 text-yellow-800',
-  OPEN: 'bg-blue-100 text-blue-800',
-  Open: 'bg-blue-100 text-blue-800',
-  Pending: 'bg-blue-100 text-blue-800',
-  COMPLETED: 'bg-emerald-100 text-emerald-800',
-  Completed: 'bg-emerald-100 text-emerald-800',
-  CANCELLED: 'bg-gray-100 text-gray-600',
-  Cancelled: 'bg-gray-100 text-gray-600',
+  IN_PROGRESS: 'bg-green-100 dark:bg-green-950/40 text-green-800 dark:text-green-300',
+  'In Progress': 'bg-green-100 dark:bg-green-950/40 text-green-800 dark:text-green-300',
+  ASSIGNED: 'bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-300',
+  Assigned: 'bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-300',
+  OPEN: 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300',
+  Open: 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300',
+  Pending: 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300',
+  COMPLETED: 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300',
+  Completed: 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300',
+  CANCELLED: 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-bone-300',
+  Cancelled: 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-bone-300',
 };
 
 const isMaintenanceTechnician = (user: User): boolean => {
@@ -412,7 +412,7 @@ export const WorkOrdersPage: React.FC = () => {
       {/* ─── Page Header ─── */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white">{t('workOrders.title')}</h1>
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone">{t('workOrders.title')}</h1>
           <p className="text-xs text-on-surface-variant mt-1">{t('workOrders.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -423,8 +423,8 @@ export const WorkOrdersPage: React.FC = () => {
               data-testid="view-list-btn"
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
                 viewMode === 'list'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-bone shadow-sm'
+                  : 'text-slate-500 dark:text-bone-400 hover:text-slate-700 dark:hover:text-bone-300'
               }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -435,8 +435,8 @@ export const WorkOrdersPage: React.FC = () => {
               data-testid="view-kanban-btn"
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
                 viewMode === 'kanban'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-bone shadow-sm'
+                  : 'text-slate-500 dark:text-bone-400 hover:text-slate-700 dark:hover:text-bone-300'
               }`}
             >
               <Kanban className="w-3.5 h-3.5" />
@@ -540,14 +540,14 @@ export const WorkOrdersPage: React.FC = () => {
                           WO-{String(wo.id).padStart(4, '0')}
                         </td>
                         <td className="py-3 px-4">
-                          <div className="text-xs font-semibold text-on-surface dark:text-white">
+                          <div className="text-xs font-semibold text-on-surface dark:text-bone">
                             {eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                           </div>
                           <div className="text-[11px] text-on-surface-variant">
                             {eq?.code || `EQ-${wo.equipment_id}`}
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-xs text-on-surface dark:text-slate-200">
+                        <td className="py-3 px-4 text-xs text-on-surface dark:text-bone-200">
                           {wo.description || t('dashboard.noDescription')}
                         </td>
                         <td className="py-3 px-4 text-xs whitespace-nowrap">
@@ -559,7 +559,7 @@ export const WorkOrdersPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusColors[wo.status] || 'bg-slate-100 text-slate-800'}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusColors[wo.status] || 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-bone-200'}`}>
                             {enumLabel(wo.status)}
                           </span>
                         </td>
@@ -571,7 +571,7 @@ export const WorkOrdersPage: React.FC = () => {
                             <button
                               onClick={() => openViewModal(wo)}
                               data-testid="wo-view-btn"
-                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              className="text-outline hover:text-primary dark:hover:text-brand-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
                               title={t('common.viewDetails')}
                             >
                               <Eye className="w-4 h-4" />
@@ -584,7 +584,7 @@ export const WorkOrdersPage: React.FC = () => {
                                 setRescheduleReason(wo.notes || '');
                                 setRescheduleModalOpen(true);
                               }}
-                              className="text-outline hover:text-blue-600 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              className="text-outline hover:text-blue-600 dark:hover:text-blue-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
                               title={t('common.reschedule')}
                             >
                               <RefreshCw className="w-4 h-4" />
@@ -593,7 +593,7 @@ export const WorkOrdersPage: React.FC = () => {
                               <button
                                 onClick={() => openEditModal(wo)}
                                 data-testid="wo-edit-btn"
-                                className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                                className="text-outline hover:text-primary dark:hover:text-brand-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
                                 title={t('common.edit')}
                               >
                                 <Edit className="w-4 h-4" />
@@ -648,7 +648,7 @@ export const WorkOrdersPage: React.FC = () => {
             return (
               <div key={col.status} className={`rounded-2xl border ${col.bg} p-3 flex flex-col`}>
                 <div className="flex items-center justify-between mb-3 px-1">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-800 dark:text-bone-200 uppercase tracking-wider">
                     {col.label}
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-800 shadow-xs">
@@ -678,16 +678,16 @@ export const WorkOrdersPage: React.FC = () => {
                           </div>
 
                           <div>
-                            <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">
+                            <p className="text-xs font-semibold text-slate-900 dark:text-bone line-clamp-1">
                               {eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                             </p>
-                            <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
+                            <p className="text-[11px] text-slate-500 dark:text-bone-400 line-clamp-2 mt-0.5">
                               {wo.description || t('dashboard.noDescription')}
                             </p>
                           </div>
 
                           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
-                            <span className="text-slate-500 font-medium">
+                            <span className="text-slate-500 dark:text-bone-400 font-medium">
                               {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : t('workOrders.unassigned')}
                             </span>
                             <div className="flex items-center gap-1">
@@ -699,14 +699,14 @@ export const WorkOrdersPage: React.FC = () => {
                                   setRescheduleReason(wo.notes || '');
                                   setRescheduleModalOpen(true);
                                 }}
-                                className="p-1 text-slate-400 hover:text-blue-600 rounded"
+                                className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-200 rounded"
                                 title={t('common.reschedule')}
                               >
                                 <RefreshCw className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => openViewModal(wo)}
-                                className="p-1 text-slate-400 hover:text-blue-600 rounded"
+                                className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-200 rounded"
                                 title={t('common.viewDetails')}
                               >
                                 <Eye className="w-3.5 h-3.5" />
@@ -719,7 +719,7 @@ export const WorkOrdersPage: React.FC = () => {
                             {col.status === 'OPEN' && canEdit && (
                               <button
                                 onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'ASSIGNED' }))}
-                                className="w-full py-1 text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 rounded"
+                                className="w-full py-1 text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded"
                               >
                                 {t('workOrders.actions.assign')}
                               </button>
@@ -727,7 +727,7 @@ export const WorkOrdersPage: React.FC = () => {
                             {col.status === 'ASSIGNED' && canEdit && (
                               <button
                                 onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'IN_PROGRESS' }))}
-                                className="w-full py-1 text-[10px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded"
+                                className="w-full py-1 text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 rounded"
                               >
                                 {t('workOrders.actions.start')}
                               </button>
@@ -735,7 +735,7 @@ export const WorkOrdersPage: React.FC = () => {
                             {col.status === 'IN_PROGRESS' && isAssignedTechnician(user, wo) && (
                               <button
                                 onClick={() => runTransition(() => workOrdersApi.submit(wo.id), t('review.submitted'))}
-                                className="w-full py-1 text-[10px] font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 rounded"
+                                className="w-full py-1 text-[10px] font-semibold bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded"
                                 data-testid={`kanban-submit-${wo.id}`}
                               >
                                 {t('review.submitAction')}
@@ -773,7 +773,7 @@ export const WorkOrdersPage: React.FC = () => {
         >
           <div className="space-y-4" data-testid="reschedule-modal">
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">
                 {t('workshop.newDate')} *
               </label>
               <input
@@ -787,7 +787,7 @@ export const WorkOrdersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">
                 {t('workOrders.reschedule.technician')}
               </label>
               <select
@@ -805,7 +805,7 @@ export const WorkOrdersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">
                 {t('workshop.reason')}
               </label>
               <textarea
@@ -873,7 +873,7 @@ export const WorkOrdersPage: React.FC = () => {
               <button
                 onClick={() => setViewTab('details')}
                 className={`pb-2.5 flex items-center gap-1.5 transition-colors border-b-2 cursor-pointer ${
-                  viewTab === 'details' ? 'border-primary text-primary' : 'border-transparent text-secondary hover:text-on-surface'
+                  viewTab === 'details' ? 'border-primary text-primary dark:text-brand-300' : 'border-transparent text-secondary hover:text-on-surface'
                 }`}
               >
                 <FileText className="w-4 h-4" />
@@ -883,7 +883,7 @@ export const WorkOrdersPage: React.FC = () => {
                 data-testid="wo-tab-activities"
                 onClick={() => setViewTab('activities')}
                 className={`pb-2.5 flex items-center gap-1.5 transition-colors border-b-2 cursor-pointer ${
-                  viewTab === 'activities' ? 'border-primary text-primary' : 'border-transparent text-secondary hover:text-on-surface'
+                  viewTab === 'activities' ? 'border-primary text-primary dark:text-brand-300' : 'border-transparent text-secondary hover:text-on-surface'
                 }`}
               >
                 <ListTodo className="w-4 h-4" />
@@ -895,7 +895,7 @@ export const WorkOrdersPage: React.FC = () => {
                 data-testid="wo-tab-evidences"
                 onClick={() => setViewTab('evidences')}
                 className={`pb-2.5 flex items-center gap-1.5 transition-colors border-b-2 cursor-pointer ${
-                  viewTab === 'evidences' ? 'border-primary text-primary' : 'border-transparent text-secondary hover:text-on-surface'
+                  viewTab === 'evidences' ? 'border-primary text-primary dark:text-brand-300' : 'border-transparent text-secondary hover:text-on-surface'
                 }`}
               >
                 <Camera className="w-4 h-4" />
@@ -905,7 +905,7 @@ export const WorkOrdersPage: React.FC = () => {
                 data-testid="wo-tab-signatures"
                 onClick={() => setViewTab('signatures')}
                 className={`pb-2.5 flex items-center gap-1.5 transition-colors border-b-2 cursor-pointer ${
-                  viewTab === 'signatures' ? 'border-primary text-primary' : 'border-transparent text-secondary hover:text-on-surface'
+                  viewTab === 'signatures' ? 'border-primary text-primary dark:text-brand-300' : 'border-transparent text-secondary hover:text-on-surface'
                 }`}
               >
                 <PenTool className="w-4 h-4" />
@@ -926,14 +926,14 @@ export const WorkOrdersPage: React.FC = () => {
                 </div>
                 <div>
                   <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.table.equipment')}</h4>
-                  <p className="text-xs font-semibold text-on-surface dark:text-white">
+                  <p className="text-xs font-semibold text-on-surface dark:text-bone">
                     {equipmentList.find((e) => e.id === selectedWo.equipment_id)?.name || t('workOrders.equipmentNumber', { id: selectedWo.equipment_id })}
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.table.assignedTech')}</h4>
-                    <p className="font-semibold text-on-surface dark:text-white">
+                    <p className="font-semibold text-on-surface dark:text-bone">
                       {(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))
                         ? `${(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))?.first_name} ${(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))?.last_name || ''}`.trim()
                         : t('workOrders.unassigned')}
@@ -941,7 +941,7 @@ export const WorkOrdersPage: React.FC = () => {
                   </div>
                   <div>
                     <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.form.type')}</h4>
-                    <p className="font-semibold text-on-surface dark:text-white">
+                    <p className="font-semibold text-on-surface dark:text-bone">
                       {maintTypes.find((m) => m.id === selectedWo.maintenance_type_id)?.name || t('workOrders.form.typeGeneral')}
                     </p>
                   </div>
@@ -997,12 +997,12 @@ export const WorkOrdersPage: React.FC = () => {
                         key={act.id}
                         onClick={() => handleToggleActivity(act)}
                         className={`p-2.5 rounded-lg border text-xs flex items-center justify-between cursor-pointer transition-colors ${
-                          act.completed ? 'bg-emerald-50/60 border-emerald-200 dark:bg-emerald-950/20' : 'bg-surface-container-low border-border-light'
+                          act.completed ? 'bg-emerald-50/60 border-emerald-200 dark:border-emerald-800 dark:bg-emerald-950/20' : 'bg-surface-container-low border-border-light'
                         }`}
                       >
                         <div className="flex items-center gap-2">
                           {act.completed ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-300 shrink-0" />
                           ) : (
                             <Circle className="w-4 h-4 text-outline shrink-0" />
                           )}
@@ -1010,7 +1010,7 @@ export const WorkOrdersPage: React.FC = () => {
                             {act.description}
                           </span>
                         </div>
-                        {act.completed && <span className="text-[10px] text-emerald-700 font-bold">{t('workOrders.activities.done')}</span>}
+                        {act.completed && <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold">{t('workOrders.activities.done')}</span>}
                       </div>
                     ))
                   )}
@@ -1056,7 +1056,7 @@ export const WorkOrdersPage: React.FC = () => {
                       ) : (
                         signatures.map((sig) => (
                           <div key={sig.id} className="border border-border-light rounded-lg p-2.5 bg-surface text-center space-y-1">
-                            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">
+                            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary dark:text-brand-300">
                               {enumLabel(sig.type)}
                             </span>
                             <div className="h-16 flex items-center justify-center border border-dashed border-border-light rounded bg-white">

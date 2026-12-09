@@ -175,10 +175,10 @@ export const RolesPage: React.FC = () => {
               {t('rolesPage.badge')}
             </span>
           </div>
-          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight mt-1">
+          <h1 className="text-3xl font-black text-slate-900 dark:text-bone tracking-tight mt-1">
             {t('rolesPage.title')}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-bone-400 mt-0.5">
             {t('rolesPage.subtitle')}
           </p>
         </div>
@@ -198,7 +198,7 @@ export const RolesPage: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         {isLoading ? (
           <div className="p-12 flex justify-center items-center">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-300" />
           </div>
         ) : loadError ? (
           <div className="p-6">
@@ -207,7 +207,7 @@ export const RolesPage: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs" data-testid="roles-table">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[10px]">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-bone-400 font-bold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[10px]">
                 <tr>
                   <th className="p-4">{t('rolesPage.table.role')}</th>
                   <th className="p-4">{t('rolesPage.table.code')}</th>
@@ -224,16 +224,16 @@ export const RolesPage: React.FC = () => {
                     className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition"
                     data-testid={`role-row-${role.code.toLowerCase()}`}
                   >
-                    <td className="p-4 font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+                    <td className="p-4 font-bold text-slate-900 dark:text-bone flex items-center gap-2.5">
                       <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black">
                         <Shield className="w-3.5 h-3.5" />
                       </div>
                       {role.name}
                     </td>
-                    <td className="p-4 font-mono font-bold text-slate-600 dark:text-slate-300">
+                    <td className="p-4 font-mono font-bold text-slate-600 dark:text-bone-300">
                       {role.code}
                     </td>
-                    <td className="p-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                    <td className="p-4 text-slate-500 dark:text-bone-400 max-w-xs truncate">
                       {role.description || t('rolesPage.table.noDescription')}
                     </td>
                     <td className="p-4">
@@ -252,7 +252,7 @@ export const RolesPage: React.FC = () => {
                         className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           role.active
                             ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-bone-400'
                         }`}
                       >
                         {role.active ? t('rolesPage.table.active') : t('rolesPage.table.inactive')}
@@ -262,7 +262,7 @@ export const RolesPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleOpenPermMatrix(role)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-bone-400 hover:text-blue-600 dark:hover:text-blue-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                         title={t('rolesPage.table.permMatrix')}
                         data-testid={`perm-matrix-btn-${role.code.toLowerCase()}`}
                       >
@@ -271,7 +271,7 @@ export const RolesPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(role)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-bone-400 hover:text-blue-600 dark:hover:text-blue-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                         title={t('rolesPage.table.editRole')}
                         data-testid={`edit-role-btn-${role.code.toLowerCase()}`}
                       >
@@ -281,7 +281,7 @@ export const RolesPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleDeleteRole(role)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-500 dark:text-bone-400 hover:text-red-600 dark:hover:text-red-200 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer"
                           title={t('rolesPage.table.deleteRole')}
                           data-testid={`delete-role-btn-${role.code.toLowerCase()}`}
                         >
@@ -310,19 +310,19 @@ export const RolesPage: React.FC = () => {
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-3xl my-8 overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h2 id={roleDialogTitleId} className="text-lg font-black text-slate-900 dark:text-white">
+                <h2 id={roleDialogTitleId} className="text-lg font-black text-slate-900 dark:text-bone">
                   {editingRole
                     ? t('rolesPage.modal.editTitle', { name: editingRole.name })
                     : t('rolesPage.modal.createTitle')}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-bone-400">
                   {t('rolesPage.modal.subtitle')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg transition cursor-pointer"
+                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-bone rounded-lg transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -332,7 +332,7 @@ export const RolesPage: React.FC = () => {
               {/* Basic Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-bone-300 mb-1">
                     {t('rolesPage.modal.roleCode')}
                   </label>
                   <input
@@ -342,13 +342,13 @@ export const RolesPage: React.FC = () => {
                     value={roleForm.code}
                     onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value })}
                     placeholder={t('rolesPage.modal.roleCodePlaceholder')}
-                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-900 dark:text-white disabled:opacity-60 uppercase font-mono"
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-900 dark:text-bone disabled:opacity-60 uppercase font-mono"
                     data-testid="role-code-input"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-bone-300 mb-1">
                     {t('rolesPage.modal.roleName')}
                   </label>
                   <input
@@ -357,13 +357,13 @@ export const RolesPage: React.FC = () => {
                     value={roleForm.name}
                     onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
                     placeholder={t('rolesPage.modal.roleNamePlaceholder')}
-                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-bone focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     data-testid="role-name-input"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-bone-300 mb-1">
                     {t('rolesPage.modal.description')}
                   </label>
                   <input
@@ -371,7 +371,7 @@ export const RolesPage: React.FC = () => {
                     value={roleForm.description}
                     onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
                     placeholder={t('rolesPage.modal.descriptionPlaceholder')}
-                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-bone"
                   />
                 </div>
               </div>
@@ -379,7 +379,7 @@ export const RolesPage: React.FC = () => {
               {/* Matriz de Permisos por Módulo */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-bone-300">
                     {t('rolesPage.modal.permMatrixTitle')}
                   </h3>
                   <span className="text-[11px] text-slate-400">
@@ -396,7 +396,7 @@ export const RolesPage: React.FC = () => {
                         className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2"
                       >
                         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-1.5">
-                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                          <span className="text-xs font-bold text-slate-800 dark:text-bone-200">
                             {mod.name}
                           </span>
                           <span className="text-[9px] font-mono text-slate-400 font-semibold">
@@ -429,12 +429,12 @@ export const RolesPage: React.FC = () => {
                                 className={`flex items-center gap-1.5 p-1.5 rounded-lg text-left transition cursor-pointer ${
                                   isChecked
                                     ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold'
-                                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                    : 'text-slate-600 dark:text-bone-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                                 }`}
                                 data-testid={`perm-checkbox-${perm.code.toLowerCase()}`}
                               >
                                 {isChecked ? (
-                                  <CheckSquare className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                  <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-300 shrink-0" />
                                 ) : (
                                   <Square className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                                 )}
@@ -454,7 +454,7 @@ export const RolesPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
                 >
                   {t('rolesPage.modal.cancel')}
                 </button>

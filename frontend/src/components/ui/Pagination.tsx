@@ -19,7 +19,7 @@ export const Pagination: React.FC<PaginationProps> = ({ page, pages, onChange, c
   const { t } = useTranslation();
   if (pages <= 1) return null;
   const button =
-    'inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border-light dark:border-border-dark text-on-surface dark:text-white hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary';
+    'inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border-light dark:border-border-dark text-on-surface dark:text-bone hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary';
   return (
     <nav aria-label={t('common.pagination.label')} className={`flex items-center justify-end gap-2 px-4 py-3 text-xs ${className}`}>
       <button

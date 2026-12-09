@@ -80,7 +80,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             </div>
             <button
               onClick={() => removeToast(t.id)}
-              className="shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              className="shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-bone-200 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>

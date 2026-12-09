@@ -70,12 +70,12 @@ export const Modal: React.FC<ModalProps> = ({
         <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between">
           <div>
             {title && (
-              <h3 id={titleId} className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              <h3 id={titleId} className="text-lg font-bold text-slate-900 dark:text-bone">
                 {title}
               </h3>
             )}
             {description && (
-              <p id={descriptionId} className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p id={descriptionId} className="text-xs text-slate-500 dark:text-bone-400 mt-0.5">
                 {description}
               </p>
             )}
@@ -85,7 +85,7 @@ export const Modal: React.FC<ModalProps> = ({
             onClick={requestClose}
             aria-label={t('common.close')}
             title={t('common.close')}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-bone-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -107,10 +107,10 @@ export const Modal: React.FC<ModalProps> = ({
             className="absolute inset-0 z-10 flex items-center justify-center bg-white/95 dark:bg-slate-900/95 p-6"
           >
             <div className="max-w-sm text-center space-y-3">
-              <p id={`${titleId}-discard`} className="text-sm font-bold text-slate-900 dark:text-white">
+              <p id={`${titleId}-discard`} className="text-sm font-bold text-slate-900 dark:text-bone">
                 {t('common.unsaved.title')}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t('common.unsaved.body')}</p>
+              <p className="text-xs text-slate-500 dark:text-bone-400">{t('common.unsaved.body')}</p>
               <div className="flex justify-center gap-2 pt-1">
                 <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(false)} autoFocus>
                   {t('common.unsaved.keep')}

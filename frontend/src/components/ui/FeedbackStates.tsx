@@ -36,14 +36,14 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   return (
     <div className="flex flex-col items-center justify-center p-10 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30">
       {icon ? (
-        <div className="p-3 mb-3 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400">
+        <div className="p-3 mb-3 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500 dark:text-bone-400">
           {icon}
         </div>
       ) : (
         <div className="text-4xl mb-3">{emoji}</div>
       )}
-      <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">{title}</h4>
-      {description && <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mt-1">{description}</p>}
+      <h4 className="text-base font-bold text-slate-800 dark:text-bone-200">{title}</h4>
+      {description && <p className="text-xs text-slate-500 dark:text-bone-400 max-w-sm mt-1">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

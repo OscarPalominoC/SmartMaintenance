@@ -73,7 +73,7 @@ export const EvidenceGallery: React.FC<EvidenceGalleryProps> = ({ evidences }) =
           <section key={stage} data-testid={`evidence-group-${stage}`} aria-labelledby={`evidence-group-${stage}-title`}>
             <h4
               id={`evidence-group-${stage}-title`}
-              className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2"
+              className="text-xs font-bold text-slate-700 dark:text-bone-300 uppercase tracking-wider mb-2"
             >
               {stageLabel(stage)} ({group.length})
             </h4>

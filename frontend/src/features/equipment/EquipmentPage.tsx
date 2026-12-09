@@ -24,12 +24,12 @@ import { usePagination } from '../../lib/ui/usePagination';
 import { enumLabel } from '../../lib/utils/formatters';
 
 const statusStyles: Record<string, string> = {
-  ACTIVE: 'bg-green-50 text-green-700 border border-green-200',
-  Operational: 'bg-green-50 text-green-700 border border-green-200',
-  MAINTENANCE: 'bg-amber-50 text-amber-700 border border-amber-200',
-  Maintenance: 'bg-amber-50 text-amber-700 border border-amber-200',
-  OUT_OF_SERVICE: 'bg-red-50 text-red-700 border border-red-200',
-  'Out of Service': 'bg-red-50 text-red-700 border border-red-200',
+  ACTIVE: 'bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800',
+  Operational: 'bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800',
+  MAINTENANCE: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800',
+  Maintenance: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800',
+  OUT_OF_SERVICE: 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800',
+  'Out of Service': 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800',
   DECOMMISSIONED: 'bg-surface-container-high text-secondary border border-border-light',
   Decommissioned: 'bg-surface-container-high text-secondary border border-border-light',
 };
@@ -285,8 +285,8 @@ export const EquipmentPage: React.FC = () => {
       {/* ─── Page Header ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white">{t('equipment.title')}</h1>
-          <p className="text-sm text-secondary dark:text-slate-400 mt-1">{t('equipment.subtitle')}</p>
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone">{t('equipment.title')}</h1>
+          <p className="text-sm text-secondary dark:text-bone-400 mt-1">{t('equipment.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -294,7 +294,7 @@ export const EquipmentPage: React.FC = () => {
             onClick={() => setIsCatModalOpen(true)}
             className="px-3 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer"
           >
-            <Settings2 className="w-4 h-4 text-primary" />
+            <Settings2 className="w-4 h-4 text-primary dark:text-brand-300" />
             {t('equipment.categories.button')}
           </button>
           <button className="px-4 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer">
@@ -367,14 +367,14 @@ export const EquipmentPage: React.FC = () => {
           <span className="text-[11px] font-semibold text-secondary mr-1">{t('equipment.view')}</span>
           <button
             onClick={() => setViewMode('table')}
-            className={`p-1.5 rounded transition-colors cursor-pointer ${viewMode === 'table' ? 'bg-surface-container-low text-primary border border-border-light' : 'text-outline-variant hover:bg-surface-container-low'}`}
+            className={`p-1.5 rounded transition-colors cursor-pointer ${viewMode === 'table' ? 'bg-surface-container-low text-primary dark:text-brand-300 border border-border-light' : 'text-outline-variant hover:bg-surface-container-low'}`}
           >
             <List className="w-5 h-5" />
           </button>
           <button
             data-testid="eq-view-grid-btn"
             onClick={() => setViewMode('grid')}
-            className={`p-1.5 rounded transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-surface-container-low text-primary border border-border-light' : 'text-outline-variant hover:bg-surface-container-low'}`}
+            className={`p-1.5 rounded transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-surface-container-low text-primary dark:text-brand-300 border border-border-light' : 'text-outline-variant hover:bg-surface-container-low'}`}
           >
             <LayoutGrid className="w-5 h-5" />
           </button>
@@ -416,8 +416,8 @@ export const EquipmentPage: React.FC = () => {
                     return (
                       <tr key={eq.id} className="hover:bg-surface-container-low/50 dark:hover:bg-slate-800/40 transition-colors">
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-on-surface dark:text-white flex items-center gap-2">
-                            <span className="font-mono text-primary font-bold text-[11px]">{eq.code}</span>
+                          <div className="font-semibold text-on-surface dark:text-bone flex items-center gap-2">
+                            <span className="font-mono text-primary dark:text-brand-300 font-bold text-[11px]">{eq.code}</span>
                             {eq.name}
                           </div>
                           <div className="text-[11px] text-secondary">{eq.brand || '—'} {eq.model ? `• ${eq.model}` : ''}</div>
@@ -431,16 +431,16 @@ export const EquipmentPage: React.FC = () => {
                         <td className="py-3 px-4 font-mono text-secondary">{eq.serial_number || '—'}</td>
                         <td className="py-3 px-4">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${eq.criticality === 'HIGH'
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
                               : eq.criticality === 'MEDIUM'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                             }`}>
                             {enumLabel(eq.criticality)}
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusStyles[eq.status] || 'bg-slate-100 text-slate-700'}`}>
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusStyles[eq.status] || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-bone-200'}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${StatusDot[eq.status] || 'bg-slate-400'}`} />
                             {t(getStatusLabelKey(eq.status))}
                           </span>
@@ -450,7 +450,7 @@ export const EquipmentPage: React.FC = () => {
                             <button
                               data-testid="eq-view-btn"
                               onClick={() => openViewModal(eq)}
-                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              className="text-outline hover:text-primary dark:hover:text-brand-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
                               title={t('equipment.actions.view')}
                             >
                               <Eye className="w-4 h-4" />
@@ -458,7 +458,7 @@ export const EquipmentPage: React.FC = () => {
                             <button
                               data-testid="eq-history-btn"
                               onClick={() => navigate(`/equipment/${eq.id}/history`)}
-                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              className="text-outline hover:text-primary dark:hover:text-brand-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
                               title={t('equipment.history.open')}
                               aria-label={t('equipment.history.open')}
                             >
@@ -467,7 +467,7 @@ export const EquipmentPage: React.FC = () => {
                             <button
                               data-testid="eq-edit-btn"
                               onClick={() => openEditModal(eq)}
-                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              className="text-outline hover:text-primary dark:hover:text-brand-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
                               title={t('common.edit')}
                             >
                               <Edit className="w-4 h-4" />
@@ -503,14 +503,14 @@ export const EquipmentPage: React.FC = () => {
             <div key={eq.id} className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-4 shadow-soft flex flex-col justify-between space-y-3">
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="text-[10px] font-mono font-bold text-primary">{eq.code}</span>
-                  <h3 className="text-sm font-bold text-on-surface dark:text-white">{eq.name}</h3>
+                  <span className="text-[10px] font-mono font-bold text-primary dark:text-brand-300">{eq.code}</span>
+                  <h3 className="text-sm font-bold text-on-surface dark:text-bone">{eq.name}</h3>
                   <p className="text-xs text-secondary">{eq.brand} • {eq.model}</p>
                 </div>
                 <div className="flex gap-1">
-                  <button data-testid="eq-view-btn" onClick={() => openViewModal(eq)} className="p-1 text-outline hover:text-primary"><Eye className="w-4 h-4" /></button>
-                  <button data-testid="eq-history-btn" onClick={() => navigate(`/equipment/${eq.id}/history`)} className="p-1 text-outline hover:text-primary" title={t('equipment.history.open')} aria-label={t('equipment.history.open')}><History className="w-4 h-4" /></button>
-                  <button data-testid="eq-edit-btn" onClick={() => openEditModal(eq)} className="p-1 text-outline hover:text-primary"><Edit className="w-4 h-4" /></button>
+                  <button data-testid="eq-view-btn" onClick={() => openViewModal(eq)} className="p-1 text-outline hover:text-primary dark:hover:text-brand-200"><Eye className="w-4 h-4" /></button>
+                  <button data-testid="eq-history-btn" onClick={() => navigate(`/equipment/${eq.id}/history`)} className="p-1 text-outline hover:text-primary dark:hover:text-brand-200" title={t('equipment.history.open')} aria-label={t('equipment.history.open')}><History className="w-4 h-4" /></button>
+                  <button data-testid="eq-edit-btn" onClick={() => openEditModal(eq)} className="p-1 text-outline hover:text-primary dark:hover:text-brand-200"><Edit className="w-4 h-4" /></button>
                 </div>
               </div>
               <div className="text-xs text-secondary space-y-1">
@@ -574,7 +574,7 @@ export const EquipmentPage: React.FC = () => {
               {categories.map((c) => (
                 <div key={c.id} className="p-2.5 flex justify-between items-center text-xs">
                   <div>
-                    <span className="font-mono font-bold text-primary mr-2">[{c.code}]</span>
+                    <span className="font-mono font-bold text-primary dark:text-brand-300 mr-2">[{c.code}]</span>
                     <span className="font-semibold text-on-surface">{c.name}</span>
                     {c.description && <p className="text-[11px] text-secondary">{c.description}</p>}
                   </div>
@@ -720,28 +720,28 @@ export const EquipmentPage: React.FC = () => {
               <span className="text-xs text-secondary font-mono">{selectedEq.code}</span>
             </div>
             <div>
-              <h3 className="text-base font-bold text-on-surface dark:text-white">{selectedEq.name}</h3>
+              <h3 className="text-base font-bold text-on-surface dark:text-bone">{selectedEq.name}</h3>
               <p className="text-xs text-secondary mt-1">Marca: {selectedEq.brand || '—'} • Modelo: {selectedEq.model || '—'}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 text-xs pt-3 border-t border-border-light">
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.table.category')}</span>
-                <span className="text-on-surface dark:text-white">
+                <span className="text-on-surface dark:text-bone">
                   {categories.find((c) => c.id === selectedEq.category_id)?.name || t('equipment.modal.noCategory')}
                 </span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">Nº de Serie</span>
-                <span className="font-mono text-on-surface dark:text-white">{selectedEq.serial_number || '—'}</span>
+                <span className="font-mono text-on-surface dark:text-bone">{selectedEq.serial_number || '—'}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.table.location')}</span>
-                <span className="text-on-surface dark:text-white">{selectedEq.location || '—'}</span>
+                <span className="text-on-surface dark:text-bone">{selectedEq.location || '—'}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.modal.acquisitionDate')}</span>
-                <span className="text-on-surface dark:text-white">{selectedEq.acquisition_date || '—'}</span>
+                <span className="text-on-surface dark:text-bone">{selectedEq.acquisition_date || '—'}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.table.criticality')}</span>
@@ -755,13 +755,13 @@ export const EquipmentPage: React.FC = () => {
             <div data-testid="eq-spec-section" className="p-3 bg-surface-container-low rounded-lg border border-border-light space-y-2">
               <div className="flex justify-between items-center">
                 <h4 className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                  <Cpu className="w-4 h-4 text-primary" />
+                  <Cpu className="w-4 h-4 text-primary dark:text-brand-300" />
                   {t('equipment.spec.title')}
                 </h4>
                 <button
                   type="button"
                   onClick={() => handleOpenSpecModal(selectedEq)}
-                  className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                  className="text-[11px] text-primary dark:text-brand-300 hover:underline font-semibold cursor-pointer"
                 >
                   {t('equipment.spec.edit')}
                 </button>

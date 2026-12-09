@@ -64,8 +64,8 @@ export const AlertsPage: React.FC = () => {
     <div className="space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white flex items-center gap-2">
-            <Bell className="w-6 h-6 text-primary" />
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone flex items-center gap-2">
+            <Bell className="w-6 h-6 text-primary dark:text-brand-300" />
             {t('alerts.title')}
           </h1>
           <p className="text-sm text-secondary mt-1">
@@ -115,7 +115,7 @@ export const AlertsPage: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="text-sm font-bold text-on-surface dark:text-white">{al.title}</h4>
+                      <h4 className="text-sm font-bold text-on-surface dark:text-bone">{al.title}</h4>
                       <Badge variant={al.type === 'OVERDUE' ? 'danger' : 'warning'}>
                         {al.type === 'OVERDUE' ? t('alerts.critical') : t('alerts.warning')}
                       </Badge>
@@ -146,23 +146,23 @@ export const AlertsPage: React.FC = () => {
         {selectedAlert && (
           <div className="space-y-4 font-sans">
             <div className="flex items-center justify-between">
-              <span className={`px-2.5 py-1 rounded text-xs font-bold ${selectedAlert.type === 'OVERDUE' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
+              <span className={`px-2.5 py-1 rounded text-xs font-bold ${selectedAlert.type === 'OVERDUE' ? 'bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300' : 'bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-300'}`}>
                 {selectedAlert.type === 'OVERDUE' ? 'CRÍTICO' : 'ADVERTENCIA'}
               </span>
               <span className="text-xs text-secondary font-mono">{selectedAlert.scheduled_date}</span>
             </div>
-            <h3 className="text-base font-bold text-on-surface dark:text-white">{selectedAlert.title}</h3>
+            <h3 className="text-base font-bold text-on-surface dark:text-bone">{selectedAlert.title}</h3>
             <div className="p-3 bg-surface-container-low rounded-lg text-xs text-on-surface-variant leading-relaxed">
               {selectedAlert.message}
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs border-t border-border-light pt-3">
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">{t('alerts.equipmentCode')}</span>
-                <span className="font-mono text-on-surface dark:text-white">{selectedAlert.equipment_code}</span>
+                <span className="font-mono text-on-surface dark:text-bone">{selectedAlert.equipment_code}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-secondary">{t('alerts.equipmentName')}</span>
-                <span className="text-on-surface dark:text-white">{selectedAlert.equipment_name}</span>
+                <span className="text-on-surface dark:text-bone">{selectedAlert.equipment_name}</span>
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-3">

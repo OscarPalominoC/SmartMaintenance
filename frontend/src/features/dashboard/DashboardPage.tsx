@@ -21,28 +21,28 @@ import {
 
 const priorityBadge = (p: string) => {
   const map: Record<string, string> = {
-    CRITICAL: 'bg-red-100 text-red-900',
-    High: 'bg-red-100 text-red-800',
-    HIGH: 'bg-red-100 text-red-800',
-    Med: 'bg-yellow-100 text-yellow-800',
-    MEDIUM: 'bg-yellow-100 text-yellow-800',
-    Low: 'bg-gray-100 text-gray-700',
-    LOW: 'bg-gray-100 text-gray-700',
+    CRITICAL: 'bg-red-100 dark:bg-red-950/40 text-red-900 dark:text-red-300',
+    High: 'bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300',
+    HIGH: 'bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300',
+    Med: 'bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-300',
+    MEDIUM: 'bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-300',
+    Low: 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-bone-200',
+    LOW: 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-bone-200',
   };
-  return map[p] ?? 'bg-gray-100 text-gray-700';
+  return map[p] ?? 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-bone-200';
 };
 
 const statusBadge = (s: string) => {
   const map: Record<string, string> = {
-    OPEN: 'bg-blue-100 text-blue-800',
-    ASSIGNED: 'bg-yellow-100 text-yellow-800',
+    OPEN: 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300',
+    ASSIGNED: 'bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-300',
     Pending: 'bg-surface-container-high text-on-surface',
-    IN_PROGRESS: 'bg-green-100 text-green-800',
-    'In Progress': 'bg-blue-100 text-blue-800',
-    COMPLETED: 'bg-emerald-100 text-emerald-800',
-    Completed: 'bg-green-100 text-green-800',
+    IN_PROGRESS: 'bg-green-100 dark:bg-green-950/40 text-green-800 dark:text-green-300',
+    'In Progress': 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300',
+    COMPLETED: 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300',
+    Completed: 'bg-green-100 dark:bg-green-950/40 text-green-800 dark:text-green-300',
   };
-  return map[s] ?? 'bg-gray-100 text-gray-700';
+  return map[s] ?? 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-bone-200';
 };
 
 export const DashboardPage: React.FC = () => {
@@ -122,7 +122,7 @@ export const DashboardPage: React.FC = () => {
       {/* ─── Welcome / Header with Role Badge ─── */}
       <div className="mb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h1 className="text-4xl font-black text-on-surface dark:text-white tracking-tight leading-tight">
+          <h1 className="text-4xl font-black text-on-surface dark:text-bone tracking-tight leading-tight">
             {t('dashboard.title')}
           </h1>
           <p className="text-base text-on-surface-variant mt-1">
@@ -130,7 +130,7 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1 bg-primary/10 text-primary border border-primary/20 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+          <span className="px-3 py-1 bg-primary/10 text-primary dark:text-brand-300 border border-primary/20 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm">
             <Shield className="w-3.5 h-3.5" />
             {t('dashboard.roleLabel', { role: roleName })}
           </span>
@@ -164,12 +164,12 @@ export const DashboardPage: React.FC = () => {
                   <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
                     {t('dashboard.kpi.totalEquipment')}
                   </span>
-                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary">
+                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary dark:text-brand-300">
                     <Activity className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.total_equipment}</div>
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-bone mb-1">{metrics.total_equipment}</div>
                   <div className="flex items-center gap-1 text-success text-[11px] font-semibold">
                     <TrendingUp className="w-3 h-3" />{' '}
                     {t('dashboard.kpi.activeRate', { active: metrics.active_equipment, rate: uptimeRate })}
@@ -191,7 +191,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-bone mb-1">
                     {formatPercent(metrics.availability)}
                   </div>
                   <div className="text-[11px] text-on-surface-variant font-medium">
@@ -215,12 +215,12 @@ export const DashboardPage: React.FC = () => {
                   <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
                     {t('dashboard.kpi.pendingMaintenance')}
                   </span>
-                  <div className="w-8 h-8 rounded bg-red-100 flex items-center justify-center text-error">
+                  <div className="w-8 h-8 rounded bg-red-100 dark:bg-red-950/40 flex items-center justify-center text-error">
                     <AlertCircle className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-bone mb-1">
                     {metrics.overdue_maintenances}
                   </div>
                   <div className="flex items-center gap-1 text-danger text-[11px] font-semibold">
@@ -236,12 +236,12 @@ export const DashboardPage: React.FC = () => {
                   <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
                     {t('dashboard.kpi.openWorkOrders')}
                   </span>
-                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary">
+                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary dark:text-brand-300">
                     <Wrench className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-bone mb-1">
                     {totalActiveOrders}
                   </div>
                   <div className="text-[11px] text-on-surface-variant font-medium">
@@ -265,7 +265,7 @@ export const DashboardPage: React.FC = () => {
         {/* Line chart — Maintenance Trends */}
         <div className="lg:col-span-2 bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-semibold text-on-surface dark:text-white">{t('dashboard.maintenanceTrends')}</h2>
+            <h2 className="text-xl font-semibold text-on-surface dark:text-bone">{t('dashboard.maintenanceTrends')}</h2>
           </div>
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={trendData}>
@@ -282,7 +282,7 @@ export const DashboardPage: React.FC = () => {
 
         {/* Donut chart — Equipment Status */}
         <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col">
-          <h2 className="text-xl font-semibold text-on-surface dark:text-white mb-6">{t('dashboard.equipmentStatus')}</h2>
+          <h2 className="text-xl font-semibold text-on-surface dark:text-bone mb-6">{t('dashboard.equipmentStatus')}</h2>
           <div className="flex-1 flex items-center justify-center">
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
@@ -319,11 +319,11 @@ export const DashboardPage: React.FC = () => {
         {/* Critical Alerts */}
         <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-semibold text-on-surface dark:text-white">{t('dashboard.criticalAlerts')}</h2>
+            <h2 className="text-xl font-semibold text-on-surface dark:text-bone">{t('dashboard.criticalAlerts')}</h2>
             <span
               data-testid="urgent-badge"
               aria-busy={incidentsState === 'loading'}
-              className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums"
+              className="bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums"
             >
               {/* Real open incidents (available to every role), never a placeholder metric. */}
               {incidentsState === 'ready'
@@ -393,10 +393,10 @@ export const DashboardPage: React.FC = () => {
         {/* Recent Work Orders Table */}
         <div className="lg:col-span-2 bg-surface-container-lowest dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-soft overflow-hidden flex flex-col">
           <div className="p-6 border-b border-border-light flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-on-surface dark:text-white">{t('dashboard.recentWorkOrders')}</h2>
+            <h2 className="text-xl font-semibold text-on-surface dark:text-bone">{t('dashboard.recentWorkOrders')}</h2>
             <button
               onClick={() => navigate('/work-orders')}
-              className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+              className="text-xs font-semibold text-primary dark:text-brand-300 hover:underline cursor-pointer"
             >
               {t('dashboard.viewAll')}
             </button>

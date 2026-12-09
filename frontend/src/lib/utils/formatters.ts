@@ -102,9 +102,9 @@ export function getStatusBadgeVariant(status: string): { bg: string; text: strin
       return { bg: 'bg-blue-500/10 dark:bg-blue-500/20', text: 'text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700/50' };
     case 'DECOMMISSIONED':
     case 'CANCELLED':
-      return { bg: 'bg-slate-500/10 dark:bg-slate-500/20', text: 'text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700/50' };
+      return { bg: 'bg-slate-500/10 dark:bg-slate-500/20', text: 'text-slate-600 dark:text-bone-400 border-slate-300 dark:border-slate-700/50' };
     default:
-      return { bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' };
+      return { bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-700 dark:text-bone-300 border-slate-200 dark:border-slate-700' };
   }
 }
 

@@ -72,7 +72,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
   return (
     <div className="space-y-6" data-testid="machine-operator-dashboard">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-cyan-900 via-blue-900 to-slate-900 text-white p-6 shadow-md">
+      <div className="rounded-2xl bg-gradient-to-r from-cyan-900 via-blue-900 to-slate-900 text-bone p-6 shadow-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-semibold uppercase tracking-wider mb-2 border border-cyan-400/30">
@@ -90,8 +90,8 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
         {/* Machine Status Card */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-cyan-600" />
+            <h3 className="text-base font-semibold text-slate-900 dark:text-bone flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-cyan-600 dark:text-cyan-300" />
               {t('operator.myMachine')}
             </h3>
             <select
@@ -110,7 +110,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
           {currentMachine && (
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">{t('operator.operationalStatus')}</span>
+                <span className="text-xs text-slate-500 dark:text-bone-400">{t('operator.operationalStatus')}</span>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   currentMachine.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400' :
                   currentMachine.status === 'MAINTENANCE' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400' :
@@ -121,15 +121,15 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
               </div>
 
               <div>
-                <p className="text-lg font-bold text-slate-900 dark:text-white">{currentMachine.name}</p>
-                <p className="text-xs text-slate-500">{currentMachine.brand} • {currentMachine.model || t('operator.noModel')}</p>
+                <p className="text-lg font-bold text-slate-900 dark:text-bone">{currentMachine.name}</p>
+                <p className="text-xs text-slate-500 dark:text-bone-400">{currentMachine.brand} • {currentMachine.model || t('operator.noModel')}</p>
               </div>
 
               <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
-                <span className="text-slate-500 flex items-center gap-1">
+                <span className="text-slate-500 dark:text-bone-400 flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-blue-500" /> {t('operator.nextStop')}
                 </span>
-                <span className="font-semibold text-slate-900 dark:text-white" data-testid="operator-next-stop">
+                <span className="font-semibold text-slate-900 dark:text-bone" data-testid="operator-next-stop">
                   {nextStop ? formatDate(nextStop) : t('operator.nextStopNone')}
                 </span>
               </div>
@@ -139,13 +139,13 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
 
         {/* Fast Report Failure Form */}
         <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-4">
-            <Flame className="w-4 h-4 text-red-600" />
+          <h3 className="text-base font-semibold text-slate-900 dark:text-bone flex items-center gap-2 mb-4">
+            <Flame className="w-4 h-4 text-red-600 dark:text-red-300" />
             {t('operator.reportFailure')}
           </h3>
 
           {successMsg && (
-            <div className="p-3 mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+            <div className="p-3 mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
               {t('operator.reportSent')}
             </div>
@@ -154,7 +154,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
           <form onSubmit={handleSubmitReport} className="space-y-4" data-testid="report-failure-form">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">
                   {t('operator.severity')}
                 </label>
                 <select
@@ -171,7 +171,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">
                 {t('operator.failureDesc')} *
               </label>
               <textarea
@@ -200,8 +200,8 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
 
       {/* Incident Status Tracking Timeline */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-        <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-4">
-          <Clock className="w-4 h-4 text-blue-600" />
+        <h3 className="text-base font-semibold text-slate-900 dark:text-bone flex items-center gap-2 mb-4">
+          <Clock className="w-4 h-4 text-blue-600 dark:text-blue-300" />
           {t('operator.reportStatus')}
         </h3>
 
@@ -216,18 +216,18 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-xs text-slate-900 dark:text-white">Incidencia #{inc.id}</span>
+                    <span className="font-bold text-xs text-slate-900 dark:text-bone">Incidencia #{inc.id}</span>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                      inc.status === 'OPEN' ? 'bg-amber-100 text-amber-800' :
-                      inc.status === 'IN_PROGRESS' ? 'bg-blue-100 text-blue-800' :
-                      'bg-emerald-100 text-emerald-800'
+                      inc.status === 'OPEN' ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300' :
+                      inc.status === 'IN_PROGRESS' ? 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300' :
+                      'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                     }`}>
                       {inc.status === 'OPEN' ? t('operator.incidentStatus.OPEN') : inc.status === 'IN_PROGRESS' ? t('operator.incidentStatus.IN_PROGRESS') : t('operator.incidentStatus.CLOSED')}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{inc.description}</p>
+                  <p className="text-xs text-slate-600 dark:text-bone-400 mt-1">{inc.description}</p>
                 </div>
-                <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                <span className="text-[11px] text-slate-500 dark:text-bone-400 whitespace-nowrap">
                   {formatDate(inc.reported_at)}
                 </span>
               </div>

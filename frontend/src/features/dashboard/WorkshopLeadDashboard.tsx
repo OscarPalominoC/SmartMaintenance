@@ -63,7 +63,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
   return (
     <div className="space-y-6" data-testid="workshop-dashboard">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white p-6 shadow-md relative overflow-hidden">
+      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-bone p-6 shadow-md relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-2 border border-amber-400/30">
@@ -99,8 +99,8 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-blue-200 dark:border-blue-900/40 bg-blue-50/50 dark:bg-blue-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{t('workshop.kpi.pending')}</span>
-          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{pendingOrders.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">{t('workshop.kpi.pendingHint')}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-bone mt-2">{pendingOrders.length}</p>
+          <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-1">{t('workshop.kpi.pendingHint')}</p>
         </div>
 
         <div
@@ -108,8 +108,8 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{t('workshop.kpi.assigned')}</span>
-          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{assignedOrders.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">{t('workshop.kpi.assignedHint')}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-bone mt-2">{assignedOrders.length}</p>
+          <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-1">{t('workshop.kpi.assignedHint')}</p>
         </div>
 
         <div
@@ -117,8 +117,8 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('workshop.kpi.inProgress')}</span>
-          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{inProgressOrders.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">En taller / campo</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-bone mt-2">{inProgressOrders.length}</p>
+          <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-1">En taller / campo</p>
         </div>
 
         <div
@@ -126,7 +126,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           className="rounded-2xl border border-purple-200 dark:border-purple-900/40 bg-purple-50/50 dark:bg-purple-950/20 p-4 cursor-pointer hover:shadow-md transition"
         >
           <span className="text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">{t('common.inReview')}</span>
-          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{inReviewOrders.length}</p>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-bone mt-2">{inReviewOrders.length}</p>
           <p className="text-[11px] text-purple-600 dark:text-purple-400 mt-1 font-medium">{t('workshop.kpi.inProgressHint')}</p>
         </div>
 
@@ -134,9 +134,9 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           onClick={() => onNavigate('/work-orders?status=COMPLETED')}
           className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 cursor-pointer hover:shadow-md transition"
         >
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t('workshop.kpi.completed')}</span>
-          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-2">{completedOrders.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">{t('workshop.kpi.completedHint')}</p>
+          <span className="text-xs font-semibold text-slate-500 dark:text-bone-400 uppercase tracking-wider">{t('workshop.kpi.completed')}</span>
+          <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-bone mt-2">{completedOrders.length}</p>
+          <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-1">{t('workshop.kpi.completedHint')}</p>
         </div>
       </div>
 
@@ -145,13 +145,13 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
         {/* Technicians Availability & Workload List */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-blue-600" />
+            <h3 className="text-base font-semibold text-slate-900 dark:text-bone flex items-center gap-2">
+              <Users className="w-4 h-4 text-blue-600 dark:text-blue-300" />
               {t('workshop.techWorkload')}
             </h3>
             <button
               onClick={() => onNavigate('/personnel')}
-              className="text-xs text-blue-600 hover:text-blue-500 font-medium"
+              className="text-xs text-blue-600 dark:text-blue-300 hover:text-blue-500 dark:hover:text-blue-200 font-medium"
             >
               {t('workshop.manage')}
             </button>
@@ -171,8 +171,8 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
                   className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{tech.name}</p>
-                    <p className="text-xs text-slate-500">{tech.email}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-bone">{tech.name}</p>
+                    <p className="text-xs text-slate-500 dark:text-bone-400">{tech.email}</p>
                   </div>
                   <div className="text-right">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
@@ -182,7 +182,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
                     }`}>
                       {tech.is_available ? t('workshop.available') : t('workshop.busy')}
                     </span>
-                    <p className="text-[11px] text-slate-500 mt-1">
+                    <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-1">
                       {tech.active_orders} {t('workshop.activeOrders')}
                     </p>
                   </div>
@@ -195,13 +195,13 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
         {/* Priority Work Orders Ready for Supervision / Review */}
         <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Clock className="w-4 h-4 text-indigo-600" />
+            <h3 className="text-base font-semibold text-slate-900 dark:text-bone flex items-center gap-2">
+              <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
               {t('workshop.todayAndReview')}
             </h3>
             <button
               onClick={() => onNavigate('/work-orders')}
-              className="text-xs text-blue-600 hover:text-blue-500 font-medium flex items-center gap-1"
+              className="text-xs text-blue-600 dark:text-blue-300 hover:text-blue-500 dark:hover:text-blue-200 font-medium flex items-center gap-1"
             >
               Ver todas <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -215,24 +215,24 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
               >
                 <div className="flex items-start gap-3">
                   <div className={`p-2 rounded-lg mt-0.5 ${
-                    wo.priority === 'CRITICAL' || wo.priority === 'HIGH' ? 'bg-red-100 text-red-700 dark:bg-red-950/40' :
-                    wo.priority === 'MEDIUM' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40' :
-                    'bg-slate-100 text-slate-700 dark:bg-slate-800'
+                    wo.priority === 'CRITICAL' || wo.priority === 'HIGH' ? 'bg-red-100 text-red-700 dark:text-red-300 dark:bg-red-950/40' :
+                    wo.priority === 'MEDIUM' ? 'bg-amber-100 text-amber-700 dark:text-amber-300 dark:bg-amber-950/40' :
+                    'bg-slate-100 text-slate-700 dark:text-bone-200 dark:bg-slate-800'
                   }`}>
                     <Wrench className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900 dark:text-white">OT #{wo.id}</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      <span className="font-bold text-sm text-slate-900 dark:text-bone">OT #{wo.id}</span>
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-bone-300">
                         {enumLabel(wo.status)}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-1">
+                    <p className="text-xs text-slate-600 dark:text-bone-400 mt-0.5 line-clamp-1">
                       {wo.description || t('dashboard.noDescription')}
                     </p>
                     {wo.estimated_hours && (
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-0.5">
                         {t('workshop.estimatedTime', { hours: formatNumber(wo.estimated_hours) })}
                       </p>
                     )}
@@ -242,7 +242,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
                 <div className="flex items-center gap-2 self-end sm:self-center">
                   <button
                     onClick={() => onNavigate(`/work-orders?id=${wo.id}`)}
-                    className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 text-xs font-semibold transition"
+                    className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-xs font-semibold transition"
                   >
                     {t('workshop.supervise')}
                   </button>

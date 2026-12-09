@@ -54,21 +54,21 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
                   {categoryTitle}
                 </span>
               )}
-              <h3 id={dialogTitleId} className="font-bold text-base text-slate-800 dark:text-white leading-tight">
+              <h3 id={dialogTitleId} className="font-bold text-base text-slate-800 dark:text-bone leading-tight">
                 {title}
               </h3>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+            className="p-1 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-bone hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-600 dark:text-bone-300 leading-relaxed">
           {/* Summary Callout */}
           <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 text-blue-900 dark:text-blue-200 font-medium">
             {summary}
@@ -76,14 +76,14 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
 
           {/* Step-by-step content points */}
           <div className="space-y-3">
-            <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <h4 className="font-bold text-sm text-slate-800 dark:text-bone flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               {isEn ? 'Step-by-step instructions' : 'Instrucciones paso a paso'}
             </h4>
             <div className="space-y-2.5 pl-2">
               {content.map((point, index) => (
                 <div key={index} className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
                     {index + 1}
                   </span>
                   <div
@@ -91,7 +91,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
                     dangerouslySetInnerHTML={{
                       __html: point.replace(
                         /\*\*(.*?)\*\*/g,
-                        '<strong class="text-slate-900 dark:text-white font-semibold">$1</strong>'
+                        '<strong class="text-slate-900 dark:text-bone font-semibold">$1</strong>'
                       ),
                     }}
                   />
@@ -103,7 +103,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
           {/* Related FAQs */}
           {relatedFaqs.length > 0 && (
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-              <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200 mb-2">
+              <h4 className="font-bold text-xs text-slate-800 dark:text-bone-200 mb-2">
                 {isEn ? 'Related Questions:' : 'Preguntas relacionadas:'}
               </h4>
               <div className="space-y-1.5">
@@ -114,7 +114,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
                       if (onSelectFaq) onSelectFaq(faq.id);
                       onClose();
                     }}
-                    className="w-full text-left px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-blue-50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition flex items-center justify-between group"
+                    className="w-full text-left px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-blue-50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-bone-300 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition flex items-center justify-between group"
                   >
                     <span>{isEn ? faq.question_en : faq.question_es}</span>
                     <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />

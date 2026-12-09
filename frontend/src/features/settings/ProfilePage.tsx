@@ -77,21 +77,21 @@ export const ProfilePage: React.FC = () => {
     <div className="space-y-6 max-w-4xl mx-auto" data-testid="profile-page">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t('profile.title')}</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-bone">{t('profile.title')}</h1>
+        <p className="text-sm text-slate-500 dark:text-bone-400 mt-1">
           {t('profile.subtitle')}
         </p>
       </div>
 
       {successMsg && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
           {successMsg}
         </div>
       )}
 
       {errorMsg && (
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 text-red-800 dark:text-red-300 text-xs font-semibold">
+        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 text-xs font-semibold">
           {errorMsg}
         </div>
       )}
@@ -99,13 +99,13 @@ export const ProfilePage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* User Card */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm flex flex-col items-center text-center">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-2xl font-bold mb-4 shadow-md">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-bone flex items-center justify-center text-2xl font-bold mb-4 shadow-md">
             {user?.first_name?.[0] || 'U'}
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-slate-900 dark:text-bone">
             {user?.first_name} {user?.last_name}
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">{user?.email}</p>
+          <p className="text-xs text-slate-500 dark:text-bone-400 mt-0.5">{user?.email}</p>
           <span className="mt-3 px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 text-xs font-semibold">
             {user?.is_owner ? t('personnel.owner') : t('personnel.member')}
           </span>
@@ -113,14 +113,14 @@ export const ProfilePage: React.FC = () => {
 
         {/* Profile Details Form */}
         <div className="md:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-            <User className="w-4 h-4 text-blue-600" /> Información Personal
+          <h3 className="text-base font-bold text-slate-900 dark:text-bone mb-4 flex items-center gap-2">
+            <User className="w-4 h-4 text-blue-600 dark:text-blue-300" /> Información Personal
           </h3>
 
           <form onSubmit={handleUpdateProfile} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.firstName')}</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">{t('profile.firstName')}</label>
                 <input
                   type="text"
                   value={firstName}
@@ -129,7 +129,7 @@ export const ProfilePage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.lastName')}</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">{t('profile.lastName')}</label>
                 <input
                   type="text"
                   value={lastName}
@@ -140,7 +140,7 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.phone')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">{t('profile.phone')}</label>
               <input
                 type="text"
                 value={phone}
@@ -161,13 +161,13 @@ export const ProfilePage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Change Password */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-            <Lock className="w-4 h-4 text-amber-600" /> Seguridad y Contraseña
+          <h3 className="text-base font-bold text-slate-900 dark:text-bone mb-4 flex items-center gap-2">
+            <Lock className="w-4 h-4 text-amber-600 dark:text-amber-300" /> Seguridad y Contraseña
           </h3>
 
           <form onSubmit={handleChangePassword} className="space-y-3">
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.currentPassword')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">{t('profile.currentPassword')}</label>
               <input
                 type="password"
                 required
@@ -177,7 +177,7 @@ export const ProfilePage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.newPassword')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">{t('profile.newPassword')}</label>
               <input
                 type="password"
                 required
@@ -187,7 +187,7 @@ export const ProfilePage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.confirmPassword')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-bone-300 block mb-1">{t('profile.confirmPassword')}</label>
               <input
                 type="password"
                 required
@@ -205,14 +205,14 @@ export const ProfilePage: React.FC = () => {
 
         {/* Language & Theme Preferences */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Globe className="w-4 h-4 text-blue-600" /> Preferencias de Visualización
+          <h3 className="text-base font-bold text-slate-900 dark:text-bone flex items-center gap-2">
+            <Globe className="w-4 h-4 text-blue-600 dark:text-blue-300" /> Preferencias de Visualización
           </h3>
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-900 dark:text-white">{t('settings.regional.languageLabel')}</p>
-              <p className="text-[11px] text-slate-500">Español / English (Multilenguaje)</p>
+              <p className="text-xs font-semibold text-slate-900 dark:text-bone">{t('settings.regional.languageLabel')}</p>
+              <p className="text-[11px] text-slate-500 dark:text-bone-400">Español / English (Multilenguaje)</p>
             </div>
             <div className="flex gap-2">
               <button
@@ -242,8 +242,8 @@ export const ProfilePage: React.FC = () => {
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-900 dark:text-white">{t('settings.regional.themeLabel')}</p>
-              <p className="text-[11px] text-slate-500">{theme === 'dark' ? t('settings.regional.themes.dark') : t('settings.regional.themes.light')}</p>
+              <p className="text-xs font-semibold text-slate-900 dark:text-bone">{t('settings.regional.themeLabel')}</p>
+              <p className="text-[11px] text-slate-500 dark:text-bone-400">{theme === 'dark' ? t('settings.regional.themes.dark') : t('settings.regional.themes.light')}</p>
             </div>
             <button
               type="button"

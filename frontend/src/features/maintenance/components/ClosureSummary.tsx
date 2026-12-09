@@ -87,7 +87,7 @@ export const ClosureSummary: React.FC<ClosureSummaryProps> = ({ order, signature
           <ul className="space-y-1">
             {reviews.map((r) => (
               <li key={r.id}>
-                <span className={r.decision === 'APPROVED' ? 'text-emerald-700 font-semibold' : 'text-amber-800 font-semibold'}>
+                <span className={r.decision === 'APPROVED' ? 'text-emerald-700 dark:text-emerald-300 font-semibold' : 'text-amber-800 dark:text-amber-300 font-semibold'}>
                   {t(r.decision === 'APPROVED' ? 'review.decisionApproved' : 'review.decisionRejected')}
                 </span>{' '}
                 · {name(r.reviewer_id)} · {r.created_at.split('T')[0]}

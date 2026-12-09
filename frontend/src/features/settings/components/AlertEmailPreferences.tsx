@@ -56,13 +56,13 @@ export const AlertEmailPreferences: React.FC = () => {
 
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-      <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-        <Mail className="w-4 h-4 text-blue-600" aria-hidden="true" /> {t('settings.alertEmails.title')}
+      <h3 className="text-base font-bold text-slate-900 dark:text-bone flex items-center gap-2">
+        <Mail className="w-4 h-4 text-blue-600 dark:text-blue-300" aria-hidden="true" /> {t('settings.alertEmails.title')}
       </h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400">{t('settings.alertEmails.description')}</p>
+      <p className="text-xs text-slate-500 dark:text-bone-400">{t('settings.alertEmails.description')}</p>
 
       <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between gap-4">
-        <span id="alert-email-toggle-label" className="text-xs font-semibold text-slate-900 dark:text-white">
+        <span id="alert-email-toggle-label" className="text-xs font-semibold text-slate-900 dark:text-bone">
           {t('settings.alertEmails.toggle')}
         </span>
         <button
@@ -88,7 +88,7 @@ export const AlertEmailPreferences: React.FC = () => {
       </div>
 
       <label className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between gap-4">
-        <span className="text-xs font-semibold text-slate-900 dark:text-white">{t('settings.alertEmails.language')}</span>
+        <span className="text-xs font-semibold text-slate-900 dark:text-bone">{t('settings.alertEmails.language')}</span>
         <select
           value={language}
           onChange={(e) => changeLanguage(e.target.value as 'es' | 'en')}

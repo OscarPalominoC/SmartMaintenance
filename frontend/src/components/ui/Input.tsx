@@ -16,13 +16,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full space-y-1.5 text-left">
         {label && (
-          <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700 dark:text-bone-300">
             {label}
           </label>
         )}
         <div className="relative flex items-center">
           {leftIcon && (
-            <div className="absolute left-3 text-slate-400 dark:text-slate-500 pointer-events-none flex items-center">
+            <div className="absolute left-3 text-slate-400 dark:text-bone-500 pointer-events-none flex items-center">
               {leftIcon}
             </div>
           )}
@@ -31,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             className={cn(
               'w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-800/80 border rounded-xl shadow-xs transition-colors duration-150',
-              'text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500',
+              'text-slate-900 dark:text-bone placeholder:text-slate-400 dark:placeholder:text-bone-500',
               'focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500',
               leftIcon && 'pl-10',
               rightIcon && 'pr-10',
@@ -43,7 +43,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
           {rightIcon && (
-            <div className="absolute right-3 text-slate-400 dark:text-slate-500 flex items-center">
+            <div className="absolute right-3 text-slate-400 dark:text-bone-500 flex items-center">
               {rightIcon}
             </div>
           )}
@@ -51,7 +51,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {error ? (
           <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{error}</p>
         ) : helperText ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">{helperText}</p>
+          <p className="text-xs text-slate-500 dark:text-bone-400">{helperText}</p>
         ) : null}
       </div>
     );

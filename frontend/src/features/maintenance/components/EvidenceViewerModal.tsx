@@ -79,7 +79,7 @@ export const EvidenceViewerModal: React.FC<EvidenceViewerModalProps> = ({ items,
         className="relative w-full max-w-4xl flex flex-col items-center gap-3"
         data-testid="evidence-viewer"
       >
-        <div className="w-full flex items-center justify-between text-white text-sm">
+        <div className="w-full flex items-center justify-between text-bone text-sm">
           <span className="font-semibold truncate">{item.label}</span>
           <div className="flex items-center gap-3">
             <span className="tabular-nums" data-testid="evidence-viewer-position" aria-live="polite">
@@ -101,7 +101,7 @@ export const EvidenceViewerModal: React.FC<EvidenceViewerModalProps> = ({ items,
           {item.src ? (
             <img src={item.src} alt={item.label} className="max-h-[75vh] max-w-full rounded-lg object-contain" />
           ) : (
-            <span className="text-white/70 flex flex-col items-center gap-2 text-sm">
+            <span className="text-bone/70 flex flex-col items-center gap-2 text-sm">
               <ImageOff className="w-8 h-8" aria-hidden="true" />
               {t('evidences.loadError')}
             </span>
@@ -111,7 +111,7 @@ export const EvidenceViewerModal: React.FC<EvidenceViewerModalProps> = ({ items,
               <button
                 type="button"
                 onClick={() => go(-1)}
-                className="absolute left-0 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="absolute left-0 p-3 rounded-full bg-white/10 hover:bg-white/20 text-bone focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label={t('evidences.viewer.previous')}
               >
                 <ChevronLeft className="w-6 h-6" aria-hidden="true" />
@@ -119,7 +119,7 @@ export const EvidenceViewerModal: React.FC<EvidenceViewerModalProps> = ({ items,
               <button
                 type="button"
                 onClick={() => go(1)}
-                className="absolute right-0 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="absolute right-0 p-3 rounded-full bg-white/10 hover:bg-white/20 text-bone focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label={t('evidences.viewer.next')}
               >
                 <ChevronRight className="w-6 h-6" aria-hidden="true" />

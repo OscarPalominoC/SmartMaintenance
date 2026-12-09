@@ -85,8 +85,8 @@ export const AuditPage: React.FC = () => {
     <div className="space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-primary" />
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-primary dark:text-brand-300" />
             {t('audit.title')}
           </h1>
           <p className="text-sm text-secondary mt-1">
@@ -144,13 +144,13 @@ export const AuditPage: React.FC = () => {
               <tbody className="divide-y divide-border-light">
                 {filteredLogs.map((l) => (
                   <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-3 px-4 font-mono text-primary font-bold">#{l.id}</td>
+                    <td className="py-3 px-4 font-mono text-primary dark:text-brand-300 font-bold">#{l.id}</td>
                     <td className="py-3 px-4">
                       <Badge variant={(l.action && ACTION_VARIANT[l.action]) || 'info'}>
                         {actionLabel(l.action)}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 font-medium text-on-surface dark:text-white">{l.table_name || '—'}</td>
+                    <td className="py-3 px-4 font-medium text-on-surface dark:text-bone">{l.table_name || '—'}</td>
                     <td className="py-3 px-4 font-mono text-secondary">{l.record_id ?? '—'}</td>
                     <td className="py-3 px-4 text-secondary break-words max-w-xs">
                       <div>{l.details || '—'}</div>

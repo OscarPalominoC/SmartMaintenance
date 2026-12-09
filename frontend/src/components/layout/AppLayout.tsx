@@ -109,7 +109,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
   });
 
   return (
-    <div className="h-screen bg-bg-light dark:bg-bg-dark text-on-surface dark:text-slate-100 flex overflow-hidden font-sans">
+    <div className="h-screen bg-bg-light dark:bg-bg-dark text-on-surface dark:text-bone flex overflow-hidden font-sans">
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div
@@ -132,12 +132,12 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
               {APP_INITIALS}
             </div>
             <div>
-              <div className="text-sm font-bold text-white leading-tight">{APP_NAME}</div>
+              <div className="text-sm font-bold text-bone leading-tight">{APP_NAME}</div>
               <div className="text-[10px] text-outline-variant">{APP_EDITION_SIDEBAR}</div>
             </div>
           </div>
           <button
-            className="lg:hidden text-outline-variant hover:text-white p-1"
+            className="lg:hidden text-outline-variant hover:text-bone p-1"
             onClick={() => setSidebarOpen(false)}
           >
             <X className="w-4 h-4" />
@@ -171,7 +171,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                   'flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 cursor-pointer',
                   isActive
                     ? 'bg-primary text-white'
-                    : 'text-outline-variant hover:text-white hover:bg-white/10'
+                    : 'text-outline-variant hover:text-bone hover:bg-white/10'
                 )
               }
             >
@@ -186,7 +186,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
           {canViewAudit && (
             <NavLink
               to="/audit"
-              className="flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-white hover:bg-white/10 transition-all"
+              className="flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-bone hover:bg-white/10 transition-all"
             >
               <ShieldCheck className="w-5 h-5" />
               <span>{t('nav.audit')}</span>
@@ -194,14 +194,14 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
           )}
           <button
             onClick={() => navigate('/help')}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-bone hover:bg-white/10 transition-all cursor-pointer"
           >
             <HelpCircle className="w-5 h-5" />
             <span>{t('nav.helpCenter')}</span>
           </button>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-outline-variant hover:text-bone hover:bg-white/10 transition-all cursor-pointer"
           >
             <LogOut className="w-5 h-5" />
             <span>{t('nav.signOut')}</span>
@@ -230,7 +230,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                 className="pl-10 pr-12 py-2 border border-border-light dark:border-slate-800 rounded-xl text-xs text-on-surface bg-slate-50 dark:bg-slate-800/80 cursor-pointer w-[280px] transition-all"
                 data-testid="search-trigger-input"
               />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[10px] font-mono text-slate-500 font-semibold">
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[10px] font-mono text-slate-500 dark:text-bone-400 font-semibold">
                 Ctrl+K
               </span>
             </div>
@@ -242,7 +242,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
             <button
               onClick={() => setHelpDrawerOpen(true)}
               data-testid="header-help-button"
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-bone-300 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
               title={t('nav.contextualHelp')}
             >
               <HelpCircle className="w-4 h-4 text-blue-500" />
@@ -256,7 +256,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                 i18n.changeLanguage(next);
                 localStorage.setItem('sm-lang', next);
               }}
-              className="hidden md:flex items-center gap-1 text-xs font-bold text-secondary hover:text-primary bg-surface-container-low px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
+              className="hidden md:flex items-center gap-1 text-xs font-bold text-secondary hover:text-primary dark:hover:text-brand-200 bg-surface-container-low px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
               title={t('nav.toggleLanguage')}
             >
               {i18n.language.startsWith('en') ? '🇺🇸 EN' : '🇪🇸 ES'}
@@ -287,8 +287,8 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
               {notifOpen && (
                 <div data-testid="notification-dropdown" className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-card-dark rounded-2xl shadow-2xl border border-border-light dark:border-border-dark z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                   <div className="px-4 py-3 border-b border-border-light dark:border-border-dark flex justify-between items-center bg-slate-50 dark:bg-slate-800/40">
-                    <h4 className="text-xs font-bold text-on-surface dark:text-white">{t('notificationsCenter.title')}</h4>
-                    <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                    <h4 className="text-xs font-bold text-on-surface dark:text-bone">{t('notificationsCenter.title')}</h4>
+                    <span className="text-[10px] font-bold text-primary dark:text-brand-300 bg-primary/10 px-2 py-0.5 rounded-full">
                       {t('notificationsCenter.unread', { count: notifications.filter(n => !n.read).length })}
                     </span>
                   </div>
@@ -318,8 +318,8 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                                 item.type === 'WORK_ORDER' ? 'bg-blue-500' : 'bg-emerald-500'
                               }`} />
                             <div className="min-w-0 flex-1">
-                              <p className="text-xs font-semibold text-on-surface dark:text-white">{item.title}</p>
-                              <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{item.message}</p>
+                              <p className="text-xs font-semibold text-on-surface dark:text-bone">{item.title}</p>
+                              <p className="text-[11px] text-slate-500 dark:text-bone-400 line-clamp-2 mt-0.5">{item.message}</p>
                               <span className="text-[10px] text-slate-400 mt-1 block">
                                 {formatTime(item.created_at)}
                               </span>
@@ -340,7 +340,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                             }
                       }}
                       data-testid="notification-mark-all-btn"
-                      className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-primary hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                      className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-primary dark:text-brand-300 hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                     >
                       {t('notificationsCenter.markRead')}
                     </button>
@@ -351,7 +351,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                         navigate('/alerts');
                       }}
                       data-testid="notification-view-all-btn"
-                      className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                      className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-slate-600 dark:text-bone-300 hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                     >
                       Ver Alertas →
                     </button>
@@ -375,7 +375,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
             <div
               onClick={() => navigate('/profile')}
               data-testid="user-avatar-btn"
-              className="h-8 w-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold cursor-pointer shadow-sm ml-1 hover:scale-105 transition"
+              className="h-8 w-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-bone flex items-center justify-center text-xs font-bold cursor-pointer shadow-sm ml-1 hover:scale-105 transition"
               title={t('nav.viewProfile')}
             >
               {user?.first_name?.[0] ?? 'U'}

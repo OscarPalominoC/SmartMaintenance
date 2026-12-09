@@ -2,7 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Tokens de superficie y texto que cambian con el tema (tailwind.config.js los
+ * lee como rgb(var(--c-*))). En oscuro el texto claro es blanco hueso, nunca
+ * blanco puro, y todo par texto/fondo cumple WCAG AA (≥ 4.5:1).
+ */
 @layer base {
+  :root {
+    --c-surface: 250 248 255;
+    --c-on-surface: 19 27 46;
+    --c-surface-variant: 218 226 253;
+    --c-on-surface-variant: 67 70 85;
+    --c-surface-container-lowest: 255 255 255;
+    --c-surface-container-low: 242 243 255;
+    --c-surface-container: 234 237 255;
+    --c-surface-container-high: 226 231 255;
+    --c-surface-container-highest: 218 226 253;
+    --c-bg-light: 248 250 252;
+    --c-border-light: 226 232 240;
+    --c-secondary: 80 95 118;
+    --c-outline: 115 118 134;
+  }
+  .dark {
+    color-scheme: dark;
+    --c-surface: 15 23 42;          /* #0F172A */
+    --c-on-surface: 242 238 228;    /* #F2EEE4 blanco hueso */
+    --c-surface-variant: 51 65 85;
+    --c-on-surface-variant: 216 211 199;
+    --c-surface-container-lowest: 30 41 59;  /* #1E293B, = card-dark */
+    --c-surface-container-low: 23 32 51;
+    --c-surface-container: 30 41 59;
+    --c-surface-container-high: 39 52 73;
+    --c-surface-container-highest: 51 65 85;
+    --c-bg-light: 15 23 42;
+    --c-border-light: 51 65 85;     /* #334155, = border-dark */
+    --c-secondary: 201 196 184;     /* #C9C4B8 */
+    --c-outline: 168 163 151;       /* #A8A397 */
+  }
   body {
     @apply min-h-screen font-sans;
   }
@@ -34,4 +70,13 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-slate-400 dark:bg-slate-600;
+}
+
+/* Recharts pinta ejes y rejilla con atributos SVG; en oscuro se aclaran por CSS. */
+.dark .recharts-cartesian-axis-tick-value,
+.dark .recharts-cartesian-axis-tick text {
+  fill: theme('colors.bone.400');
+}
+.dark .recharts-cartesian-grid line {
+  stroke: theme('colors.slate.700');
 }

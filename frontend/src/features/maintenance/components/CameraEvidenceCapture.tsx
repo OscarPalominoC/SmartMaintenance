@@ -153,12 +153,12 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
       data-testid="camera-evidence-capture"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+        <h3 className="text-sm font-bold text-slate-800 dark:text-bone-200 flex items-center gap-2">
           <Camera className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
           {t('evidences.title')}
         </h3>
         <span
-          className={`text-xs font-bold px-2 py-0.5 rounded-full ${full ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}
+          className={`text-xs font-bold px-2 py-0.5 rounded-full ${full ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-bone-300'}`}
           aria-label={t('evidences.counterLabel')}
           data-testid="evidence-stage-counter"
         >
@@ -167,7 +167,7 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
       </div>
 
       <fieldset>
-        <legend className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">{t('evidences.stage')}</legend>
+        <legend className="block text-[11px] font-bold text-slate-600 dark:text-bone-400 mb-1">{t('evidences.stage')}</legend>
         <div className="flex gap-2" role="radiogroup" data-testid="evidence-stage-selector">
           {STAGES.map((value) => (
             <button
@@ -182,7 +182,7 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition ${
                 stage === value
                   ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-bone-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
               data-testid={`stage-btn-${value === 'BEFORE' ? 'before' : 'after'}`}
             >
@@ -240,18 +240,18 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
           type="button"
           disabled={isPreparing || busy || full}
           onClick={() => galleryInputRef.current?.click()}
-          className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300 transition disabled:opacity-50"
+          className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-bone-300 transition disabled:opacity-50"
           data-testid="select-gallery-btn"
         >
           <Upload className="w-7 h-7" aria-hidden="true" />
           <span className="text-xs font-bold">{t('evidences.fromGallery')}</span>
         </button>
       </div>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">{t('evidences.formats')}</p>
+      <p className="text-[11px] text-slate-500 dark:text-bone-400">{t('evidences.formats')}</p>
 
       {queue.length > 0 && (
         <div className="space-y-3">
-          <h4 className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase">{t('evidences.queued')}</h4>
+          <h4 className="text-[11px] font-bold text-slate-600 dark:text-bone-400 uppercase">{t('evidences.queued')}</h4>
           <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
             {queue.map((item, index) => (
               <li
@@ -277,7 +277,7 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
               type="button"
               onClick={clearQueue}
               disabled={busy}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5 disabled:opacity-50"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5 disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               {t('evidences.clearQueue')}

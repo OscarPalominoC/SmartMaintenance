@@ -111,8 +111,8 @@ export const ReportsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-primary" />
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone flex items-center gap-2">
+            <BarChart3 className="w-6 h-6 text-primary dark:text-brand-300" />
             {t('reports.title')}
           </h1>
           <p className="text-sm text-secondary mt-1">
@@ -169,7 +169,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.totalEquipment')}
               </span>
-              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-bone">
                 {formatNumber(metrics.total_equipment)}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
@@ -185,7 +185,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('dashboard.kpi.availability')}
               </span>
-              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-bone">
                 {formatPercent(metrics.availability)}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
@@ -207,7 +207,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.openWorkOrders')}
               </span>
-              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-bone">
                 {metrics.open_work_orders}
               </div>
               <span className="text-[11px] font-semibold text-error flex items-center gap-1">
@@ -223,7 +223,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.completedWorkOrders')}
               </span>
-              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
+              <div className="tabular-nums text-2xl font-black text-on-surface dark:text-bone">
                 {metrics.completed_work_orders}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
@@ -256,7 +256,7 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.compliance')}
               </span>
-              <div className="tabular-nums text-2xl font-black text-primary">
+              <div className="tabular-nums text-2xl font-black text-primary dark:text-brand-300">
                 {formatPercent(metrics.preventive_compliance_rate == null ? null : metrics.preventive_compliance_rate / 100)}
               </div>
               <span className="text-[11px] font-semibold text-secondary flex items-center gap-1">
@@ -291,12 +291,12 @@ export const ReportsPage: React.FC = () => {
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-lg bg-surface-container-low text-primary">
+                    <div className="p-2.5 rounded-lg bg-surface-container-low text-primary dark:text-brand-300">
                       <FileText className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="text-xs font-bold text-on-surface dark:text-white">
+                        <h4 className="text-xs font-bold text-on-surface dark:text-bone">
                           {r.type.replace(/_/g, ' ')}
                         </h4>
                         <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${

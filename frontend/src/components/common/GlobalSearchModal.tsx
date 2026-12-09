@@ -143,7 +143,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={t('common.searchModal.placeholder')}
-            className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-0"
+            className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-bone placeholder-slate-400 focus:outline-none focus:ring-0"
             data-testid="global-search-input"
           />
           {query && (
@@ -154,7 +154,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                 inputRef.current?.focus();
               }}
               aria-label={t('common.searchModal.clear')}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-bone-200"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -163,7 +163,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
             type="button"
             onClick={onClose}
             aria-label={t('common.searchModal.close')}
-            className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 hover:bg-slate-200"
+            className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-bone-400 hover:bg-slate-200"
           >
             {KEY_ESCAPE}
           </button>
@@ -212,8 +212,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                           }`}
                         >
                           <div>
-                            <p className="text-xs font-semibold text-slate-900 dark:text-white">{item.title}</p>
-                            {item.subtitle && <p className="text-[11px] text-slate-500">{item.subtitle}</p>}
+                            <p className="text-xs font-semibold text-slate-900 dark:text-bone">{item.title}</p>
+                            {item.subtitle && <p className="text-[11px] text-slate-500 dark:text-bone-400">{item.subtitle}</p>}
                           </div>
                           <ArrowRight
                             className={`w-4 h-4 text-slate-400 transition ${selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}

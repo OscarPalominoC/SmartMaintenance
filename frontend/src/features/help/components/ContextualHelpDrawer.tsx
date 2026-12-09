@@ -87,7 +87,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
         <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
           <div className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
             {/* Drawer Header */}
-            <div className="px-6 py-5 bg-gradient-to-r from-blue-600 to-indigo-700 text-white flex items-center justify-between shrink-0 shadow-md">
+            <div className="px-6 py-5 bg-gradient-to-r from-blue-600 to-indigo-700 text-bone flex items-center justify-between shrink-0 shadow-md">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-white/10 rounded-xl backdrop-blur-md">
                   <HelpCircle className="w-5 h-5 text-white" />
@@ -98,7 +98,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                       {isEn ? 'Contextual Guide' : 'Guía Contextual'}
                     </span>
                   </div>
-                  <h3 id={drawerTitleId} className="font-bold text-base text-white leading-tight mt-0.5">
+                  <h3 id={drawerTitleId} className="font-bold text-base text-bone leading-tight mt-0.5">
                     {isEn ? 'Smart Assistant' : 'Asistente de Ayuda'}
                   </h3>
                 </div>
@@ -121,12 +121,12 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                   placeholder={isEn ? 'Search help or questions...' : 'Buscar ayuda o preguntas...'}
                   value={drawerSearch}
                   onChange={(e) => setDrawerSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                  className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-bone placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
                 />
                 {drawerSearch && (
                   <button
                     onClick={() => setDrawerSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-bone-200"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -140,7 +140,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                 /* Search Results View */
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    <h4 className="text-xs font-bold text-slate-500 dark:text-bone-400 uppercase tracking-wider">
                       {isEn ? `Results for "${drawerSearch}"` : `Resultados para "${drawerSearch}"`}
                     </h4>
                     <span className="text-xs text-blue-600 dark:text-blue-400 font-bold">
@@ -168,7 +168,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                               onClick={() => setExpandedFaqId(isExpanded ? null : faq.id)}
                               className="w-full px-4 py-3 text-left flex items-start justify-between gap-2 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition"
                             >
-                              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              <span className="text-xs font-bold text-slate-800 dark:text-bone">
                                 {isEn ? faq.question_en : faq.question_es}
                               </span>
                               {isExpanded ? (
@@ -178,7 +178,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                               )}
                             </button>
                             {isExpanded && (
-                              <div className="px-4 pb-3 pt-1 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 leading-relaxed whitespace-pre-line">
+                              <div className="px-4 pb-3 pt-1 text-xs text-slate-600 dark:text-bone-300 border-t border-slate-100 dark:border-slate-800 leading-relaxed whitespace-pre-line">
                                 {isEn ? faq.answer_en : faq.answer_es}
                               </div>
                             )}
@@ -199,18 +199,18 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                     </div>
                     <h4
                       data-testid="contextual-topic-title"
-                      className="text-base font-bold text-slate-900 dark:text-white leading-tight"
+                      className="text-base font-bold text-slate-900 dark:text-bone leading-tight"
                     >
                       {topicTitle}
                     </h4>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-bone-300 leading-relaxed">
                       {topicDesc}
                     </p>
                   </div>
 
                   {/* Quick Tips */}
                   <div className="space-y-3">
-                    <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-slate-500 dark:text-bone-400 uppercase tracking-wider flex items-center gap-1.5">
                       <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
                       {isEn ? 'Recommended Actions' : 'Consejos y Acciones Clave'}
                     </h4>
@@ -218,7 +218,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                       {quickTips.map((tip, idx) => (
                         <div
                           key={idx}
-                          className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300"
+                          className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-bone-300"
                         >
                           <span className="w-4 h-4 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                             {idx + 1}
@@ -231,7 +231,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
 
                   {/* Related Contextual FAQs */}
                   <div className="space-y-3">
-                    <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    <h4 className="text-xs font-bold text-slate-500 dark:text-bone-400 uppercase tracking-wider">
                       {isEn ? 'Frequently Asked on this screen' : 'Preguntas Frecuentes de esta pantalla'}
                     </h4>
                     <div className="space-y-2">
@@ -248,7 +248,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                               onClick={() => setExpandedFaqId(isExpanded ? null : faq.id)}
                               className="w-full px-4 py-3 text-left flex items-start justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                             >
-                              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              <span className="text-xs font-bold text-slate-800 dark:text-bone">
                                 {isEn ? faq.question_en : faq.question_es}
                               </span>
                               {isExpanded ? (
@@ -260,7 +260,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
                             {isExpanded && (
                               <div
                                 data-testid={`faq-answer-${faq.id}`}
-                                className="px-4 pb-3 pt-1 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 leading-relaxed whitespace-pre-line bg-slate-50/50 dark:bg-slate-800/20"
+                                className="px-4 pb-3 pt-1 text-xs text-slate-600 dark:text-bone-300 border-t border-slate-100 dark:border-slate-800 leading-relaxed whitespace-pre-line bg-slate-50/50 dark:bg-slate-800/20"
                               >
                                 {isEn ? faq.answer_en : faq.answer_es}
                               </div>
@@ -287,7 +287,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
 
               <button
                 onClick={() => setSupportModalOpen(true)}
-                className="w-full py-2 px-4 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full py-2 px-4 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-bone-300 border border-slate-200 dark:border-slate-700 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <MessageSquare className="w-3.5 h-3.5 text-blue-500" />
                 <span>{isEn ? 'Need help? Contact support' : '¿Dudas? Contactar soporte'}</span>

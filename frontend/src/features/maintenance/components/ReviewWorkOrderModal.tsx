@@ -119,14 +119,14 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
 
   const signatureBlock = (
     <div className="space-y-2">
-      <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('review.signature')}</h4>
+      <h4 className="text-xs font-bold text-slate-700 dark:text-bone-300">{t('review.signature')}</h4>
       {signature ? (
         <div className="flex items-center gap-3">
           <img src={signature} alt={t('review.signatureDone')} className="h-16 border border-slate-200 rounded bg-white" />
           <button
             type="button"
             onClick={() => setSignature(null)}
-            className="text-xs font-semibold text-red-600 hover:underline"
+            className="text-xs font-semibold text-red-600 dark:text-red-300 hover:underline"
             data-testid="review-clear-signature"
           >
             {t('review.clearSignature')}
@@ -149,12 +149,12 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
     >
       <div className="space-y-5 text-xs">
         <section className="space-y-2">
-          <h4 className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">{t('review.evidences')}</h4>
+          <h4 className="font-bold text-slate-700 dark:text-bone-300 uppercase tracking-wider">{t('review.evidences')}</h4>
           <EvidenceGallery evidences={evidences} />
         </section>
 
         <section className="space-y-2">
-          <h4 className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">{t('review.activities')}</h4>
+          <h4 className="font-bold text-slate-700 dark:text-bone-300 uppercase tracking-wider">{t('review.activities')}</h4>
           {activities.length === 0 ? (
             <p className="text-secondary italic">{t('review.noActivities')}</p>
           ) : (
@@ -162,7 +162,7 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
               {activities.map((activity) => (
                 <li key={activity.id} className="flex items-center gap-2">
                   {activity.completed ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
                   ) : (
                     <XCircle className="w-4 h-4 text-slate-400" aria-hidden="true" />
                   )}
@@ -175,7 +175,7 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
 
         {rejections.length > 0 && (
           <section className="space-y-1">
-            <h4 className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">{t('review.history')}</h4>
+            <h4 className="font-bold text-slate-700 dark:text-bone-300 uppercase tracking-wider">{t('review.history')}</h4>
             <ul className="space-y-1">
               {rejections.map((r) => (
                 <li key={r.id} className="text-amber-800 dark:text-amber-300">
@@ -210,28 +210,28 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
           <section className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
             {signatureBlock}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('review.selfie')}</h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400" data-testid="selfie-consent">
+              <h4 className="text-xs font-bold text-slate-700 dark:text-bone-300">{t('review.selfie')}</h4>
+              <p className="text-[11px] text-slate-500 dark:text-bone-400" data-testid="selfie-consent">
                 {t('review.consent')}
               </p>
               <SelfieCapture onCapture={setSelfie} />
-              <label className="flex items-start gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+              <label className="flex items-start gap-2 text-[11px] text-slate-600 dark:text-bone-300">
                 <input
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary dark:text-brand-300 focus:ring-primary"
                   data-testid="selfie-consent-checkbox"
                 />
                 <span>
                   {t('review.consentAccept')}{' '}
-                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary dark:text-brand-300 underline">
                     {t('privacy.linkText')}
                   </Link>
                   .
                 </span>
               </label>
-              {!mayException && <p className="text-[11px] text-slate-500">{t('review.noCameraHelp')}</p>}
+              {!mayException && <p className="text-[11px] text-slate-500 dark:text-bone-400">{t('review.noCameraHelp')}</p>}
             </div>
             <label className="block space-y-1">
               <span className="font-semibold">{t('review.notes')}</span>
@@ -277,7 +277,7 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2"
                 data-testid="review-reject-reason"
               />
-              <span id="review-reason-hint" className="text-[11px] text-slate-500">
+              <span id="review-reason-hint" className="text-[11px] text-slate-500 dark:text-bone-400">
                 {t('review.reasonHint')} ({trimmedReason.length}/{REASON_MAX})
               </span>
             </label>

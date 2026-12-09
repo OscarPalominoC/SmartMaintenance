@@ -128,7 +128,7 @@ export const IncidentsPage: React.FC = () => {
     <div className="space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white flex items-center gap-2">
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone flex items-center gap-2">
             <AlertTriangle className="w-6 h-6 text-warning" />
             {t('incidents.title')}
           </h1>
@@ -167,8 +167,8 @@ export const IncidentsPage: React.FC = () => {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-xs font-mono font-bold text-primary">INC-#{inc.id}</span>
-                        <h4 className="text-sm font-bold text-on-surface dark:text-white mt-0.5">
+                        <span className="text-xs font-mono font-bold text-primary dark:text-brand-300">INC-#{inc.id}</span>
+                        <h4 className="text-sm font-bold text-on-surface dark:text-bone mt-0.5">
                           {eq ? `${eq.code} - ${eq.name}` : t('workOrders.equipmentNumber', { id: inc.equipment_id })}
                         </h4>
                       </div>

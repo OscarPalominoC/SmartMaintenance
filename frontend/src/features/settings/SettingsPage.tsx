@@ -324,7 +324,7 @@ export const SettingsPage: React.FC = () => {
       {/* ─── Header ─── */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-on-surface dark:text-white">{t('settings.title')}</h1>
+          <h1 className="text-3xl font-bold text-on-surface dark:text-bone">{t('settings.title')}</h1>
           <p className="text-sm text-secondary mt-1">{t('settings.subtitle')}</p>
         </div>
       </div>
@@ -335,7 +335,7 @@ export const SettingsPage: React.FC = () => {
           onClick={() => setActiveTab('regional')}
           className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
             activeTab === 'regional'
-              ? 'border-primary text-primary'
+              ? 'border-primary text-primary dark:text-brand-300'
               : 'border-transparent text-secondary hover:text-on-surface'
           }`}
         >
@@ -348,7 +348,7 @@ export const SettingsPage: React.FC = () => {
             data-testid="tab-company-profile"
             className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
               activeTab === 'company'
-                ? 'border-primary text-primary'
+                ? 'border-primary text-primary dark:text-brand-300'
                 : 'border-transparent text-secondary hover:text-on-surface'
             }`}
           >
@@ -360,7 +360,7 @@ export const SettingsPage: React.FC = () => {
           onClick={() => setActiveTab('security')}
           className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
             activeTab === 'security'
-              ? 'border-primary text-primary'
+              ? 'border-primary text-primary dark:text-brand-300'
               : 'border-transparent text-secondary hover:text-on-surface'
           }`}
         >
@@ -373,7 +373,7 @@ export const SettingsPage: React.FC = () => {
       {activeTab === 'regional' && (
         <div className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-soft overflow-hidden">
           <div className="px-6 py-4 border-b border-border-light bg-surface-bright dark:bg-slate-900">
-            <h2 className="text-lg font-semibold text-on-surface dark:text-white">{t('settings.regional.title')}</h2>
+            <h2 className="text-lg font-semibold text-on-surface dark:text-bone">{t('settings.regional.title')}</h2>
           </div>
 
           <div className="p-6 space-y-6">
@@ -458,14 +458,14 @@ export const SettingsPage: React.FC = () => {
                 </div>
                 <div className="bg-surface-container-low dark:bg-slate-800 rounded p-3 border border-border-light/50 flex items-center gap-2 text-xs text-secondary">
                   <Calendar className="w-4 h-4" />
-                  {t('settings.regional.preview')}: <strong className="text-on-surface dark:text-white">{datePreview[dateFormat]}</strong>
+                  {t('settings.regional.preview')}: <strong className="text-on-surface dark:text-bone">{datePreview[dateFormat]}</strong>
                 </div>
               </div>
             </div>
           </div>
 
           <div className="px-6 py-4 border-t border-border-light bg-surface-bright dark:bg-slate-900">
-            <h2 className="text-lg font-semibold text-on-surface dark:text-white">{t('settings.regional.appearanceTitle')}</h2>
+            <h2 className="text-lg font-semibold text-on-surface dark:text-bone">{t('settings.regional.appearanceTitle')}</h2>
           </div>
 
           <div className="p-6">
@@ -485,14 +485,14 @@ export const SettingsPage: React.FC = () => {
                 <label className="flex-1 cursor-pointer">
                   <input type="radio" name="theme" value="dark" checked={theme === 'dark'} onChange={() => setTheme('dark')} className="peer sr-only" />
                   <div className="h-24 rounded-lg border-2 border-border-light peer-checked:border-primary peer-checked:bg-primary/5 bg-slate-900 flex flex-col items-center justify-center gap-2 transition-all">
-                    <Moon className="w-6 h-6 text-white" />
-                    <span className="text-[11px] font-semibold text-white">{t('settings.regional.themes.dark')}</span>
+                    <Moon className="w-6 h-6 text-bone" />
+                    <span className="text-[11px] font-semibold text-bone">{t('settings.regional.themes.dark')}</span>
                   </div>
                 </label>
                 <label className="flex-1 cursor-pointer">
                   <input type="radio" name="theme" value="system" onChange={() => setTheme('light')} className="peer sr-only" />
                   <div className="h-24 rounded-lg border-2 border-border-light peer-checked:border-primary peer-checked:bg-primary/5 bg-gradient-to-br from-white to-slate-900 flex flex-col items-center justify-center gap-2 transition-all">
-                    <Monitor className="w-6 h-6 text-slate-500 bg-white/80 rounded-full p-1" />
+                    <Monitor className="w-6 h-6 text-slate-500 dark:text-bone-400 bg-white/80 rounded-full p-1" />
                     <span className="text-[11px] font-semibold text-white mix-blend-difference">{t('settings.regional.themes.system')}</span>
                   </div>
                 </label>
@@ -525,8 +525,8 @@ export const SettingsPage: React.FC = () => {
             </div>
           )}
           <div className="px-6 py-4 border-b border-border-light bg-surface-bright dark:bg-slate-900">
-            <h2 className="text-lg font-semibold text-on-surface dark:text-white flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-semibold text-on-surface dark:text-bone flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-primary dark:text-brand-300" />
               {t('settings.company.title')}
             </h2>
             <p className="text-xs text-secondary mt-0.5">{t('settings.company.subtitle')}</p>
@@ -642,8 +642,8 @@ export const SettingsPage: React.FC = () => {
       {activeTab === 'security' && (
         <div className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-soft overflow-hidden">
           <div className="px-6 py-4 border-b border-border-light bg-surface-bright dark:bg-slate-900">
-            <h2 className="text-lg font-semibold text-on-surface dark:text-white flex items-center gap-2">
-              <Key className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-semibold text-on-surface dark:text-bone flex items-center gap-2">
+              <Key className="w-5 h-5 text-primary dark:text-brand-300" />
               {t('settings.security.title')}
             </h2>
             <p className="text-xs text-secondary mt-0.5">{t('settings.security.subtitle')}</p>

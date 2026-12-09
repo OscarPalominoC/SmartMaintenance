@@ -199,11 +199,11 @@ export const PersonnelPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-bone flex items-center gap-2">
             <Users className="w-5 h-5 text-brand-500" />
             {t('personnel.pageTitle')}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-bone-400">
             {t('personnel.pageSubtitle')}
           </p>
         </div>
@@ -271,7 +271,7 @@ export const PersonnelPage: React.FC = () => {
         <Card>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-850/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
+              <thead className="bg-slate-50 dark:bg-slate-850/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-bone-400 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Nombre / Apellido</th>
                   <th className="py-3 px-4">{t('personnel.table.email')}</th>
@@ -288,10 +288,10 @@ export const PersonnelPage: React.FC = () => {
                   const userRole = roles.find((r) => r.id === u.role_id || (u.role_ids && u.role_ids.includes(r.id)));
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 group">
-                      <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200">
+                      <td className="py-3 px-4 font-bold text-slate-800 dark:text-bone-200">
                         {u.first_name} {u.last_name || ''}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">
+                      <td className="py-3 px-4 text-slate-600 dark:text-bone-400 font-mono">
                         {u.email}
                       </td>
                       <td className="py-3 px-4">
@@ -299,7 +299,7 @@ export const PersonnelPage: React.FC = () => {
                           {userRole ? userRole.name : (u.is_owner ? t('personnel.owner') : t('personnel.member'))}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{u.phone || '—'}</td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-bone-400">{u.phone || '—'}</td>
                       <td className="py-3 px-4">
                         {u.is_owner ? (
                           <Badge variant="purple">{t('personnel.owner')}</Badge>
@@ -307,7 +307,7 @@ export const PersonnelPage: React.FC = () => {
                           <Badge variant="info">{t('personnel.member')}</Badge>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-slate-500">{formatDate(u.last_login)}</td>
+                      <td className="py-3 px-4 text-slate-500 dark:text-bone-400">{formatDate(u.last_login)}</td>
                       <td className="py-3 px-4">
                         <Badge status={u.active ? 'ACTIVE' : 'OUT_OF_SERVICE'}>
                           {u.active ? t('personnel.active') : t('personnel.inactive')}
@@ -335,7 +335,7 @@ export const PersonnelPage: React.FC = () => {
                             onClick={() => handleToggleUserActive(u)}
                               disabled={rowGuard.isBusy(u.id)}
                             data-testid="user-deactivate-btn"
-                            className={`p-1 text-slate-400 transition-colors cursor-pointer ${u.active ? 'hover:text-red-500' : 'hover:text-green-500'}`}
+                            className={`p-1 text-slate-400 transition-colors cursor-pointer ${u.active ? 'hover:text-red-500 dark:hover:text-red-200' : 'hover:text-green-500 dark:hover:text-green-200'}`}
                             title={u.active ? t('personnel.disable') : t('personnel.enable')}
                           >
                             {u.active ? <X className="w-4 h-4" /> : <Check className="w-4 h-4" />}
@@ -360,8 +360,8 @@ export const PersonnelPage: React.FC = () => {
                   </span>
                   {r.system && <Badge variant="warning">{t('personnel.systemRole')}</Badge>}
                 </div>
-                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">{r.name}</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 min-h-[32px]">{r.description || t('dashboard.noDescription')}</p>
+                <h4 className="text-sm font-bold text-slate-800 dark:text-bone-200">{r.name}</h4>
+                <p className="text-xs text-slate-500 dark:text-bone-400 min-h-[32px]">{r.description || t('dashboard.noDescription')}</p>
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
                   <Button
                     variant="secondary"
@@ -405,26 +405,26 @@ export const PersonnelPage: React.FC = () => {
                 {selectedUser.first_name[0]}{(selectedUser.last_name || '')[0] || ''}
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                <h3 className="text-sm font-bold text-slate-800 dark:text-bone">
                   {selectedUser.first_name} {selectedUser.last_name || ''}
                 </h3>
-                <p className="text-xs text-slate-500">{selectedUser.email}</p>
+                <p className="text-xs text-slate-500 dark:text-bone-400">{selectedUser.email}</p>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs border-t border-slate-200 dark:border-slate-700 pt-3">
               <div>
                 <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.role')}</span>
-                <span className="text-slate-700 dark:text-slate-300 font-semibold">
+                <span className="text-slate-700 dark:text-bone-300 font-semibold">
                   {roles.find((r) => r.id === selectedUser.role_id || (selectedUser.role_ids && selectedUser.role_ids.includes(r.id)))?.name || (selectedUser.is_owner ? t('personnel.owner') : t('personnel.member'))}
                 </span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.phone')}</span>
-                <span className="text-slate-700 dark:text-slate-300">{selectedUser.phone || '—'}</span>
+                <span className="text-slate-700 dark:text-bone-300">{selectedUser.phone || '—'}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.accountType')}</span>
-                <span className="text-slate-700 dark:text-slate-300">{selectedUser.is_owner ? t('personnel.owner') : t('personnel.member')}</span>
+                <span className="text-slate-700 dark:text-bone-300">{selectedUser.is_owner ? t('personnel.owner') : t('personnel.member')}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.status')}</span>
@@ -434,7 +434,7 @@ export const PersonnelPage: React.FC = () => {
               </div>
               <div>
                 <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.lastLogin')}</span>
-                <span className="text-slate-700 dark:text-slate-300">{formatDate(selectedUser.last_login)}</span>
+                <span className="text-slate-700 dark:text-bone-300">{formatDate(selectedUser.last_login)}</span>
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-3">
@@ -485,12 +485,12 @@ export const PersonnelPage: React.FC = () => {
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('personnel.form.role')}</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-bone-300 mb-1.5">{t('personnel.form.role')}</label>
                 <select
                   data-testid="user-form-role"
                   value={userForm.role_id}
                   onChange={(e) => setUserForm({ ...userForm, role_id: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-bone-200 outline-none cursor-pointer"
                 >
                   <option value="">{t('personnel.form.selectRole')}</option>
                   {roles.map((r) => (

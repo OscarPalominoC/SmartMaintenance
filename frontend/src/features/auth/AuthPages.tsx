@@ -76,7 +76,7 @@ export const LoginPage: React.FC = () => {
         <div className="w-full max-w-md">
           {/* Brand */}
           <div className="mb-6 text-center lg:text-left">
-            <h1 className="text-4xl font-extrabold text-primary mb-2 tracking-tight flex items-center justify-center lg:justify-start gap-2">
+            <h1 className="text-4xl font-extrabold text-primary dark:text-brand-300 mb-2 tracking-tight flex items-center justify-center lg:justify-start gap-2">
               <span className="p-1 rounded-lg bg-primary-container text-white text-2xl font-black">SM</span>
               {t('auth.login.title')}
             </h1>
@@ -132,13 +132,13 @@ export const LoginPage: React.FC = () => {
                 <div className="flex items-center">
                   <input id="remember-me" name="remember-me" type="checkbox"
                     checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 text-primary focus:ring-primary border-border-light rounded cursor-pointer"
+                    className="h-4 w-4 text-primary dark:text-brand-300 focus:ring-primary border-border-light rounded cursor-pointer"
                   />
                   <label htmlFor="remember-me" className="ml-2 text-on-surface-variant cursor-pointer">
                     {t('auth.login.rememberMe')}
                   </label>
                 </div>
-                <Link to="/forgot-password" className="text-primary hover:text-primary-dark underline font-medium">
+                <Link to="/forgot-password" className="text-primary dark:text-brand-300 hover:text-primary-dark underline font-medium">
                   {t('auth.login.forgotPassword')}
                 </Link>
               </div>
@@ -219,7 +219,7 @@ export const LoginPage: React.FC = () => {
           <div className="mt-6 text-center text-xs">
             <p className="text-on-surface-variant">
               {t('auth.login.noAccount')}{' '}
-              <Link to="/register" className="font-semibold text-primary hover:text-primary-dark underline ml-1">
+              <Link to="/register" className="font-semibold text-primary dark:text-brand-300 hover:text-primary-dark underline ml-1">
                 {t('auth.login.requestAccess')}
               </Link>
             </p>
@@ -228,7 +228,7 @@ export const LoginPage: React.FC = () => {
       </div>
 
       {/* ─── Right: Industrial Visual (exact from screen) ─── */}
-      <div className="hidden lg:flex lg:w-1/2 bg-sidebar-dark relative overflow-hidden flex-col justify-between p-8 text-white">
+      <div className="hidden lg:flex lg:w-1/2 bg-sidebar-dark relative overflow-hidden flex-col justify-between p-8 text-bone">
         <div className="absolute inset-0 opacity-20 pointer-events-none bg-[radial-gradient(circle_at_right_top,#2563eb,transparent_50%)]" />
 
         <div className="relative z-10 mt-12 max-w-lg">
@@ -247,14 +247,14 @@ export const LoginPage: React.FC = () => {
                 <TrendingUp className="w-4 h-4" />
                 <span className="text-xs uppercase font-bold tracking-wider">{t('auth.login.hero.uptime')}</span>
               </div>
-              <div className="text-2xl text-white font-black">99.98%</div>
+              <div className="text-2xl text-bone font-black">99.98%</div>
             </div>
             <div className="bg-card-dark/90 backdrop-blur-md border border-border-dark/50 p-4 rounded-lg flex-1">
               <div className="flex items-center gap-2 mb-1 text-warning">
                 <AlertTriangle className="w-4 h-4" />
                 <span className="text-xs uppercase font-bold tracking-wider">{t('auth.login.hero.alerts')}</span>
               </div>
-              <div className="text-2xl text-white font-black">{t('auth.login.hero.alertsValue')}</div>
+              <div className="text-2xl text-bone font-black">{t('auth.login.hero.alertsValue')}</div>
             </div>
           </div>
         </div>
@@ -428,12 +428,12 @@ export const RegisterPage: React.FC = () => {
             <div className="flex items-start mt-3">
               <input id="terms" name="terms" type="checkbox" required
                 checked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)}
-                className="focus:ring-primary h-4 w-4 text-primary border-border-light rounded mt-0.5"
+                className="focus:ring-primary h-4 w-4 text-primary dark:text-brand-300 border-border-light rounded mt-0.5"
               />
               <div className="ml-2 text-xs">
                 <label htmlFor="terms" className="text-on-surface-variant">
                   {t('auth.register.consentText')}{' '}
-                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{t('privacy.linkText')}</Link>.
+                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary dark:text-brand-300 hover:underline">{t('privacy.linkText')}</Link>.
                 </label>
               </div>
             </div>
@@ -458,7 +458,7 @@ export const RegisterPage: React.FC = () => {
           <div className="mt-6 text-center text-xs">
             <p className="text-on-surface-variant">
               {t('auth.register.haveAccount')}{' '}
-              <Link to="/login" className="font-semibold text-primary hover:underline ml-1">{t('auth.register.loginLink')}</Link>
+              <Link to="/login" className="font-semibold text-primary dark:text-brand-300 hover:underline ml-1">{t('auth.register.loginLink')}</Link>
             </p>
           </div>
         </div>
