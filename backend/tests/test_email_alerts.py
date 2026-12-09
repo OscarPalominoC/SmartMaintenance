@@ -310,3 +310,29 @@ def test_an_empty_hour_in_the_environment_means_no_scheduler(monkeypatch: pytest
     assert Settings().alert_email_hour_utc is None
     monkeypatch.setenv("ALERT_EMAIL_HOUR_UTC", "6")
     assert Settings().alert_email_hour_utc == 6
+
+
+@pytest.mark.parametrize(("started", "runs_at_start"), [(2, False), (6, True), (9, True)])
+def test_a_restart_before_the_hour_does_not_send_early(
+    monkeypatch: pytest.MonkeyPatch, started: int, runs_at_start: bool
+) -> None:
+    """Review: the digest went out at whatever hour the app started, not at ALERT_EMAIL_HOUR_UTC."""
+    import app.jobs.daily_alerts as job
+
+    runs: list[str] = []
+    naps: list[float] = []
+
+    async def fake_run_once() -> None:
+        runs.append("run")
+
+    async def stop_after_first_nap(seconds: float) -> None:
+        naps.append(seconds)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(job, "run_once", fake_run_once)
+    monkeypatch.setattr(job.asyncio, "sleep", stop_after_first_nap)
+    clock = datetime(2026, 12, 9, started, 0, tzinfo=UTC)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(job._loop(6, clock=lambda: clock))
+    assert runs == (["run"] if runs_at_start else [])
+    assert naps == [job.seconds_until(6, clock)]

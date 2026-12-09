@@ -127,3 +127,17 @@ def test_invalid_bodies_are_rejected() -> None:
         url = f"{API}/incidents/{incident_id}/convert"
         assert client.post(url, headers=t.owner, json={"technician_id": "x"}).status_code == 422
         assert client.post(url, headers=t.owner, json={"status": "COMPLETED"}).status_code == 422
+
+
+def test_the_conflict_location_keeps_the_public_prefix(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Review: Location was a hardcoded /api/v1/... that 404s behind /smartmaintenance."""
+    monkeypatch.setattr(app, "root_path", "/smartmaintenance")
+    with TestClient(app) as client:
+        t = Tenant(client)
+        incident_id, _ = _incident(t)
+        first = client.post(f"{API}/incidents/{incident_id}/convert", headers=t.owner)
+        assert first.status_code == 201, first.text
+        again = client.post(f"{API}/incidents/{incident_id}/convert", headers=t.owner)
+        assert again.status_code == 409
+        order_id = first.json()["work_order"]["id"]
+        assert again.headers["location"] == f"/smartmaintenance/api/v1/work-orders/{order_id}"

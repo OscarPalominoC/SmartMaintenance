@@ -1,6 +1,6 @@
 """Equipment incidents service use cases."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from fastapi import HTTPException, status
@@ -12,6 +12,10 @@ from app.models import Incident, User, WorkOrder
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.incidents import IncidentRepository
 from app.schemas import IncidentConvertRequest, IncidentCreate, IncidentUpdate, WorkOrderCreate
+
+
+def _default_work_order_url(order_id: int) -> str:
+    return f"/api/v1/work-orders/{order_id}"
 
 
 @dataclass(frozen=True)
@@ -111,12 +115,14 @@ class IncidentService:
         return await self.incidents.refresh(inc)
 
     async def convert(
-        self, incident_id: int, payload: IncidentConvertRequest | None, actor: User
+        self, incident_id: int, payload: IncidentConvertRequest | None, actor: User,
+        work_order_url: Callable[[int], str] | None = None,
     ) -> Conversion:
         """
         Turn an incident into a work order and close it, in one transaction (C-29). The
         incident row is locked, so two attempts cannot both create an order: the second
-        one gets 409 naming the existing order.
+        one gets 409 naming the existing order, with its address (`work_order_url`, which
+        the router builds with the public prefix) in Location.
         """
         from app.services.work_orders import WorkOrderService
 
@@ -128,7 +134,7 @@ class IncidentService:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"The incident was already converted into work order #{incident.work_order_id}",
-                headers={"Location": f"/api/v1/work-orders/{incident.work_order_id}"},
+                headers={"Location": (work_order_url or _default_work_order_url)(incident.work_order_id)},
             )
         if incident.status == IncidentStatus.CLOSED:
             raise HTTPException(

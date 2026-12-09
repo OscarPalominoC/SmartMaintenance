@@ -10,6 +10,7 @@ combine and to repeat: each user gets the digest of a day only once.
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from app.core.config import Settings, get_settings
@@ -41,14 +42,21 @@ async def run_once(sender: EmailSender | None = None) -> DigestSummary:
     return summary
 
 
-async def _loop(hour_utc: int) -> None:
-    # A run at startup covers a restart after the hour; it sends nothing twice.
+async def _run_safely() -> None:
+    try:
+        await run_once()
+    except Exception:
+        logger.exception("alert digest run failed")
+
+
+async def _loop(hour_utc: int, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+    # A start at or after the hour runs at once: it covers a restart that missed today's
+    # run and sends nothing twice. A start before the hour waits for it.
+    if clock().hour >= hour_utc:
+        await _run_safely()
     while True:
-        try:
-            await run_once()
-        except Exception:
-            logger.exception("alert digest run failed")
-        await asyncio.sleep(seconds_until(hour_utc))
+        await asyncio.sleep(seconds_until(hour_utc, clock()))
+        await _run_safely()
 
 
 def start_scheduler(settings: Settings | None = None) -> "asyncio.Task[None] | None":

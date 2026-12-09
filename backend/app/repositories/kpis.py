@@ -19,6 +19,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
@@ -115,7 +116,8 @@ class KpiRepository:
 
     # --- dialect helpers ---------------------------------------------------------------
 
-    def _hours_between(self, start: ColumnElement[datetime], end: ColumnElement[datetime]) -> ColumnElement[float]:
+    def _hours_between(self, start: ColumnElement[datetime], end: ColumnElement[datetime]) -> ColumnElement[Any]:
+        # PostgreSQL's extract gives a Decimal, SQLite a float: callers convert with float().
         if self.dialect == "postgresql":
             return func.extract("epoch", end - start) / 3600.0
         return (func.julianday(end) - func.julianday(start)) * 24.0
@@ -164,7 +166,7 @@ class KpiRepository:
             or 0
         )
 
-    def _calendar_of(self, company_id: int, *columns: ColumnElement[object]) -> Select[tuple[object, ...]]:
+    def _calendar_of(self, company_id: int, *columns: ColumnElement[Any]) -> Select[Any]:
         return (
             select(*columns)
             .select_from(MaintenanceCalendar)

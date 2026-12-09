@@ -111,6 +111,7 @@ async def update_incident(
 )
 async def convert_incident(
     incident_id: int,
+    request: Request,
     actor: CurrentUser,
     session: SessionDep,
     payload: Annotated[IncidentConvertRequest | None, Body()] = None,
@@ -119,7 +120,12 @@ async def convert_incident(
     Create the work order for an incident and close the incident in one transaction
     (C-29). A second attempt is 409 with the existing order in `detail` and `Location`.
     """
-    result = await IncidentService(session).convert(incident_id, payload, actor)
+    def work_order_url(order_id: int) -> str:
+        # root_path keeps the public prefix (/smartmaintenance) that the proxy strips.
+        path = request.app.url_path_for("get_work_order", order_id=str(order_id))
+        return f"{request.scope.get('root_path', '')}{path}"
+
+    result = await IncidentService(session).convert(incident_id, payload, actor, work_order_url)
     return IncidentConversionRead(
         incident=IncidentRead.model_validate(result.incident),
         work_order=WorkOrderRead.model_validate(result.work_order),
