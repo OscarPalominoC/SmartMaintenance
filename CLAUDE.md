@@ -54,6 +54,49 @@ npm test         # vitest run, 438 pruebas
 npm run build    # tsc && vite build
 ```
 
+## Reparto entre agentes (`.claude/agents/`)
+
+La sesión principal corre en Sonnet (`.claude/settings.json`). Hace la mayor parte del trabajo y delega solo cuando ahorra tokens o aporta criterio.
+
+| Situación | Quién | Ejemplos en este repo |
+|---|---|---|
+| Documentos largos, logs, volcados de error o «¿dónde está X?» | `haiku-intake` primero; no los leas crudos en la sesión principal | `informe.md` (90 KB), `docs/informe/informe-qa-perfiles.md` (45 KB), `backend/Database SmartMaintenance.sql`, la salida larga de pytest o Vitest; ubicar código en `services/reports.py` (54 KB), `services/work_orders.py` (40 KB) o `WorkOrdersPage.tsx` (64 KB) |
+| Requisitos ambiguos, diseño de modelo o de contrato API, refactor transversal, bug que resistió 2 intentos | `opus-architect` | Identidad del firmante del cliente (C-30), matriz de permisos, valores nuevos en enums nativos de PostgreSQL, refresh token en cookie HttpOnly (deuda técnica) |
+| Implementación acotada, fixes, tests | Sesión principal, o `sonnet-coder` si es un módulo aislado | Un endpoint con su servicio y repositorio, un componente o página, una migración, una tanda de pruebas |
+| Correr pruebas, linters, tipos, contrato | `haiku-runner` con los comandos de «Comandos» | `pytest -q`, `npm test`, `ruff check app tests`, `npm run build`, `python scripts/export_openapi.py --check` |
+| Revisar el diff antes de cerrar | `/code-review` | Al cerrar un plan o una rama |
+
+- **Tarea simple:** implementar → `haiku-runner`.
+- **Tarea grande o ambigua:** `haiku-intake` → `opus-architect` → principal o `sonnet-coder` → `haiku-runner` → `/code-review`.
+- No llames a `opus-architect` para trabajo de rutina.
+- A los subagentes pásales solo rutas, error exacto, spec y las reglas que apliquen de «Reglas del proyecto»; no la conversación entera.
+- `revisor-reglas` (`.claude/agents/revisor-reglas.md`) es de otro proyecto (SOPROTECO: `PLAN.md`, `comun/`, prohíbe PDF y Excel). No lo uses aquí hasta adaptarlo.
+
+## Cómo se escribe código aquí
+
+- **TDD:** primero la prueba que falla, luego el código. Aplica también a `sonnet-coder`. Solo los cambios de configuración, textos o estilo van sin prueba nueva.
+- **Sigue lo que ya existe en el backend:**
+  - capas `api/<recurso>/router.py` → `services/` → `repositories/`;
+  - DTOs `StrictModel` en `schemas.py`, con `not_null(...)` en los `*Update`;
+  - permisos con `require_permission`, `require_owner` o `require_owner_or_admin` de `core/dependencies.py`;
+  - errores con `HTTPException(detail=...)`;
+  - auditoría con `AuditService.record` en la misma transacción;
+  - concurrencia con `repository.lock(id)` antes de comprobar y escribir;
+  - listados `Page` `{data, meta, links}`;
+  - migraciones Alembic que no importan `app.models`.
+- **Sigue lo que ya existe en el frontend:**
+  - React con páginas en `features/<dominio>/` y primitivas en `components/ui/` (`Button`, `Input`, `Select`, `Modal`, `Card`, `Badge`, `FeedbackStates`, `Pagination`);
+  - la API solo vía `lib/api/services.ts` (`getPage`/`getAll`);
+  - guardas con `usePermissions` y `ProtectedRoute`;
+  - textos con `t()` en `es.json` y `en.json`;
+  - fechas y números con `lib/utils/formatters.ts`;
+  - iconos de `lucide-react` y gráficos con Recharts;
+  - colores solo con los tokens de `tailwind.config.js`. En modo oscuro, el texto claro es `bone` (blanco hueso), nunca `text-white`.
+- **Nada a medias:** sin placeholders, sin TODO y sin código comentado. Lo que dependa de una decisión pendiente se pregunta o queda registrado en el plan vigente (`docs/informe/plan-correcciones-qa.md`).
+- **Accesibilidad:** WCAG 2.2 AA (contraste ≥ 4.5:1 en claro y oscuro), foco visible y etiquetas, con textos claros.
+- **Quién edita qué:** la configuración (`.env*`, `core/config.py`, `tailwind.config.js`, `.claude/settings.json`, `ci.yml`) la editan la sesión principal o `sonnet-coder`, nunca los agentes Haiku.
+
+
 ## Configuración
 
 - Backend: `backend/app/core/config.py` (`Settings`) lee variables de entorno o `backend/.env` (plantilla con todas las variables en `backend/.env.example`). Los valores por defecto son solo para desarrollo: con `ENVIRONMENT=production` (lo fija el compose) el arranque falla si `JWT_SECRET_KEY` es débil o de ejemplo, o si `DATABASE_URL` es el de desarrollo. Nunca subas `.env` ni secretos.
