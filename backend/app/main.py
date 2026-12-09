@@ -6,16 +6,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import text
 
-from app.core.config import get_settings
-from app.core.problems import register_problem_handlers, register_request_id
-from app.core.spa import register_spa
-
-from app.database.base import Base
-from app.database.session import engine, SessionLocal
-from app.models import Company, User, Role, UserRole, Category, Equipment, WorkOrder, Incident
 from app.api.alerts.router import router as alert_router
 from app.api.audit.router import router as audit_router
 from app.api.auth.router import router as auth_router
@@ -32,67 +24,41 @@ from app.api.roles.router import router as role_router
 from app.api.search.router import router as search_router
 from app.api.users.router import router as user_router
 from app.api.work_orders.router import router as work_order_router
-
-
+from app.core.config import get_settings
+from app.core.problems import register_problem_handlers, register_request_id
+from app.core.spa import register_spa
+from app.database.base import Base
+from app.database.migrations import assert_schema_is_current
+from app.database.session import SessionLocal, engine
 
 logger = logging.getLogger(__name__)
 
-# PostgreSQL SQLSTATEs meaning "object does not exist yet" (fresh database).
-_MISSING_OBJECT_SQLSTATES = frozenset({"42P01", "42704"})  # undefined_table, undefined_object
-
-
-def is_missing_object_error(exc: DBAPIError) -> bool:
-    """Return True when a legacy upgrade failed only because its target does not exist."""
-    return getattr(exc.orig, "sqlstate", None) in _MISSING_OBJECT_SQLSTATES
-
+# Advisory lock key that serializes the startup catalog seeding across processes.
+_CATALOG_SEED_LOCK = 0x534D_4341
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Manage application lifetime and ensure database schema is prepared."""
-    from app.models import DATABASE_SCHEMA
-    from sqlalchemy import text
-
-    async with engine.begin() as conn:
-        if not str(engine.url).startswith("sqlite"):
-            await conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{DATABASE_SCHEMA}";'))
-            
-            # Incremental upgrades for databases created by older versions.
-            # Each statement runs in its own SAVEPOINT: on a fresh database the
-            # type/tables do not exist yet, and a failed statement must not abort
-            # the outer transaction (create_all builds the current schema next).
-            legacy_upgrades = (
-                f"ALTER TYPE {DATABASE_SCHEMA}.estado_orden_trabajo ADD VALUE IF NOT EXISTS 'IN_REVIEW';",
-                f"ALTER TABLE {DATABASE_SCHEMA}.reportes ADD COLUMN IF NOT EXISTS formato VARCHAR(10) DEFAULT 'PDF';",
-                f"ALTER TABLE {DATABASE_SCHEMA}.ordenes_trabajo ADD COLUMN IF NOT EXISTS horas_estimadas FLOAT;",
-                # C-08: sensitive-action audit events and their context.
-                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'DOWNLOAD';",
-                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'PERMISSION_CHANGE';",
-                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'DEACTIVATE';",
-                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'REACTIVATE';",
-                f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'STATUS_CHANGE';",
-                f"ALTER TABLE {DATABASE_SCHEMA}.auditoria ADD COLUMN IF NOT EXISTS detalle TEXT;",
-                # C-10: correlation id of the request that produced the entry.
-                f"ALTER TABLE {DATABASE_SCHEMA}.auditoria ADD COLUMN IF NOT EXISTS request_id VARCHAR(64);",
-            )
-            for statement in legacy_upgrades:
-                try:
-                    async with conn.begin_nested():
-                        await conn.execute(text(statement))
-                except DBAPIError as exc:
-                    if not is_missing_object_error(exc):
-                        # Permissions, locks, syntax...: visible, the schema may be incomplete.
-                        logger.warning("Legacy schema upgrade failed: %s (%s)", statement, exc.orig)
-                    else:
-                        logger.debug("Skipped legacy schema upgrade (object absent): %s", statement)
-
-        await conn.run_sync(Base.metadata.create_all)
+    if engine.dialect.name == "sqlite":
+        # Development and tests: SQLite builds the current schema directly.
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    else:
+        # PostgreSQL: the schema belongs to Alembic (C-19); `alembic upgrade head` runs
+        # before the app starts (see Dockerfile). Refuse to serve an outdated schema.
+        async with engine.connect() as conn:
+            await conn.run_sync(assert_schema_is_current)
 
     # Initialize standard modules and permissions catalog
     async with SessionLocal() as session:
-        from app.services.permissions import PermissionService
-        from app.models import Role
         from sqlalchemy import select
 
+        from app.models import Role
+        from app.services.permissions import PermissionService
+
+        if engine.dialect.name == "postgresql":
+            # Several app processes may start at once: seed the catalogs one at a time.
+            await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _CATALOG_SEED_LOCK})
         perm_service = PermissionService(session)
         await perm_service.ensure_system_catalog()
         system_roles = (await session.scalars(select(Role).where(Role.system == True))).all()

@@ -20,8 +20,12 @@ Backend (desde `backend/`, PowerShell):
 ```powershell
 python -m venv venv; .\venv\Scripts\activate
 pip install -r requirements-dev.txt
+alembic upgrade head          # con PostgreSQL: aplicar migraciones antes de arrancar
+alembic revision --autogenerate -m "descripcion"   # nueva migración (revisarla a mano)
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000   # Swagger en /docs
 $env:PYTHONPATH="."; .\venv\Scripts\python -m pytest -v       # 76 pruebas
+# Pruebas de migraciones contra un PostgreSQL desechable (su esquema se borra):
+# $env:TEST_POSTGRES_URL="postgresql+asyncpg://user:pass@127.0.0.1:5432/scratch"
 ruff check app tests
 docker compose up -d db      # desde la RAÍZ: PostgreSQL local (Dockerfile y docker-compose.yml viven en la raíz)
 ```
@@ -51,7 +55,7 @@ npm run build    # tsc && vite build
 
 - Backend: `backend/app/core/config.py` (`Settings`) lee variables de entorno o `backend/.env` (plantilla con todas las variables en `backend/.env.example`). Los valores por defecto son solo para desarrollo: con `ENVIRONMENT=production` (lo fija el compose) el arranque falla si `JWT_SECRET_KEY` es débil o de ejemplo, o si `DATABASE_URL` es el de desarrollo. Nunca subas `.env` ni secretos.
 - `tests/conftest.py` fija `ENVIRONMENT=test` y usa una BD SQLite temporal por ejecución (y directorios temporales de exportes y evidencias): todo el código de datos debe funcionar en PostgreSQL **y** en SQLite.
-- El esquema se crea en `lifespan` (`app/main.py`) con `create_all` más algunos `ALTER TABLE` ad hoc. Para cambios nuevos prefiere migraciones Alembic.
+- **Esquema con Alembic** (`backend/migrations/`): en PostgreSQL lo crean y actualizan las migraciones (la imagen ejecuta `alembic upgrade head` antes de uvicorn) y la app se niega a arrancar si la BD no está en la última revisión. SQLite (tests y desarrollo rápido) usa `create_all`. Todo cambio de modelo lleva su migración, que nunca importa `app.models`. `Database SmartMaintenance.sql` es solo referencia.
 - Frontend: la URL de la API se deriva de la `base` de Vite (`lib/api/basePath.ts`: `<base>/api/v1`); `VITE_API_URL` la sobreescribe. CORS por entorno con `CORS_ORIGINS` (por defecto `localhost:3000` y `localhost:5173`).
 - Alias TS/Vite: `@` → `frontend/src`.
 
@@ -97,7 +101,6 @@ npm run build    # tsc && vite build
 - Hay muchos textos de UI hardcodeados, sin `t()`.
 - `lib/utils/formatters.ts` fija el locale `es-CO` aunque la UI esté en inglés.
 - Los listados devuelven arrays planos sin paginación. Los errores usan `HTTPException.detail`; RFC 7807 queda como objetivo y debe conservar `detail`.
-- Hay `ALTER TABLE` con f-strings en `main.py`; solo interpolan constantes, pero conviene migrarlos a Alembic.
 
 ## Skills del proyecto (`.claude/skills/`)
 

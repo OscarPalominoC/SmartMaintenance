@@ -335,28 +335,6 @@ def test_seed_tolerates_concurrent_insert(monkeypatch: pytest.MonkeyPatch) -> No
     assert sorted(codes) == ["CORRECTIVE", "PREVENTIVE", "SCHEDULED"]
 
 
-class _FakeOrig:
-    def __init__(self, sqlstate: str) -> None:
-        self.sqlstate = sqlstate
-
-
-class _FakeDBAPIError(Exception):
-    def __init__(self, sqlstate: str) -> None:
-        super().__init__(sqlstate)
-        self.orig = _FakeOrig(sqlstate)
-
-
-@pytest.mark.parametrize(
-    ("sqlstate", "expected"),
-    [("42P01", True), ("42704", True), ("42501", False), ("55P03", False), (None, False)],
-)
-def test_only_missing_objects_are_silently_skipped(sqlstate: str | None, expected: bool) -> None:
-    """Code review #3: permission/lock errors in legacy upgrades must not be hidden."""
-    from app.main import is_missing_object_error
-
-    assert is_missing_object_error(_FakeDBAPIError(sqlstate)) is expected  # type: ignore[arg-type]
-
-
 def test_readiness_check_times_out_on_unresponsive_database() -> None:
     """Code review #4: a hung database must yield 'not ready' quickly, not block ~60 s."""
     import time

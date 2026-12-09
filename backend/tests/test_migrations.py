@@ -1,0 +1,273 @@
+"""C-19: Alembic migrations instead of ad hoc ALTER TABLE in lifespan.
+
+The PostgreSQL tests run only when TEST_POSTGRES_URL points to a disposable
+database (its "smartmaintenance" schema is dropped and recreated), e.g.:
+    TEST_POSTGRES_URL=postgresql+asyncpg://user:pass@127.0.0.1:55991/smtest
+"""
+
+import asyncio
+import os
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from app.models import DATABASE_SCHEMA, Base
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+PG_URL = os.environ.get("TEST_POSTGRES_URL", "")
+needs_postgres = pytest.mark.skipif(not PG_URL, reason="TEST_POSTGRES_URL not set")
+
+
+def _alembic_config() -> Config:
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.attributes["database_url"] = PG_URL
+    config.attributes["configure_logger"] = False
+    return config
+
+
+def _with_connection(work: Callable[[Connection], Any]) -> Any:
+    async def run() -> Any:
+        engine = create_async_engine(PG_URL)
+        try:
+            async with engine.begin() as conn:
+                return await conn.run_sync(work)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(run())
+
+
+def _reset_schema(conn: Connection) -> None:
+    conn.execute(text(f'DROP SCHEMA IF EXISTS "{DATABASE_SCHEMA}" CASCADE'))
+    conn.execute(text(f'CREATE SCHEMA "{DATABASE_SCHEMA}"'))
+
+
+def _schema_diff(conn: Connection) -> list[Any]:
+    def include_name(name: str | None, type_: str, parent_names: object) -> bool:
+        return name == DATABASE_SCHEMA if type_ == "schema" else True
+
+    context = MigrationContext.configure(
+        conn,
+        opts={
+            "include_schemas": True,
+            "include_name": include_name,
+            "version_table_schema": DATABASE_SCHEMA,
+            "compare_type": True,
+        },
+    )
+    return list(compare_metadata(context, Base.metadata))
+
+
+def _tables(conn: Connection) -> set[str]:
+    rows = conn.execute(
+        text("SELECT table_name FROM information_schema.tables WHERE table_schema = :s"), {"s": DATABASE_SCHEMA}
+    )
+    return {row[0] for row in rows}
+
+
+def _enum_types(conn: Connection) -> set[str]:
+    rows = conn.execute(
+        text(
+            "SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
+            "WHERE n.nspname = :s AND t.typtype = 'e'"
+        ),
+        {"s": DATABASE_SCHEMA},
+    )
+    return {row[0] for row in rows}
+
+
+# --- Always (no database needed) ----------------------------------------------
+
+
+def test_the_migration_history_has_a_single_head() -> None:
+    script = ScriptDirectory.from_config(Config(str(BACKEND_ROOT / "alembic.ini")))
+    assert len(script.get_heads()) == 1
+
+
+def test_lifespan_no_longer_alters_the_schema() -> None:
+    """DoD of C-19: no ALTER TABLE / ALTER TYPE left in main.py."""
+    source = (BACKEND_ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert "ALTER TABLE" not in source
+    assert "ALTER TYPE" not in source
+
+
+def test_migrations_never_import_the_application_models() -> None:
+    """A migration is frozen: importing app.models would change it retroactively."""
+    import ast
+
+    for path in (BACKEND_ROOT / "migrations" / "versions").glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            modules = (
+                [alias.name for alias in node.names] if isinstance(node, ast.Import)
+                else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
+            )
+            assert not any(m == "app" or m.startswith("app.") for m in modules), path.name
+
+
+def test_the_image_runs_the_migrations_before_the_app() -> None:
+    dockerfile = (BACKEND_ROOT.parent / "Dockerfile").read_text(encoding="utf-8")
+    assert "alembic upgrade head" in dockerfile
+
+
+# --- PostgreSQL ------------------------------------------------------------------
+
+
+@needs_postgres
+def test_upgrade_head_on_an_empty_database_matches_the_models() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "head")
+    assert _with_connection(_schema_diff) == []
+
+
+@needs_postgres
+def test_downgrade_to_base_leaves_no_tables_or_types() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "head")
+    command.downgrade(_alembic_config(), "base")
+    assert _with_connection(_tables) <= {"alembic_version"}
+    assert _with_connection(_enum_types) == set()
+    command.upgrade(_alembic_config(), "head")  # and back again
+    assert _with_connection(_schema_diff) == []
+
+
+@needs_postgres
+def test_a_database_created_before_alembic_is_upgraded_in_place() -> None:
+    """The VPS database was built by create_all + lifespan ALTERs, possibly by an older version."""
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0001")
+
+    def make_it_legacy(conn: Connection) -> None:
+        schema = f'"{DATABASE_SCHEMA}"'
+        conn.execute(text(f"DROP TABLE {schema}.alembic_version"))
+        # An older deployment: no C-04 token tables and none of the later columns.
+        for table in ("tokens_revocados", "tokens_corte", "sesiones_refresh"):
+            conn.execute(text(f"DROP TABLE {schema}.{table}"))
+        conn.execute(text(f"ALTER TABLE {schema}.auditoria DROP COLUMN detalle, DROP COLUMN request_id"))
+        conn.execute(text(f"ALTER TABLE {schema}.ordenes_trabajo DROP COLUMN horas_estimadas"))
+        conn.execute(text(f"ALTER TABLE {schema}.reportes DROP COLUMN formato"))
+        # A table missing while its enum type exists (old init SQL created every type).
+        conn.execute(text(f"DROP TABLE {schema}.incidencias"))
+        # Indexes that the old init SQL never created.
+        conn.execute(text(f"DROP INDEX {schema}.ix_smartmaintenance_usuarios_correo"))
+        conn.execute(text(f"DROP INDEX {schema}.ix_smartmaintenance_equipos_empresa_id"))
+        # An enum type that lacks the newer values: rebuild accion_auditoria without them.
+        conn.execute(text(f"ALTER TABLE {schema}.auditoria ALTER COLUMN accion TYPE VARCHAR(30)"))
+        conn.execute(text(f"DROP TYPE {schema}.accion_auditoria"))
+        conn.execute(
+            text(f"CREATE TYPE {schema}.accion_auditoria AS ENUM ('INSERT','UPDATE','DELETE','LOGIN','LOGOUT')")
+        )
+        conn.execute(
+            text(
+                f"ALTER TABLE {schema}.auditoria ALTER COLUMN accion TYPE {schema}.accion_auditoria "
+                f"USING accion::{schema}.accion_auditoria"
+            )
+        )
+        conn.execute(text(f"INSERT INTO {schema}.empresas (nombre, activo) VALUES ('Legacy SAS', true)"))
+        # A populated table that lacks a NOT NULL boolean column.
+        conn.execute(
+            text(
+                f"INSERT INTO {schema}.roles (empresa_id, codigo, nombre, es_sistema, activo, fecha_creacion) "
+                f"SELECT id, 'ADMIN', 'Admin', true, true, now() FROM {schema}.empresas"
+            )
+        )
+        conn.execute(text(f"ALTER TABLE {schema}.roles DROP COLUMN es_sistema"))
+        # A legacy enum missing a value in the middle (IN_REVIEW came later).
+        conn.execute(text(f"ALTER TABLE {schema}.ordenes_trabajo ALTER COLUMN estado TYPE VARCHAR(30)"))
+        conn.execute(text(f"DROP TYPE {schema}.estado_orden_trabajo"))
+        conn.execute(
+            text(
+                f"CREATE TYPE {schema}.estado_orden_trabajo AS ENUM "
+                "('OPEN','ASSIGNED','IN_PROGRESS','COMPLETED','CANCELLED')"
+            )
+        )
+        conn.execute(
+            text(
+                f"ALTER TABLE {schema}.ordenes_trabajo ALTER COLUMN estado TYPE {schema}.estado_orden_trabajo "
+                f"USING estado::{schema}.estado_orden_trabajo"
+            )
+        )
+
+    _with_connection(make_it_legacy)
+    command.upgrade(_alembic_config(), "head")
+    assert _with_connection(_schema_diff) == []
+    names = _with_connection(
+        lambda conn: [r[0] for r in conn.execute(text(f'SELECT nombre FROM "{DATABASE_SCHEMA}".empresas'))]
+    )
+    assert names == ["Legacy SAS"]  # data kept
+    flags = _with_connection(
+        lambda conn: [r[0] for r in conn.execute(text(f'SELECT es_sistema FROM "{DATABASE_SCHEMA}".roles'))]
+    )
+    assert flags == [False]  # NOT NULL boolean added with a false backfill
+    order = _with_connection(
+        lambda conn: conn.execute(
+            text(f'SELECT enum_range(NULL::"{DATABASE_SCHEMA}".estado_orden_trabajo)::text')
+        ).scalar()
+    )
+    assert order == "{OPEN,ASSIGNED,IN_PROGRESS,IN_REVIEW,COMPLETED,CANCELLED}"
+    command.downgrade(_alembic_config(), "base")  # also works on an upgraded legacy database
+
+
+@needs_postgres
+def test_a_required_column_that_cannot_be_backfilled_stops_with_a_clear_message() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0001")
+
+    def legacy_without_module_name(conn: Connection) -> None:
+        schema = f'"{DATABASE_SCHEMA}"'
+        conn.execute(text(f"DROP TABLE {schema}.alembic_version"))
+        conn.execute(text(f"INSERT INTO {schema}.modulos (codigo, nombre) VALUES ('X', 'X')"))
+        conn.execute(text(f"ALTER TABLE {schema}.modulos DROP COLUMN nombre"))
+
+    _with_connection(legacy_without_module_name)
+    with pytest.raises(RuntimeError, match="modulos.nombre"):
+        command.upgrade(_alembic_config(), "head")
+
+
+@needs_postgres
+def test_the_app_refuses_to_start_on_an_outdated_schema() -> None:
+    from app.database.migrations import SchemaOutdatedError, assert_schema_is_current
+
+    _with_connection(_reset_schema)
+    with pytest.raises(SchemaOutdatedError, match="alembic upgrade head"):
+        _with_connection(assert_schema_is_current)
+    command.upgrade(_alembic_config(), "head")
+    _with_connection(assert_schema_is_current)  # no error at head
+
+
+@needs_postgres
+def test_two_processes_migrating_at_once_both_succeed() -> None:
+    """docker compose --scale app=2 on an empty database: two real processes."""
+    import subprocess
+    import sys
+
+    _with_connection(_reset_schema)
+    env = {**os.environ, "DATABASE_URL": PG_URL, "ENVIRONMENT": "development", "PYTHONPATH": str(BACKEND_ROOT)}
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=BACKEND_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        for _ in range(2)
+    ]
+    outputs = [proc.communicate(timeout=120)[0].decode(errors="replace") for proc in procs]
+    assert [proc.returncode for proc in procs] == [0, 0], outputs
+    assert _with_connection(_schema_diff) == []
+
+
+def test_offline_sql_mode_is_refused() -> None:
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.attributes["database_url"] = "postgresql+asyncpg://u:p@127.0.0.1:1/x"
+    config.attributes["configure_logger"] = False
+    with pytest.raises(RuntimeError, match="Offline"):
+        command.upgrade(config, "head", sql=True)

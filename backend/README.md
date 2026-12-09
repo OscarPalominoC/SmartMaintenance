@@ -267,11 +267,12 @@ Todos los esquemas heredan de `BaseModel` o `ORMModel` (con `ConfigDict(from_att
 
 ## Ciclo de Vida de la Aplicación (`lifespan`)
 
+El esquema de PostgreSQL lo gestionan las migraciones Alembic (`migrations/`). Ejecuta `alembic upgrade head` desde `backend/` antes de arrancar; la imagen Docker lo hace en cada inicio. La primera migración (`0001`) también actualiza en su sitio una BD creada antes de Alembic.
+
 Al arrancar la aplicación en `app/main.py`:
-1. Asegura la creación de extensiones y tablas en base de datos.
-2. Ejecuta migraciones idempotentes de columnas requeridas.
-3. Llama a `PermissionService.ensure_system_catalog()` para garantizar que los 8 módulos y permisos existan.
-4. Sincroniza las matrices de permisos por defecto para todos los roles del sistema existentes.
+1. Con PostgreSQL, comprueba que la BD esté en la última revisión; si no, se niega a arrancar. Con SQLite (pruebas), crea las tablas con `create_all`.
+2. Con un advisory lock (varios procesos a la vez), llama a `PermissionService.ensure_system_catalog()` para que existan los 8 módulos y sus permisos.
+3. Sincroniza las matrices de permisos por defecto de los roles del sistema y los tipos de mantenimiento base.
 
 ---
 
