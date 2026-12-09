@@ -1,0 +1,29 @@
+# SmartMaintenance behind Caddy on the VPS (C-21). Caddy obtains and renews the
+# Let's Encrypt certificate by itself and redirects HTTP to HTTPS.
+#
+# Replace example.com with the real domain. The app container listens only on
+# 127.0.0.1:8000 (docker-compose.yml); the image is built with
+# PUBLIC_BASE_PATH=/smartmaintenance/ and runs with ROOT_PATH=/smartmaintenance.
+
+www.example.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# /smartmaintenance without the trailing slash.
+	redir /smartmaintenance /smartmaintenance/ 308
+
+	# handle_path strips the prefix: the app receives /api/v1/..., /assets/..., /.
+	handle_path /smartmaintenance/* {
+		reverse_proxy 127.0.0.1:8000 {
+			# Caddy sends X-Forwarded-For/-Proto/-Host; uvicorn trusts them only from
+			# FORWARDED_ALLOW_IPS (the Docker gateway).
+			header_up X-Forwarded-Prefix /smartmaintenance
+		}
+	}
+}

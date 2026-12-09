@@ -1,17 +1,18 @@
 """Reports and executive dashboard KPI routes."""
 
-from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import FileResponse
 
-from app.core.dependencies import CurrentUser, SessionDep
-from app.schemas import DashboardStats, ReportCreate, ReportPreviewResponse, ReportRead
+from app.core.dependencies import ClientIP, CurrentUser, SessionDep, require_permission
+from app.core.pagination import PageDep, build_page
+from app.schemas import DashboardStats, Page, ReportCreate, ReportPreviewResponse, ReportRead
 from app.services.reports import ReportService
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
-@router.post("/preview", response_model=ReportPreviewResponse)
+@router.post("/preview", response_model=ReportPreviewResponse, dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def preview_report(
     payload: ReportCreate, actor: CurrentUser, session: SessionDep
 ) -> ReportPreviewResponse:
@@ -29,7 +30,13 @@ async def preview_report(
     return await ReportService(session).get_preview(payload, actor)
 
 
-@router.post("", response_model=ReportRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ReportRead,
+    status_code=status.HTTP_201_CREATED,
+    # Generation writes a file and a row: REPORTS:write (read-only roles only list/download).
+    dependencies=[Depends(require_permission("REPORTS", "write"))],
+)
 async def generate_report(
     payload: ReportCreate, actor: CurrentUser, session: SessionDep
 ) -> ReportRead:
@@ -47,24 +54,29 @@ async def generate_report(
     return await ReportService(session).generate_report(payload, actor)
 
 
-@router.get("", response_model=list[ReportRead])
+@router.get("", response_model=Page[ReportRead], dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def list_reports(
-    actor: CurrentUser, session: SessionDep
-) -> Sequence[ReportRead]:
+    actor: CurrentUser, session: SessionDep, request: Request, page: PageDep
+) -> Page[ReportRead]:
     """
-    List generated reports for tenant.
+    One page of the tenant's reports, newest first (C-24).
+
+    Query: page[number] (from 1) and page[size] (1-100, default 50).
 
     Args:
         actor: Authenticated actor.
         session: Database session.
+        request: Current request (for the page links).
+        page: Requested page.
 
     Returns:
-        List of ReportRead schemas.
+        Envelope with data, meta and links.
     """
-    return await ReportService(session).list_reports(actor)
+    items, total = await ReportService(session).page_reports(actor, page)
+    return build_page(request, page, items, total, ReportRead)
 
 
-@router.get("/dashboard", response_model=DashboardStats)
+@router.get("/dashboard", response_model=DashboardStats, dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def get_dashboard_stats(
     actor: CurrentUser, session: SessionDep
 ) -> DashboardStats:
@@ -81,11 +93,11 @@ async def get_dashboard_stats(
     return await ReportService(session).get_dashboard_stats(actor)
 
 
-@router.get("/{report_id}/download")
+@router.get("/{report_id}/download", response_class=FileResponse, dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def download_report(
-    report_id: int, actor: CurrentUser, session: SessionDep
-):
+    report_id: int, actor: CurrentUser, session: SessionDep, ip: ClientIP
+) -> FileResponse:
     """
-    Download the generated report file.
+    Download the generated report file (audited).
     """
-    return await ReportService(session).download_report(report_id, actor)
+    return await ReportService(session).download_report(report_id, actor, ip)

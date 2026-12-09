@@ -1,45 +1,84 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { auditApi } from '../../lib/api/services';
-import { AuditLog } from '../../types/domain';
+import { auditApi, reportsApi } from '../../lib/api/services';
+import { AuditAction, AuditLog } from '../../types/domain';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDateTime } from '../../lib/utils/formatters';
 import { ShieldCheck, Download, Search } from 'lucide-react';
+import { useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+
+const AUDIT_PAGE_SIZE = 50;
+
+type BadgeVariant = 'success' | 'warning' | 'info' | 'danger';
+
+// Sensitive actions (C-08) stand out from routine data changes.
+const ACTION_VARIANT: Partial<Record<AuditAction, BadgeVariant>> = {
+  INSERT: 'success',
+  UPDATE: 'warning',
+  DELETE: 'danger',
+  PERMISSION_CHANGE: 'danger',
+  DEACTIVATE: 'danger',
+  REACTIVATE: 'danger',
+  DOWNLOAD: 'warning',
+  STATUS_CHANGE: 'warning',
+};
 
 export const AuditPage: React.FC = () => {
   const { t } = useTranslation();
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const { busy: exporting, guard } = useSubmitGuard();
+
+  // The export is the server's audit package report (C-23): named by the server,
+  // scoped to the company and itself recorded in the audit log. One at a time.
+  const handleExport = guard(async () => {
+    try {
+      const report = await reportsApi.generate({ type: 'AUDIT_PACKAGE', format: 'PDF' });
+      await reportsApi.download(report.id);
+    } catch (err) {
+      showApiError(err);
+    }
+  });
+
+  // The log grows without bound: it is paged on the server, newest first (C-24).
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+
+  const loadLogs = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    try {
+      const result = await auditApi.getPage(page, AUDIT_PAGE_SIZE);
+      setLogs(result.data);
+      setPages(result.meta.pages);
+    } catch (err) {
+      setLoadError(true);
+      showApiError(err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showApiError, page]);
 
   useEffect(() => {
-    const loadAudit = async () => {
-      setIsLoading(true);
-      try {
-        const res = await auditApi.getAll(100);
-        setLogs(res);
-      } catch {
-        setLogs([
-          { id: 105, user_id: 1, table_name: 'usuarios', record_id: 2, action: 'INSERT', ip: '192.168.1.100', created_at: '2026-08-16T19:00:00' },
-          { id: 106, user_id: 2, table_name: 'ordenes_trabajo', record_id: 10, action: 'UPDATE', ip: '192.168.1.102', created_at: '2026-08-16T19:25:00' },
-          { id: 107, user_id: 1, table_name: 'auth', record_id: 1, action: 'LOGIN', ip: '192.168.1.100', created_at: '2026-08-16T19:40:00' },
-        ]);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    loadLogs();
+  }, [loadLogs]);
 
-    loadAudit();
-  }, []);
+  const actionLabel = (action: AuditAction | null) =>
+    action ? t(`audit.actions.${action}`, { defaultValue: action }) : '—';
 
-  const filteredLogs = logs.filter(
-    (l) =>
-      l.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      l.table_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (l.ip && l.ip.includes(searchTerm))
+  const term = searchTerm.trim().toLowerCase();
+  const filteredLogs = logs.filter((l) =>
+    [l.action, actionLabel(l.action), l.table_name, l.details, l.ip, l.request_id].some(
+      (value) => !!value && value.toLowerCase().includes(term),
+    ),
   );
 
   return (
@@ -65,7 +104,14 @@ export const AuditPage: React.FC = () => {
               className="pl-9 pr-3 py-1.5 bg-surface-container-low border border-border-light rounded-lg text-xs w-60 focus:ring-2 focus:ring-primary focus:outline-none"
             />
           </div>
-          <Button variant="outline" size="sm" className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleExport()}
+            isLoading={exporting}
+            data-testid="audit-export-btn"
+            className="flex items-center gap-1.5"
+          >
             <Download className="w-4 h-4" />
             {t('audit.exportLog')}
           </Button>
@@ -76,6 +122,8 @@ export const AuditPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadLogs} />
       ) : filteredLogs.length === 0 ? (
         <EmptyState title={t('common.noData')} emoji="🛡️" />
       ) : (
@@ -84,10 +132,11 @@ export const AuditPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-surface-container-low dark:bg-slate-900 border-b border-border-light text-secondary font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4"># Event</th>
+                  <th className="py-3 px-4">{t('audit.table.event')}</th>
                   <th className="py-3 px-4">{t('audit.table.action')}</th>
                   <th className="py-3 px-4">{t('audit.table.module')}</th>
-                  <th className="py-3 px-4">Record ID</th>
+                  <th className="py-3 px-4">{t('audit.table.recordId')}</th>
+                  <th className="py-3 px-4">{t('audit.table.details')}</th>
                   <th className="py-3 px-4">{t('audit.table.ipAddress')}</th>
                   <th className="py-3 px-4">{t('audit.table.timestamp')}</th>
                 </tr>
@@ -97,17 +146,21 @@ export const AuditPage: React.FC = () => {
                   <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                     <td className="py-3 px-4 font-mono text-primary font-bold">#{l.id}</td>
                     <td className="py-3 px-4">
-                      <Badge
-                        variant={
-                          l.action === 'INSERT' ? 'success' : l.action === 'UPDATE' ? 'warning' : 'info'
-                        }
-                      >
-                        {l.action}
+                      <Badge variant={(l.action && ACTION_VARIANT[l.action]) || 'info'}>
+                        {actionLabel(l.action)}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 font-medium text-on-surface dark:text-white">{l.table_name}</td>
-                    <td className="py-3 px-4 font-mono text-secondary">{l.record_id || '—'}</td>
-                    <td className="py-3 px-4 font-mono text-secondary">{l.ip || '127.0.0.1'}</td>
+                    <td className="py-3 px-4 font-medium text-on-surface dark:text-white">{l.table_name || '—'}</td>
+                    <td className="py-3 px-4 font-mono text-secondary">{l.record_id ?? '—'}</td>
+                    <td className="py-3 px-4 text-secondary break-words max-w-xs">
+                      <div>{l.details || '—'}</div>
+                      {l.request_id && (
+                        <div className="mt-0.5 text-[10px] text-outline">
+                          {t('audit.table.requestId')} <span className="font-mono">{l.request_id}</span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-secondary">{l.ip || '—'}</td>
                     <td className="py-3 px-4 text-secondary">{formatDateTime(l.created_at)}</td>
                   </tr>
                 ))}
@@ -116,6 +169,7 @@ export const AuditPage: React.FC = () => {
           </div>
         </div>
       )}
+      {!isLoading && !loadError && <Pagination page={page} pages={pages} onChange={setPage} />}
     </div>
   );
 };

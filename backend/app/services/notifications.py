@@ -1,9 +1,10 @@
 """Notification service for in-app user notifications."""
 
 from collections.abc import Sequence
+
+from fastapi import HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import HTTPException, status
 
 from app.models import Notification, User
 from app.schemas import NotificationCreate

@@ -16,13 +16,13 @@ export const Forbidden403Page: React.FC = () => {
         <ShieldAlert className="w-10 h-10" />
       </div>
       <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400 mb-2">
-        Error 403 Forbidden
+        {t('common.forbiddenPage.code')}
       </span>
       <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight mb-3">
-        Acceso Denegado
+        {t('common.forbiddenPage.title')}
       </h1>
       <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mb-8 leading-relaxed">
-        No tienes permisos suficientes para acceder a este recurso. La navegación y acciones están restringidas según los permisos configurados para tu rol.
+        {t('common.forbiddenPage.body')}
       </p>
       <button
         type="button"
@@ -31,7 +31,7 @@ export const Forbidden403Page: React.FC = () => {
         data-testid="return-dashboard-btn"
       >
         <ArrowLeft className="w-4 h-4" />
-        Volver al Dashboard
+        {t('common.forbiddenPage.back')}
       </button>
     </div>
   );

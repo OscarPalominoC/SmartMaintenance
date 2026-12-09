@@ -19,7 +19,10 @@ CREATE TYPE smartmaintenance.estado_calendario AS ENUM ('PENDING', 'OVERDUE', 'C
 CREATE TYPE smartmaintenance.estado_incidencia AS ENUM ('OPEN', 'IN_PROGRESS', 'CLOSED');
 CREATE TYPE smartmaintenance.urgencia_tipo AS ENUM ('LOW', 'MEDIUM', 'HIGH');
 CREATE TYPE smartmaintenance.tipo_firma AS ENUM ('TECHNICIAN', 'SUPERVISOR', 'CLIENT');
-CREATE TYPE smartmaintenance.accion_auditoria AS ENUM ('INSERT', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT');
+CREATE TYPE smartmaintenance.accion_auditoria AS ENUM (
+    'INSERT', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT',
+    'DOWNLOAD', 'PERMISSION_CHANGE', 'DEACTIVATE', 'REACTIVATE', 'STATUS_CHANGE'
+);
 
 -- ============================================================
 -- EMPRESAS
@@ -496,6 +499,10 @@ CREATE TABLE smartmaintenance.auditoria (
     accion              smartmaintenance.accion_auditoria,
 
     ip                  VARCHAR(50),
+
+    detalle             TEXT,
+
+    request_id          VARCHAR(64),
 
     fecha               TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

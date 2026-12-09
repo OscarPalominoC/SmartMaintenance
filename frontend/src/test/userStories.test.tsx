@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -19,15 +19,21 @@ import { ReportsPage } from '../features/reports/ReportsPage';
 import { AuditPage } from '../features/audit/AuditPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { AppLayout } from '../components/layout/AppLayout';
+import { mockOwnerSession } from './fixtures/authSession';
+import { mockSampleApi } from './fixtures/sampleApi';
+
+// Spies installed by mockOwnerSession must not leak between tests.
+afterEach(() => vi.restoreAllMocks());
 
 // Helper wrapper for full provider tree
 const renderWithProviders = (component: React.ReactNode) => {
-  localStorage.setItem('sm_access_token', 'demo-test-token');
+  mockOwnerSession();
+  mockSampleApi();
   return render(
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{component}</BrowserRouter>
+          <BrowserRouter>{component}</BrowserRouter>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>
@@ -78,8 +84,8 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
 
   it('HU-002 & HU-011: Administra colaboradores, roles y permisos de acceso RBAC', () => {
     renderWithProviders(<PersonnelPage />);
-    expect(screen.getByRole('heading', { name: /Personal, Roles y Matriz de Permisos/i })).toBeInTheDocument();
-    expect(screen.getByText(/Directorio de Usuarios/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Personal, Roles y Matriz de Permisos|Staff, roles and permission matrix/i })).toBeInTheDocument();
+    expect(screen.getByText(/Directorio de usuarios|User directory/i)).toBeInTheDocument();
   });
 
   it('HU-008 & HU-009: Centro de notificaciones y alertas de vencimiento', () => {
@@ -87,10 +93,11 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
     expect(screen.getByRole('heading', { name: /Alerts & Notifications|Alertas y Notificaciones/i })).toBeInTheDocument();
   });
 
-  it('HU-010: Genera reportes analíticos con exportación PDF/Excel', () => {
+  it('HU-010: Genera reportes analíticos con exportación PDF/Excel', async () => {
     renderWithProviders(<ReportsPage />);
     expect(screen.getByRole('heading', { name: /Reports & Analytics|Reportes y Analítica/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Generate Report|Generar Reporte/i })).toBeInTheDocument();
+    // The generate action depends on REPORTS:write, known once the session loads (C-07).
+    expect(await screen.findByRole('button', { name: /Generate Report|Generar Reporte/i })).toBeInTheDocument();
   });
 
   it('HU-018: Consulta bitácora inmutable de auditoría', () => {
@@ -112,8 +119,8 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
 describe('TDD-001: Dashboard — alertas críticas abren modal de detalle', () => {
   it('click en alerta crítica abre modal con data-testid="alert-detail-modal"', async () => {
     renderWithProviders(<DashboardPage />);
-    // Buscar el primer item de alerta clickable en el dashboard
-    const alerts = screen.getAllByTestId('critical-alert-item');
+    // Alerts come from the (mocked) incidents API, so they appear asynchronously (C-05)
+    const alerts = await screen.findAllByTestId('critical-alert-item');
     expect(alerts.length).toBeGreaterThan(0);
     fireEvent.click(alerts[0]);
     await waitFor(() => {
@@ -123,7 +130,7 @@ describe('TDD-001: Dashboard — alertas críticas abren modal de detalle', () =
 
   it('el modal de alerta muestra título, descripción y botones de acción', async () => {
     renderWithProviders(<DashboardPage />);
-    const alerts = screen.getAllByTestId('critical-alert-item');
+    const alerts = await screen.findAllByTestId('critical-alert-item');
     fireEvent.click(alerts[0]);
     await waitFor(() => {
       expect(screen.getByTestId('alert-detail-modal')).toBeInTheDocument();
@@ -225,9 +232,9 @@ describe('TDD-008: NavBar — ítem de navegación correcto para Alertas', () =>
     expect(inventoryItem).toBeUndefined();
   });
 
-  it('sidebar muestra enlace que apunta a /alerts', () => {
+  it('sidebar muestra enlace que apunta a /alerts', async () => {
     renderWithProviders(<AppLayout />);
-    const alertsLink = screen.getByTestId('nav-alerts-link');
+    const alertsLink = await screen.findByTestId('nav-alerts-link'); // gated by MAINTENANCE:read (C-07)
     expect(alertsLink).toBeInTheDocument();
     expect(alertsLink).toHaveAttribute('href', '/alerts');
   });
@@ -260,7 +267,7 @@ describe('TDD-009: NavBar Bell — dropdown de notificaciones', () => {
 describe('TDD-010: Reports — modal de generar reporte incluye campo de formato', () => {
   it('modal de generar reporte tiene selector de formato PDF/XLSX/CSV', async () => {
     renderWithProviders(<ReportsPage />);
-    const generateBtn = screen.getByRole('button', { name: /Generate Report|Generar Reporte/i });
+    const generateBtn = await screen.findByRole('button', { name: /Generate Report|Generar Reporte/i });
     fireEvent.click(generateBtn);
     await waitFor(() => {
       expect(screen.getByTestId('report-format-select')).toBeInTheDocument();
@@ -269,7 +276,7 @@ describe('TDD-010: Reports — modal de generar reporte incluye campo de formato
 
   it('selector de formato incluye las opciones PDF, XLSX y CSV', async () => {
     renderWithProviders(<ReportsPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Report|Generar Reporte/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Generate Report|Generar Reporte/i }));
     await waitFor(() => {
       const formatSelect = screen.getByTestId('report-format-select');
       expect(formatSelect).toBeInTheDocument();
@@ -281,10 +288,11 @@ describe('TDD-010: Reports — modal de generar reporte incluye campo de formato
 });
 
 describe('TDD-011: Reports — KPIs cargados del backend (no hardcodeados)', () => {
-  it('ReportsPage renderiza los KPI cards con data-testid', () => {
+  it('ReportsPage renderiza los KPI cards con data-testid', async () => {
     renderWithProviders(<ReportsPage />);
-    expect(screen.getByTestId('kpi-total-equipment')).toBeInTheDocument();
-    expect(screen.getByTestId('kpi-active-equipment')).toBeInTheDocument();
+    // KPI cards render once the (mocked) metrics arrive; zeros are never shown as data (C-05).
+    expect(await screen.findByTestId('kpi-total-equipment')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-availability')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-pending-maintenance')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-completed-wo')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-critical-down')).toBeInTheDocument();
@@ -322,8 +330,8 @@ describe('TDD-013: i18n — Dashboard usa claves i18n (no texto hardcodeado)', (
 });
 
 describe('TDD-014: Reports — botón Exportar PDF activa descarga', () => {
-  it('botón "Export PDF" tiene data-testid="export-pdf-btn"', () => {
+  it('botón "Export PDF" tiene data-testid="export-pdf-btn"', async () => {
     renderWithProviders(<ReportsPage />);
-    expect(screen.getByTestId('export-pdf-btn')).toBeInTheDocument();
+    expect(await screen.findByTestId('export-pdf-btn')).toBeInTheDocument();
   });
 });

@@ -156,8 +156,8 @@ export const faqsData: FAQItem[] = [
     id: 13,
     question_es: '¿Qué puedo hacer si una máquina presenta una falla?',
     question_en: 'What should I do if a machine malfunctions?',
-    answer_es: 'Si tienes permisos para reportar incidencias, puedes ir al módulo de Incidencias y crear un reporte indicando:\n- Máquina afectada.\n- Descripción detallada del problema.\n- Nivel de severidad (Baja, Media, Alta, Crítica).\n- Fotografía de la falla.\n- Información adicional.\nLa incidencia podrá posteriormente ser convertida en una Orden de Trabajo por el supervisor.',
-    answer_en: 'If you have permission to report incidents, navigate to Incidents and file a ticket specifying:\n- Affected equipment.\n- Problem description.\n- Severity level (Low, Medium, High, Critical).\n- Photo of the failure.\n- Additional diagnostic info.\nThe incident can subsequently be triaged and converted into a Work Order by supervisors.',
+    answer_es: 'Si tienes permisos para reportar incidencias, puedes ir al módulo de Incidencias y crear un reporte indicando:\n- Máquina afectada.\n- Descripción detallada del problema.\n- Nivel de urgencia (Baja, Media o Alta).\nLa incidencia podrá posteriormente ser convertida en una Orden de Trabajo por el supervisor.',
+    answer_en: 'If you have permission to report incidents, navigate to Incidents and file a ticket specifying:\n- Affected equipment.\n- Problem description.\n- Urgency level (Low, Medium or High).\nThe incident can subsequently be triaged and converted into a Work Order by supervisors.',
     category_id: 'incidents',
     tags: ['falla', 'incidencia', 'averia', 'reporte']
   },
@@ -759,14 +759,14 @@ export const helpCategories: HelpCategory[] = [
           '1. Ve a **Incidencias** y presiona **+ Reportar Falla**.',
           '2. Selecciona la máquina afectada.',
           '3. Describe el síntoma (ej. fuga de aceite, ruido anormal en rodamientos, calentamiento excesivo).',
-          '4. Selecciona la severidad (Baja, Media, Alta, Crítica) y adjunta una foto si es posible.',
+          '4. Selecciona la urgencia (Baja, Media o Alta).',
           '5. Presiona **Enviar Reporte**.'
         ],
         content_en: [
           '1. Go to **Incidents** and click **+ Report Breakdown**.',
           '2. Pick the affected equipment.',
           '3. Describe the symptom (e.g., oil leak, abnormal bearing noise, excessive heat).',
-          '4. Assign severity (Low, Medium, High, Critical) and attach a photo.',
+          '4. Pick the urgency (Low, Medium or High).',
           '5. Click **Submit Incident**.'
         ],
         relatedFaqIds: [13]
@@ -1237,18 +1237,18 @@ export const contextualRoutesMap: Record<string, ContextualHelpMapping> = {
     routePattern: '/incidents',
     topic_es: '¿Cómo reportar y gestionar fallas?',
     topic_en: 'How to report and manage breakdowns?',
-    description_es: 'Reporte rápido de averías con fotos y conversión a órdenes de trabajo correctivas.',
-    description_en: 'Quick failure ticketing with photo evidence and conversion to corrective orders.',
+    description_es: 'Reporte rápido de averías y conversión a órdenes de trabajo correctivas.',
+    description_en: 'Quick failure ticketing and conversion to corrective orders.',
     primaryArticleId: 'inc-report',
     primaryCategoryId: 'incidents',
     quickTips_es: [
       'Cualquier usuario con permiso puede reportar una anomalía en segundos.',
-      'Indica la máquina, severidad (Baja a Crítica) y adjunta una fotografía del fallo.',
+      'Indica la máquina, la urgencia (Baja a Alta) y describe el síntoma.',
       'El supervisor puede convertir la incidencia en una Orden de Trabajo con un clic.'
     ],
     quickTips_en: [
       'Any authorized user can log an incident in seconds.',
-      'Specify machine, severity (Low to Critical), and attach failure photos.',
+      'Specify the machine, the urgency (Low to High) and the symptom.',
       'Supervisors can convert tickets into Work Orders with one click.'
     ],
     suggestedFaqIds: [13, 11, 12]

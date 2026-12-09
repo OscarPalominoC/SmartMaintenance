@@ -1,10 +1,13 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../app/providers/ThemeProvider';
 import { useToast } from '../../app/providers/ToastProvider';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { companiesApi, usersApi } from '../../lib/api/services';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
+import { ErrorState } from '../../components/ui/FeedbackStates';
 import { Sun, Moon, Monitor, Globe, Clock, Calendar, Save, X, Search, Building2, Key, User, Image, Phone, Mail, MapPin } from 'lucide-react';
+import { ISO_DATE_FORMAT, LANGUAGE_NAMES } from '../../lib/brand';
 
 // ─── Complete IANA Timezone List ────────────────────────────────────────────
 const IANA_TIMEZONES: { value: string; label: string }[] = [
@@ -191,6 +194,7 @@ export const SettingsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { theme, setTheme } = useTheme();
   const { success, error } = useToast();
+  const showApiError = useApiErrorToast();
   const { isOwner } = usePermissions();
   const [activeTab, setActiveTab] = useState<'regional' | 'company' | 'security'>('regional');
 
@@ -209,7 +213,7 @@ export const SettingsPage: React.FC = () => {
 
   // Company Profile settings
   const [companyForm, setCompanyForm] = useState({
-    name: 'SmartMaintenance Tenant',
+    name: '',
     nit: '',
     address: '',
     phone: '',
@@ -217,6 +221,8 @@ export const SettingsPage: React.FC = () => {
     logo: '',
   });
   const [isCompanyLoading, setIsCompanyLoading] = useState(false);
+  // Saving is blocked until the real company loaded: an empty/placeholder form must never overwrite it (C-05).
+  const [companyLoadFailed, setCompanyLoadFailed] = useState(false);
   const [isSavingCompany, setIsSavingCompany] = useState(false);
 
   // Security / Password settings
@@ -232,10 +238,11 @@ export const SettingsPage: React.FC = () => {
     'YYYY-MM-DD': '2023-10-24',
   };
 
-  useEffect(() => {
+  const loadCompany = useCallback(async () => {
     if (!isOwner) return;
-    const loadCompany = async () => {
+    {
       setIsCompanyLoading(true);
+      setCompanyLoadFailed(false);
       try {
         const comp = await companiesApi.getMyCompany();
         setCompanyForm({
@@ -247,13 +254,17 @@ export const SettingsPage: React.FC = () => {
           logo: comp.logo || '',
         });
       } catch (err) {
-        console.warn('Could not load company from API, using fallback defaults', err);
+        setCompanyLoadFailed(true);
+        showApiError(err);
       } finally {
         setIsCompanyLoading(false);
       }
-    };
+    }
+  }, [isOwner, showApiError]);
+
+  useEffect(() => {
     loadCompany();
-  }, [isOwner]);
+  }, [loadCompany]);
 
   // Filter timezone list based on search term
   const filteredTimezones = useMemo(() => {
@@ -276,12 +287,15 @@ export const SettingsPage: React.FC = () => {
 
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Never overwrite the real company with an empty/placeholder form (C-05).
+    if (companyLoadFailed || isCompanyLoading) return;
     setIsSavingCompany(true);
     try {
-      await companiesApi.updateMyCompany(companyForm);
+      // An empty email means "no email": the API validates it as an address (C-09).
+      await companiesApi.updateMyCompany({ ...companyForm, email: companyForm.email.trim() || null });
       success(t('settings.company.saveSuccess'), '🏢 Empresa');
     } catch (err) {
-      success(t('settings.company.saveSuccessLocal'), '🏢 Guardado');
+      showApiError(err);
     } finally {
       setIsSavingCompany(false);
     }
@@ -377,8 +391,8 @@ export const SettingsPage: React.FC = () => {
                     onChange={(e) => setLanguage(e.target.value)}
                     className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg pl-10 pr-4 py-2.5 text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none cursor-pointer"
                   >
-                    <option value="en">English (United States)</option>
-                    <option value="es">Español</option>
+                    <option value="en">{LANGUAGE_NAMES.en}</option>
+                    <option value="es">{LANGUAGE_NAMES.es}</option>
                   </select>
                 </div>
               </div>
@@ -439,7 +453,7 @@ export const SettingsPage: React.FC = () => {
                   >
                     <option value="MM/DD/YYYY">MM/DD/YYYY</option>
                     <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                    <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                    <option value={ISO_DATE_FORMAT}>{ISO_DATE_FORMAT}</option>
                   </select>
                 </div>
                 <div className="bg-surface-container-low dark:bg-slate-800 rounded p-3 border border-border-light/50 flex items-center gap-2 text-xs text-secondary">
@@ -505,6 +519,11 @@ export const SettingsPage: React.FC = () => {
       {/* ─── Tab: Company Profile (empresas) - Solo visible para el Owner ─── */}
       {isOwner && activeTab === 'company' && (
         <div data-testid="company-profile-section" className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-soft overflow-hidden">
+          {companyLoadFailed && (
+            <div className="p-4">
+              <ErrorState onRetry={loadCompany} />
+            </div>
+          )}
           <div className="px-6 py-4 border-b border-border-light bg-surface-bright dark:bg-slate-900">
             <h2 className="text-lg font-semibold text-on-surface dark:text-white flex items-center gap-2">
               <Building2 className="w-5 h-5 text-primary" />
@@ -608,7 +627,7 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="submit"
                 data-testid="save-company-btn"
-                disabled={isSavingCompany}
+                disabled={isSavingCompany || isCompanyLoading || companyLoadFailed}
                 className="px-6 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-dark transition-colors shadow-sm cursor-pointer flex items-center gap-2 disabled:opacity-50"
               >
                 <Save className="w-3 h-3" />

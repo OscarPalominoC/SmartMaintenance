@@ -1,20 +1,126 @@
 """Pydantic request and response schemas for SmartMaintenance."""
 
 from datetime import date, datetime
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    computed_field,
+    field_validator,
+)
 
 from app.enums import (
     AuditAction,
     CalendarStatus,
     Criticality,
     EquipmentStatus,
+    EvidenceStage,
     IncidentStatus,
     Priority,
+    ReviewDecision,
     SignatureType,
     Urgency,
     WorkOrderStatus,
 )
+
+
+def _unique_ids(values: list[int]) -> list[int]:
+    """Reject repeated ids: they would break the unique join rows with a 500 (C-09)."""
+    if len(set(values)) != len(values):
+        raise ValueError("ids must not be repeated")
+    return values
+
+
+UniqueIds = Annotated[list[int], AfterValidator(_unique_ids)]
+
+
+class ValidationIssue(BaseModel):
+    """One invalid field of a 422: never the submitted value (C-10)."""
+
+    loc: list[str | int]
+    msg: str
+    type: str
+
+
+class ProblemDetail(BaseModel):
+    """
+    RFC 7807 error body of every 4xx/5xx (C-10, documented in OpenAPI since C-11).
+    `detail` is a readable text, or the field list of a 422 (also in `errors`).
+    """
+
+    type: str = "about:blank"
+    title: str
+    status: int
+    detail: str | list[ValidationIssue] | None = None
+    instance: str | None = None
+    request_id: str | None = None
+    errors: list[ValidationIssue] | None = None
+
+
+class StrictModel(BaseModel):
+    """Base for request payloads: unknown fields are a 422, never silently ignored (C-09)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+# --- Pagination (C-24) ---
+
+
+class PageMeta(BaseModel):
+    """Position of a page in a listing."""
+
+    page: int
+    size: int
+    total: int
+    pages: int
+
+
+class PageLinks(BaseModel):
+    """Relative links between the pages of a listing (prev/next null at the ends)."""
+
+    self: str
+    first: str
+    last: str
+    prev: str | None
+    next: str | None
+
+
+class Page[ItemT](BaseModel):
+    """Envelope of a paginated listing: at most 100 items per response."""
+
+    data: list[ItemT]
+    meta: PageMeta
+    links: PageLinks
+
+
+def _reject_null(cls: type[BaseModel], value: object) -> object:
+    if value is None:
+        raise ValueError("must not be null: omit the field to leave it unchanged")
+    return value
+
+
+def not_null(*fields: str) -> Any:
+    """
+    Validator for ``*Update`` fields backed by NOT NULL columns: omitting the field
+    leaves it unchanged, an explicit null is a 422 (never a database error).
+    """
+    return field_validator(*fields, mode="before")(_reject_null)
+
+
+def _strip(cls: type[BaseModel], value: object) -> object:
+    """Leading/trailing spaces never make a value different (e.g. company names)."""
+    return value.strip() if isinstance(value, str) else value
+
+
+def _blank_to_none(cls: type[BaseModel], value: object) -> object:
+    """A blank optional text (e.g. NIT) is stored as no value."""
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
 
 
 class ORMModel(BaseModel):
@@ -26,7 +132,7 @@ class ORMModel(BaseModel):
 # --- Company Schemas ---
 
 
-class CompanyCreate(BaseModel):
+class CompanyCreate(StrictModel):
     """Payload for registering a new tenant company."""
 
     name: str = Field(min_length=2, max_length=150)
@@ -34,9 +140,11 @@ class CompanyCreate(BaseModel):
     address: str | None = None
     phone: str | None = Field(default=None, max_length=30)
     email: EmailStr | None = None
+    normalize_nit = field_validator("nit", mode="before")(_blank_to_none)
+    strip_name = field_validator("name", mode="before")(_strip)
 
 
-class CompanyUpdate(BaseModel):
+class CompanyUpdate(StrictModel):
     """Fields to update in a tenant company."""
 
     name: str | None = Field(default=None, min_length=2, max_length=150)
@@ -46,6 +154,10 @@ class CompanyUpdate(BaseModel):
     email: EmailStr | None = None
     logo: str | None = None
     active: bool | None = None
+
+    check_not_null = not_null("name", "active")
+    normalize_nit = field_validator("nit", mode="before")(_blank_to_none)
+    strip_name = field_validator("name", mode="before")(_strip)
 
 
 class CompanyRead(ORMModel):
@@ -66,7 +178,7 @@ class CompanyRead(ORMModel):
 # --- Auth Schemas ---
 
 
-class RegisterRequest(BaseModel):
+class RegisterRequest(StrictModel):
     """Payload for full tenant registration with owner account."""
 
     company: CompanyCreate
@@ -76,17 +188,33 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
-class LoginRequest(BaseModel):
+class LoginRequest(StrictModel):
     """Payload for authenticating a user."""
 
     email: EmailStr
     password: str
 
 
-class RefreshRequest(BaseModel):
+class RefreshRequest(StrictModel):
     """Refresh token payload."""
 
     refresh_token: str
+
+
+class MessageResponse(BaseModel):
+    """Plain confirmation message."""
+
+    message: str
+
+
+class LogoutRequest(BaseModel):
+    """Optional logout payload: the refresh token to revoke (C-04)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    refresh_token: str | None = None
+    # Revoke only this token (a pair the client drops), keeping the session family alive.
+    only_this_token: bool = False
 
 
 class TokenPair(BaseModel):
@@ -97,10 +225,16 @@ class TokenPair(BaseModel):
     token_type: str = "bearer"
 
 
+class PasswordChangeResponse(TokenPair):
+    """Password changed: other sessions end, this device gets a fresh pair (C-04)."""
+
+    message: str
+
+
 # --- User Schemas ---
 
 
-class UserCreate(BaseModel):
+class UserCreate(StrictModel):
     """Payload to create a new user within a tenant."""
 
     first_name: str = Field(min_length=1, max_length=100)
@@ -109,10 +243,10 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     phone: str | None = Field(default=None, max_length=30)
     role_id: int | None = None
-    role_ids: list[int] | None = None
+    role_ids: UniqueIds | None = None
 
 
-class UserUpdate(BaseModel):
+class UserUpdate(StrictModel):
     """Payload to modify existing user details."""
 
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -120,10 +254,25 @@ class UserUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=30)
     active: bool | None = None
     role_id: int | None = None
-    role_ids: list[int] | None = None
+    role_ids: UniqueIds | None = None
+
+    check_not_null = not_null("first_name", "active")
 
 
-class PasswordChangeRequest(BaseModel):
+class ForgotPasswordRequest(StrictModel):
+    """Ask for a recovery link (C-13)."""
+
+    email: EmailStr
+
+
+class ResetPasswordRequest(StrictModel):
+    """Set a new password with the token of the recovery link (C-13)."""
+
+    token: str = Field(min_length=20, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordChangeRequest(StrictModel):
     """Payload to change user password."""
 
     current_password: str
@@ -155,10 +304,21 @@ class UserRead(ORMModel):
     active: bool
     last_login: datetime | None
     created_at: datetime
+    email_alerts: bool = True
+    language: Literal["es", "en"] = "es"
     role_id: int | None = None
     role_ids: list[int] = []
     roles: list[RoleRead] = Field(default_factory=list)
     permissions: dict[str, dict[str, bool]] = Field(default_factory=dict)
+
+
+class UserPreferencesUpdate(StrictModel):
+    """The signed-in user's own preferences (C-14). Omit a field to keep it."""
+
+    email_alerts: bool | None = None
+    language: Literal["es", "en"] | None = None
+
+    check_not_null = not_null("email_alerts", "language")
 
 
 # --- Module & Permission Schemas ---
@@ -184,15 +344,17 @@ class PermissionRead(ORMModel):
     approve: bool
 
 
-class RoleCreate(BaseModel):
+class RoleCreate(StrictModel):
     """Payload to create a custom role."""
 
     code: str = Field(pattern=r"^[A-Z0-9_]+$", max_length=50)
     name: str = Field(min_length=1, max_length=100)
     description: str | None = None
+    # Granted in the same transaction (C-23): the role is never left without them.
+    permission_ids: UniqueIds = Field(default_factory=list)
 
 
-class RoleUpdate(BaseModel):
+class RoleUpdate(StrictModel):
     """Payload to update custom role attributes."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -200,17 +362,19 @@ class RoleUpdate(BaseModel):
     active: bool | None = None
 
 
+    check_not_null = not_null("name", "active")
 
-class AssignPermissionsRequest(BaseModel):
+
+class AssignPermissionsRequest(StrictModel):
     """Payload to assign a set of permission IDs to a role."""
 
-    permission_ids: list[int]
+    permission_ids: UniqueIds
 
 
 # --- Category Schemas ---
 
 
-class CategoryCreate(BaseModel):
+class CategoryCreate(StrictModel):
     """Payload for equipment category creation."""
 
     code: str = Field(min_length=1, max_length=50)
@@ -218,11 +382,13 @@ class CategoryCreate(BaseModel):
     description: str | None = None
 
 
-class CategoryUpdate(BaseModel):
+class CategoryUpdate(StrictModel):
     """Payload to update an equipment category."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = None
+
+    check_not_null = not_null("name")
 
 
 class CategoryRead(ORMModel):
@@ -238,7 +404,7 @@ class CategoryRead(ORMModel):
 # --- Equipment Schemas ---
 
 
-class EquipmentCreate(BaseModel):
+class EquipmentCreate(StrictModel):
     """Payload for registering equipment."""
 
     category_id: int | None = None
@@ -253,7 +419,7 @@ class EquipmentCreate(BaseModel):
     criticality: Criticality = Criticality.MEDIUM
 
 
-class EquipmentUpdate(BaseModel):
+class EquipmentUpdate(StrictModel):
     """Payload to update equipment fields."""
 
     category_id: int | None = None
@@ -265,6 +431,8 @@ class EquipmentUpdate(BaseModel):
     acquisition_date: date | None = None
     status: EquipmentStatus | None = None
     criticality: Criticality | None = None
+
+    check_not_null = not_null("name", "status", "criticality")
 
 
 class EquipmentRead(ORMModel):
@@ -288,7 +456,7 @@ class EquipmentRead(ORMModel):
 # --- Technical Specs Schemas ---
 
 
-class TechnicalSpecCreate(BaseModel):
+class TechnicalSpecCreate(StrictModel):
     """Payload for adding technical datasheet to an equipment asset."""
 
     manufacturer: str | None = Field(default=None, max_length=150)
@@ -301,7 +469,7 @@ class TechnicalSpecCreate(BaseModel):
     notes: str | None = None
 
 
-class TechnicalSpecUpdate(BaseModel):
+class TechnicalSpecUpdate(StrictModel):
     """Payload for updating technical datasheet."""
 
     manufacturer: str | None = None
@@ -332,11 +500,17 @@ class TechnicalSpecRead(ORMModel):
 # --- Maintenance Types & Plans & Calendar Schemas ---
 
 
-class MaintenanceTypeCreate(BaseModel):
+class MaintenanceTypeCreate(StrictModel):
     """Payload for adding a maintenance type catalog entry."""
 
     code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def _normalize_code(cls, value: object) -> object:
+        """Codes are compared as written: store them trimmed and upper-case (LUBE, not ' lube')."""
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class MaintenanceTypeRead(ORMModel):
@@ -345,9 +519,11 @@ class MaintenanceTypeRead(ORMModel):
     id: int
     code: str
     name: str | None
+    # None: a global type available to every tenant; otherwise the owning company (C-19).
+    company_id: int | None = None
 
 
-class MaintenancePlanCreate(BaseModel):
+class MaintenancePlanCreate(StrictModel):
     """Payload for creating a maintenance plan."""
 
     equipment_id: int
@@ -356,12 +532,14 @@ class MaintenancePlanCreate(BaseModel):
     description: str | None = None
 
 
-class MaintenancePlanUpdate(BaseModel):
+class MaintenancePlanUpdate(StrictModel):
     """Payload for updating a maintenance plan."""
 
     frequency_days: int | None = Field(default=None, gt=0)
     description: str | None = None
     active: bool | None = None
+
+    check_not_null = not_null("active")
 
 
 class MaintenancePlanRead(ORMModel):
@@ -375,17 +553,19 @@ class MaintenancePlanRead(ORMModel):
     active: bool
 
 
-class MaintenanceCalendarCreate(BaseModel):
+class MaintenanceCalendarCreate(StrictModel):
     """Payload to schedule a calendar maintenance occurrence."""
 
     plan_id: int
     scheduled_date: date
 
 
-class MaintenanceCalendarUpdate(BaseModel):
+class MaintenanceCalendarUpdate(StrictModel):
     """Payload to update calendar occurrence state."""
 
     status: CalendarStatus
+
+    check_not_null = not_null("status")
 
 
 class MaintenanceCalendarRead(ORMModel):
@@ -400,7 +580,7 @@ class MaintenanceCalendarRead(ORMModel):
 # --- Work Orders & Activities & Evidences & Signatures Schemas ---
 
 
-class WorkOrderCreate(BaseModel):
+class WorkOrderCreate(StrictModel):
     """Payload to create a new work order."""
 
     equipment_id: int
@@ -413,9 +593,11 @@ class WorkOrderCreate(BaseModel):
     scheduled_date: datetime | None = None
     start_date: datetime | None = None
     completion_date: datetime | None = None
+    # C-28: the preventive occurrence it executes; approving it schedules the next one.
+    calendar_id: int | None = None
 
 
-class WorkOrderUpdate(BaseModel):
+class WorkOrderUpdate(StrictModel):
     """Payload to update work order attributes or transition state."""
 
     technician_id: int | None = None
@@ -427,6 +609,8 @@ class WorkOrderUpdate(BaseModel):
     scheduled_date: datetime | None = None
     start_date: datetime | None = None
     completion_date: datetime | None = None
+
+    check_not_null = not_null("priority", "status")
 
 
 class WorkOrderRead(ORMModel):
@@ -447,19 +631,49 @@ class WorkOrderRead(ORMModel):
     scheduled_date: datetime | None
     start_date: datetime | None
     completion_date: datetime | None
+    closed_by: int | None = None
+    exceptional_close: bool = False
+    calendar_id: int | None = None
 
 
-class ActivityCreate(BaseModel):
+class WorkOrderApprovalRead(WorkOrderRead):
+    """Approved order plus the next preventive occurrence it scheduled, if any (C-28)."""
+
+    next_maintenance: MaintenanceCalendarRead | None = None
+
+
+class WorkOrderRejectRequest(StrictModel):
+    """Rejection of a closure request (C-27): the technician reads the reason."""
+
+    reason: str = Field(min_length=10, max_length=500)
+
+    strip_reason = field_validator("reason", mode="before")(_strip)
+
+
+class WorkOrderReviewRead(ORMModel):
+    """A closure decision kept in the history of a work order (C-27)."""
+
+    id: int
+    order_id: int
+    reviewer_id: int
+    decision: ReviewDecision
+    reason: str | None
+    created_at: datetime
+
+
+class ActivityCreate(StrictModel):
     """Payload to add a checklist activity to a work order."""
 
     description: str = Field(min_length=1)
 
 
-class ActivityUpdate(BaseModel):
+class ActivityUpdate(StrictModel):
     """Payload to update activity state."""
 
     description: str | None = None
     completed: bool | None = None
+
+    check_not_null = not_null("description", "completed")
 
 
 class ActivityRead(ORMModel):
@@ -472,33 +686,41 @@ class ActivityRead(ORMModel):
     date: datetime | None
 
 
-class EvidenceCreate(BaseModel):
-    """Payload for uploading evidence file details."""
-
-    file_path: str = Field(min_length=1)
-    description: str | None = None
-
-
 class EvidenceRead(ORMModel):
-    """Work order evidence response representation."""
+    """
+    Work order evidence (C-15). The photo itself is never in the payload: ``url`` is
+    the authenticated API path that serves it (relative to /api/v1).
+    """
 
     id: int
     order_id: int
     user_id: int
-    file_path: str
+    stage: EvidenceStage
     description: str | None
+    mime: str | None = None
+    size_bytes: int | None = None
+    width: int | None = None
+    height: int | None = None
     uploaded_at: datetime
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def url(self) -> str:
+        return f"/evidences/{self.id}/file"
 
-class SignatureCreate(BaseModel):
-    """Payload to register a digital signature on a work order."""
 
-    type: SignatureType
+class SignatureCreate(StrictModel):
+    """
+    Payload to register a digital signature on a work order. The SUPERVISOR signature
+    only comes from the closure approval (C-27), never from this payload.
+    """
+
+    type: Literal[SignatureType.TECHNICIAN, SignatureType.CLIENT]
     signature: str = Field(min_length=1)
 
 
 class SignatureRead(ORMModel):
-    """Digital signature response representation."""
+    """Digital signature response representation (the selfie is served apart, C-27)."""
 
     id: int
     order_id: int
@@ -506,27 +728,28 @@ class SignatureRead(ORMModel):
     type: SignatureType
     signature: str
     signed_at: datetime
+    has_selfie: bool = False
 
 
 # --- Incidents Schemas ---
 
 
-class IncidentCreate(BaseModel):
+class IncidentCreate(StrictModel):
     """Payload to report an equipment incident."""
 
     equipment_id: int
     urgency: Urgency = Urgency.MEDIUM
     description: str | None = None
-    photo: str | None = None
 
 
-class IncidentUpdate(BaseModel):
+class IncidentUpdate(StrictModel):
     """Payload to modify incident urgency or status."""
 
     urgency: Urgency | None = None
     status: IncidentStatus | None = None
     description: str | None = None
-    photo: str | None = None
+
+    check_not_null = not_null("urgency", "status")
 
 
 class IncidentRead(ORMModel):
@@ -539,32 +762,68 @@ class IncidentRead(ORMModel):
     urgency: Urgency
     status: IncidentStatus
     description: str | None
-    photo: str | None
     reported_at: datetime
+    work_order_id: int | None = None
+
+
+class IncidentConvertRequest(StrictModel):
+    """Optional details of the work order an incident becomes (C-29)."""
+
+    technician_id: int | None = None
+    maintenance_type_id: int | None = None
+
+
+class IncidentConversionRead(BaseModel):
+    """The closed incident and the work order created from it (C-29)."""
+
+    incident: IncidentRead
+    work_order: WorkOrderRead
+
+
+class EquipmentHistoryEvent(BaseModel):
+    """One entry of an equipment timeline (C-12): a work order or an incident."""
+
+    kind: Literal["WORK_ORDER", "INCIDENT"]
+    id: int
+    occurred_at: datetime
+    status: str
+    description: str | None = None
+    # Work order priority or incident urgency.
+    priority: str | None = None
+    activities_total: int = 0
+    activities_completed: int = 0
+    evidence_count: int = 0
 
 
 class EquipmentHistoryRead(BaseModel):
-    """Consolidated history representation for an equipment asset."""
+    """Consolidated history representation for an equipment asset, newest first."""
 
     equipment: EquipmentRead
     spec: TechnicalSpecRead | None = None
     work_orders: list[WorkOrderRead] = []
     incidents: list[IncidentRead] = []
+    timeline: list[EquipmentHistoryEvent] = []
 
 
 # --- Reports & Dashboard Schemas ---
 
 
-class ReportCreate(BaseModel):
+class ReportCreate(StrictModel):
     """Payload to generate a report."""
 
     type: str = Field(default="MAINTENANCE_REPORT", min_length=1, max_length=50)
-    format: str = "PDF"
+    format: Literal["PDF", "XLSX", "CSV"] = "PDF"
     equipment_ids: list[int] | None = None
     start_date: date | None = None
     end_date: date | None = None
     sections: list[str] | None = None
     include_charts: bool = True
+
+    @field_validator("format", mode="before")
+    @classmethod
+    def _uppercase_format(cls, value: object) -> object:
+        """Accept 'pdf'/'xlsx'/'csv' in any case; anything else fails the Literal (422)."""
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class ReportRead(ORMModel):
@@ -577,6 +836,7 @@ class ReportRead(ORMModel):
     format: str | None = "PDF"
     start_date: date | None
     end_date: date | None
+    # Logical name ("/exports/<file>"), not a public URL: download via /reports/{id}/download.
     file_path: str | None
     generated_at: datetime
 
@@ -614,7 +874,8 @@ class ReportSummaryMetrics(BaseModel):
     corrective_count: int = 0
     total_incidents: int = 0
     preventive_compliance_rate: float = 0.0
-    mttr_hours: float = 0.0
+    # Mean repair hours of the selected equipment and period; null without repairs (C-25).
+    mttr_hours: float | None = None
 
 
 class ReportPreviewResponse(BaseModel):
@@ -630,8 +891,32 @@ class ReportPreviewResponse(BaseModel):
 
 
 
+class TopFailingEquipment(BaseModel):
+    """Equipment ranked by incidents in the reliability window."""
+
+    equipment_id: int
+    code: str
+    name: str
+    incidents_count: int
+
+
+class MonthlyTrendPoint(BaseModel):
+    """Completed work orders and scheduled preventive occurrences of one month."""
+
+    month: str = Field(description="YYYY-MM (UTC); the client formats it in the active language.")
+    name: str = Field(description="English month abbreviation, kept for older clients.")
+    Completed: int
+    Scheduled: int
+
+
 class DashboardStats(BaseModel):
-    """Executive KPI metrics for the tenant dashboard."""
+    """
+    Tenant KPIs, aggregated in SQL (C-25).
+
+    Counts describe the current state. Reliability KPIs cover the last
+    ``reliability_window_days`` days and are null when there is no data to compute them
+    (never a placeholder). Definitions: backend/docs/kpis.md.
+    """
 
     total_equipment: int
     active_equipment: int
@@ -644,16 +929,25 @@ class DashboardStats(BaseModel):
     open_incidents: int
     overdue_maintenances: int
     upcoming_maintenances: int = 0
-    preventive_compliance_rate: float = 85.0
-    mttr_hours: float = 4.2
-    top_failing_equipment: list[dict] = []
-    monthly_trends: list[dict] = []
+    reliability_window_days: int = 90
+    preventive_compliance_rate: float | None = Field(
+        default=None, description="Completed / due preventive occurrences in the window, 0..100."
+    )
+    mttr_hours: float | None = Field(default=None, description="Mean repair hours in the window.")
+    mttr_p50_hours: float | None = None
+    mttr_p90_hours: float | None = None
+    mtbf_hours: float | None = Field(default=None, description="Equipment hours minus repair hours, per failure.")
+    availability: float | None = Field(default=None, description="MTBF / (MTBF + MTTR), a 0..1 fraction.")
+    repairs_count: int = 0
+    failures_count: int = 0
+    top_failing_equipment: list[TopFailingEquipment] = []
+    monthly_trends: list[MonthlyTrendPoint] = []
 
 
 # --- Notification Schemas ---
 
 
-class NotificationCreate(BaseModel):
+class NotificationCreate(StrictModel):
     """Payload to create an in-app notification."""
 
     user_id: int
@@ -662,10 +956,12 @@ class NotificationCreate(BaseModel):
     type: str = "INFO"
 
 
-class NotificationUpdate(BaseModel):
+class NotificationUpdate(StrictModel):
     """Payload to mark notification read."""
 
     read: bool = True
+
+    check_not_null = not_null("read")
 
 
 class NotificationRead(ORMModel):
@@ -728,6 +1024,8 @@ class AuditLogRead(ORMModel):
     record_id: int | None
     action: AuditAction | None
     ip: str | None
+    details: str | None = None
+    request_id: str | None = None
     created_at: datetime
 
 
@@ -746,3 +1044,13 @@ class AlertRead(BaseModel):
     equipment_name: str
 
 
+
+
+# --- Health Schemas ---
+
+
+class HealthStatus(BaseModel):
+    """Health probe response."""
+
+    status: str
+    database: str | None = None

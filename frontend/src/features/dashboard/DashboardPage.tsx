@@ -4,6 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { reportsApi, workOrdersApi, equipmentApi, usersApi, incidentsApi } from '../../lib/api/services';
 import { DashboardMetrics, WorkOrder, Equipment, User, Incident } from '../../types/domain';
+import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
+import { usePermissions } from '../../lib/auth/usePermissions';
+import { buildStatusData, buildTrendData } from './dashboardCharts';
+import { formatNumber, formatPercent, enumLabel } from '../../lib/utils/formatters';
+import { ErrorState, Spinner } from '../../components/ui/FeedbackStates';
+import { Modal } from '../../components/ui/Modal';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, PieChart, Pie, Cell
@@ -46,40 +52,28 @@ export const DashboardPage: React.FC = () => {
 
   const [selectedAlert, setSelectedAlert] = useState<{ title: string; desc: string } | null>(null);
 
+  // Real KPIs only (C-05): zeros until the API answers, never invented numbers.
   const [metrics, setMetrics] = useState<DashboardMetrics>({
-    total_equipment: 5,
-    active_equipment: 3,
-    open_work_orders: 2,
-    in_progress_work_orders: 1,
-    completed_work_orders: 1,
-    open_incidents: 2,
-    overdue_maintenances: 1,
+    total_equipment: 0,
+    active_equipment: 0,
+    open_work_orders: 0,
+    in_progress_work_orders: 0,
+    completed_work_orders: 0,
+    open_incidents: 0,
+    overdue_maintenances: 0,
   });
   const [recentOrders, setRecentOrders] = useState<WorkOrder[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [technicians, setTechnicians] = useState<User[]>([]);
-  const [incidents, setIncidents] = useState<Incident[]>([
-    {
-      id: 1,
-      company_id: 1,
-      equipment_id: 1,
-      reporter_id: 1,
-      urgency: 'HIGH',
-      status: 'OPEN',
-      description: 'Sobrecalentamiento en banda transportadora principal.',
-      reported_at: new Date().toISOString(),
-    },
-    {
-      id: 2,
-      company_id: 1,
-      equipment_id: 2,
-      reporter_id: 1,
-      urgency: 'HIGH',
-      status: 'IN_PROGRESS',
-      description: 'Falla intermitente en circuito de control eléctrico.',
-      reported_at: new Date().toISOString(),
-    },
-  ]);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  // Alerts are only counted once incidents arrived (C-23): never a false "0 urgent".
+  const [incidentsState, setIncidentsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const showApiError = useApiErrorToast();
+  const { hasPermission } = usePermissions();
+  const [metricsError, setMetricsError] = useState(false);
+  // KPIs are only rendered once real metrics arrived (zeros are never shown as data).
+  const [metricsLoaded, setMetricsLoaded] = useState(false);
+  const [metricsHidden, setMetricsHidden] = useState(false);
 
   const fetchDashboard = async () => {
     try {
@@ -91,13 +85,26 @@ export const DashboardPage: React.FC = () => {
         incidentsApi.getAll(),
       ]);
 
+      // Empty lists are valid data; failures are shown once (not silently ignored).
+      // The user list is optional: roles without USERS:read get 403 -> empty, no toast.
+      const results = [...(statsRes.status === 'rejected' && isForbidden(statsRes.reason) ? [] : [statsRes]), woRes, eqRes, incRes, ...(techRes.status === 'rejected' && isForbidden(techRes.reason) ? [] : [techRes])];
       if (statsRes.status === 'fulfilled') setMetrics(statsRes.value);
-      if (woRes.status === 'fulfilled' && woRes.value.length > 0) setRecentOrders(woRes.value);
-      if (eqRes.status === 'fulfilled' && eqRes.value.length > 0) setEquipmentList(eqRes.value);
-      if (techRes.status === 'fulfilled' && techRes.value.length > 0) setTechnicians(techRes.value);
-      if (incRes.status === 'fulfilled' && incRes.value.length > 0) setIncidents(incRes.value);
+      // Never present zeros as real KPIs when the metrics could not be loaded.
+      // Roles without REPORTS:read (e.g. OPERATOR) simply do not get KPIs: no error, no toast.
+      const kpisForbidden = statsRes.status === 'rejected' && isForbidden(statsRes.reason);
+      setMetricsHidden(kpisForbidden);
+      setMetricsError(statsRes.status === 'rejected' && !kpisForbidden);
+      setMetricsLoaded(statsRes.status === 'fulfilled');
+      if (woRes.status === 'fulfilled') setRecentOrders(woRes.value);
+      if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
+      if (techRes.status === 'fulfilled') setTechnicians(techRes.value);
+      if (incRes.status === 'fulfilled') setIncidents(incRes.value);
+      setIncidentsState(incRes.status === 'fulfilled' ? 'ready' : 'error');
+      const failure = firstRejection(results);
+      if (failure) showApiError(failure);
     } catch (err) {
-      console.warn('Dashboard load fallback', err);
+      setIncidentsState('error');
+      showApiError(err);
     }
   };
 
@@ -105,27 +112,10 @@ export const DashboardPage: React.FC = () => {
     fetchDashboard();
   }, []);
 
-  const roleName = user?.is_owner
-    ? 'Director General (Propietario)'
-    : user?.roles?.[0]?.name || (user?.is_owner ? 'Propietario' : 'Colaborador');
+  const roleName = user?.is_owner ? t('personnel.owner') : user?.roles?.[0]?.name || t('personnel.member');
 
-  const statusData = [
-    { name: 'Operational', value: metrics.active_equipment || 3, color: '#22C55E' },
-    { name: 'Maintenance', value: metrics.in_progress_work_orders || 1, color: '#F59E0B' },
-    { name: 'Out of Service', value: metrics.open_incidents || 1, color: '#EF4444' },
-  ];
-
-  const trendData =
-    metrics.monthly_trends && metrics.monthly_trends.length > 0
-      ? metrics.monthly_trends
-      : [
-          { name: 'Ene', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Feb', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Mar', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Abr', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'May', Completed: metrics.completed_work_orders || 0, Scheduled: metrics.completed_work_orders || 0 },
-          { name: 'Jun', Completed: metrics.completed_work_orders || 0, Scheduled: (metrics.completed_work_orders || 0) + (metrics.open_work_orders || 0) },
-        ];
+  const statusData = buildStatusData(metrics, t);
+  const trendData = buildTrendData(metrics);
 
   return (
     <div className="space-y-6 font-sans" data-testid="dashboard-page">
@@ -142,19 +132,29 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 bg-primary/10 text-primary border border-primary/20 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm">
             <Shield className="w-3.5 h-3.5" />
-            Rol: {roleName}
+            {t('dashboard.roleLabel', { role: roleName })}
           </span>
         </div>
       </div>
 
       {/* ─── KPI Grid (live metrics from backend) ─── */}
+      {metricsHidden ? null : !metricsLoaded && !metricsError ? (
+        <div data-testid="dashboard-kpi-loading" className="flex justify-center p-8">
+          <Spinner size="lg" />
+        </div>
+      ) : metricsError ? (
+        <div data-testid="dashboard-kpi-error">
+          <ErrorState onRetry={fetchDashboard} />
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* KPI 1: Total Equipment */}
         {(() => {
+          // Share of active equipment (not availability, which comes from the server).
           const uptimeRate =
             metrics.total_equipment > 0
               ? Math.round((metrics.active_equipment / metrics.total_equipment) * 100)
-              : 100;
+              : 0;
           const totalActiveOrders = metrics.open_work_orders + metrics.in_progress_work_orders;
 
           return (
@@ -169,7 +169,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.total_equipment}</div>
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.total_equipment}</div>
                   <div className="flex items-center gap-1 text-success text-[11px] font-semibold">
                     <TrendingUp className="w-3 h-3" />{' '}
                     {t('dashboard.kpi.activeRate', { active: metrics.active_equipment, rate: uptimeRate })}
@@ -177,26 +177,40 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* KPI 2: Active Equipment */}
-              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+              {/* KPI 2: Operational availability, MTBF / (MTBF + MTTR) from the server (C-25) */}
+              <div
+                data-testid="kpi-availability"
+                className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between"
+              >
                 <div className="flex justify-between items-start mb-4">
                   <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
-                    {t('dashboard.kpi.activeEquipment')}
+                    {t('dashboard.kpi.availability')}
                   </span>
                   <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-success">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.active_equipment}</div>
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
+                    {formatPercent(metrics.availability)}
+                  </div>
                   <div className="text-[11px] text-on-surface-variant font-medium">
-                    {t('dashboard.kpi.availabilityRate', { rate: uptimeRate })}
+                    {metrics.availability == null
+                      ? t('dashboard.kpi.noReliabilityData')
+                      : t('dashboard.kpi.reliabilityDetail', {
+                          mtbf: formatNumber(metrics.mtbf_hours),
+                          mttr: formatNumber(metrics.mttr_hours),
+                          days: metrics.reliability_window_days ?? 90,
+                        })}
                   </div>
                 </div>
               </div>
 
-              {/* KPI 3: Pending Maintenance / Overdue */}
-              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+              {/* KPI 3: Overdue preventive maintenance */}
+              <div
+                data-testid="kpi-overdue"
+                className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between"
+              >
                 <div className="flex justify-between items-start mb-4">
                   <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
                     {t('dashboard.kpi.pendingMaintenance')}
@@ -206,8 +220,8 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">
-                    {metrics.overdue_maintenances || metrics.open_incidents}
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
+                    {metrics.overdue_maintenances}
                   </div>
                   <div className="flex items-center gap-1 text-danger text-[11px] font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-danger" />
@@ -227,7 +241,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-on-surface dark:text-white mb-1">
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
                     {totalActiveOrders}
                   </div>
                   <div className="text-[11px] text-on-surface-variant font-medium">
@@ -242,8 +256,11 @@ export const DashboardPage: React.FC = () => {
           );
         })()}
       </div>
+      )}
 
-      {/* ─── Charts Row ─── */}
+      {/* ─── Charts Row (only with real metrics; hidden without REPORTS:read) ─── */}
+      {metricsLoaded && (
+        <>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Line chart — Maintenance Trends */}
         <div className="lg:col-span-2 bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft">
@@ -294,6 +311,8 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* ─── Lower Grid: Alerts + Work Orders Table ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -301,14 +320,29 @@ export const DashboardPage: React.FC = () => {
         <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-semibold text-on-surface dark:text-white">{t('dashboard.criticalAlerts')}</h2>
-            <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-semibold">
-              {metrics.open_incidents} {t('dashboard.urgent')}
+            <span
+              data-testid="urgent-badge"
+              aria-busy={incidentsState === 'loading'}
+              className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums"
+            >
+              {/* Real open incidents (available to every role), never a placeholder metric. */}
+              {incidentsState === 'ready'
+                ? `${incidents.filter((i) => i.status !== 'CLOSED').length} ${t('dashboard.urgent')}`
+                : `— ${t('dashboard.urgent')}`}
             </span>
           </div>
           <div className="space-y-3 flex-1">
-            {incidents.filter((i) => i.status !== 'CLOSED').length === 0 ? (
+            {incidentsState === 'loading' ? (
+              <div className="flex justify-center py-8">
+                <Spinner size="sm" />
+              </div>
+            ) : incidentsState === 'error' ? (
+              <div className="text-center py-8 text-xs text-on-surface-variant" role="status">
+                {t('dashboard.alertsUnavailable')}
+              </div>
+            ) : incidents.filter((i) => i.status !== 'CLOSED').length === 0 ? (
               <div className="text-center py-8 text-xs text-on-surface-variant">
-                No hay alertas críticas pendientes
+                {t('dashboard.noCriticalAlerts')}
               </div>
             ) : (
               incidents
@@ -316,7 +350,7 @@ export const DashboardPage: React.FC = () => {
                 .slice(0, 3)
                 .map((inc) => {
                   const eq = equipmentList.find((e) => e.id === inc.equipment_id);
-                  const titleStr = `Incidencia #${inc.id} — ${eq ? `${eq.name} (${eq.code})` : 'Equipo'}`;
+                  const titleStr = t('dashboard.incidentTitle', { id: inc.id, equipment: eq ? `${eq.name} (${eq.code})` : t('dashboard.unknownEquipment') });
                   return (
                     <div
                       key={inc.id}
@@ -324,7 +358,7 @@ export const DashboardPage: React.FC = () => {
                       onClick={() =>
                         setSelectedAlert({
                           title: titleStr,
-                          desc: inc.description || 'Sin descripción adicional.',
+                          desc: inc.description || t('dashboard.noDescription'),
                         })
                       }
                       className="flex gap-3 p-3 rounded-lg bg-surface-container-low border border-surface-container-high border-l-4 border-l-danger cursor-pointer hover:bg-surface-container-medium hover:shadow-xs transition-all"
@@ -335,10 +369,10 @@ export const DashboardPage: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-on-surface mb-0.5 truncate">
                           {eq ? `[${eq.code}] ` : ''}
-                          {inc.description?.slice(0, 40) || `Incidencia #${inc.id}`}
+                          {inc.description?.slice(0, 40) || t('dashboard.incidentNumber', { id: inc.id })}
                         </div>
                         <div className="text-xs text-on-surface-variant line-clamp-2">
-                          {inc.description || 'Falla mecánica reportada'}
+                          {inc.description || t('dashboard.noDescription')}
                         </div>
                       </div>
                     </div>
@@ -346,12 +380,14 @@ export const DashboardPage: React.FC = () => {
                 })
             )}
           </div>
+          {hasPermission('MAINTENANCE', 'read') && (
           <button
             onClick={() => navigate('/alerts')}
             className="w-full mt-4 py-2 border border-border-light rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-low transition-colors cursor-pointer"
           >
             {t('dashboard.viewAllAlerts')}
           </button>
+          )}
         </div>
 
         {/* Recent Work Orders Table */}
@@ -380,7 +416,7 @@ export const DashboardPage: React.FC = () => {
                 {recentOrders.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-6 text-center text-xs text-on-surface-variant">
-                      No hay órdenes de trabajo recientes
+                      {t('dashboard.noRecentOrders')}
                     </td>
                   </tr>
                 ) : (
@@ -392,18 +428,18 @@ export const DashboardPage: React.FC = () => {
                         <td className="py-4 px-6 font-medium text-primary-dark text-xs">
                           WO-{String(wo.id).padStart(4, '0')}
                         </td>
-                        <td className="py-4 px-6 font-medium">{eq ? eq.name : `Equipo #${wo.equipment_id}`}</td>
+                        <td className="py-4 px-6 font-medium">{eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}</td>
                         <td className="py-4 px-6 text-on-surface-variant">
-                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : 'Sin asignar'}
+                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : t('workOrders.unassigned')}
                         </td>
                         <td className="py-4 px-6">
                           <span className={`px-2 py-1 rounded text-xs font-semibold ${priorityBadge(wo.priority)}`}>
-                            {wo.priority}
+                            {enumLabel(wo.priority)}
                           </span>
                         </td>
                         <td className="py-4 px-6">
                           <span className={`px-2 py-1 rounded text-xs font-semibold ${statusBadge(wo.status)}`}>
-                            {wo.status}
+                            {enumLabel(wo.status)}
                           </span>
                         </td>
                       </tr>
@@ -416,26 +452,24 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {selectedAlert && (
-        <div
-          data-testid="alert-detail-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200"
-        >
-          <div className="bg-white dark:bg-card-dark rounded-xl p-6 max-w-md w-full border border-border-light dark:border-border-dark shadow-xl">
-            <h3 className="text-lg font-bold text-on-surface dark:text-white mb-2">{selectedAlert.title}</h3>
-            <p className="text-sm text-secondary mb-4">{selectedAlert.desc}</p>
-            <div className="flex justify-end gap-3">
-              <button
-                data-testid="alert-modal-close-btn"
-                onClick={() => setSelectedAlert(null)}
-                className="px-4 py-2 bg-surface-container border border-border-light rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={!!selectedAlert}
+        onClose={() => setSelectedAlert(null)}
+        title={selectedAlert?.title}
+        size="sm"
+        dataTestId="alert-detail-modal"
+      >
+        <p className="text-sm text-secondary mb-4">{selectedAlert?.desc}</p>
+        <div className="flex justify-end gap-3">
+          <button
+            data-testid="alert-modal-close-btn"
+            onClick={() => setSelectedAlert(null)}
+            className="px-4 py-2 bg-surface-container border border-border-light rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
+          >
+            {t('common.close')}
+          </button>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

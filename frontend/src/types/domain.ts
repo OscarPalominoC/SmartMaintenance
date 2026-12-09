@@ -6,7 +6,17 @@ export type CalendarStatus = 'PENDING' | 'OVERDUE' | 'COMPLETED';
 export type IncidentStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
 export type Urgency = 'LOW' | 'MEDIUM' | 'HIGH';
 export type SignatureType = 'TECHNICIAN' | 'SUPERVISOR' | 'CLIENT';
-export type AuditAction = 'INSERT' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'LOGOUT';
+export type AuditAction =
+  | 'INSERT'
+  | 'UPDATE'
+  | 'DELETE'
+  | 'LOGIN'
+  | 'LOGOUT'
+  | 'DOWNLOAD'
+  | 'PERMISSION_CHANGE'
+  | 'DEACTIVATE'
+  | 'REACTIVATE'
+  | 'STATUS_CHANGE';
 
 export interface Company {
   id: number;
@@ -32,10 +42,19 @@ export interface User {
   active: boolean;
   last_login: string | null;
   created_at: string;
+  /** Daily alert email on/off (C-14); true when absent. */
+  email_alerts?: boolean;
+  /** Language of the emails the user receives. */
+  language?: 'es' | 'en';
   role_id?: number;
   role_ids?: number[];
   roles?: Role[];
   permissions?: Record<string, { read: boolean; write: boolean; delete: boolean; approve: boolean }>;
+}
+
+export interface UserPreferencesPayload {
+  email_alerts?: boolean;
+  language?: 'es' | 'en';
 }
 
 export interface Role {
@@ -106,6 +125,8 @@ export interface MaintenanceType {
   id: number;
   code: string;
   name: string;
+  /** null: a global type available to every company; otherwise the owning company. */
+  company_id?: number | null;
 }
 
 export interface MaintenancePlan {
@@ -140,6 +161,27 @@ export interface WorkOrder {
   scheduled_date?: string | null;
   start_date?: string | null;
   completion_date?: string | null;
+  /** Reviewer who approved the closure (C-27). */
+  closed_by?: number | null;
+  /** Closed by the owner/admin without a selfie (no camera). */
+  exceptional_close?: boolean;
+  /** Preventive calendar occurrence this order executes (C-28). */
+  calendar_id?: number | null;
+}
+
+/** Approval response: the next preventive occurrence it scheduled, if any (C-28). */
+export interface WorkOrderApproval extends WorkOrder {
+  next_maintenance: CalendarEvent | null;
+}
+
+/** A closure decision kept in the work order history (C-27). */
+export interface WorkOrderReview {
+  id: number;
+  order_id: number;
+  reviewer_id: number;
+  decision: 'APPROVED' | 'REJECTED';
+  reason?: string | null;
+  created_at: string;
 }
 
 export interface WorkOrderActivity {
@@ -150,13 +192,22 @@ export interface WorkOrderActivity {
   date?: string | null;
 }
 
+/** Moment a photo documents (C-15): start or end of the work. */
+export type EvidenceStage = 'BEFORE' | 'AFTER';
+
 export interface WorkOrderEvidence {
   id: number;
   order_id: number;
   user_id: number;
-  file_path: string;
-  description?: string;
+  stage: EvidenceStage;
+  description?: string | null;
+  mime?: string | null;
+  size_bytes?: number | null;
+  width?: number | null;
+  height?: number | null;
   uploaded_at: string;
+  /** API path (relative to /api/v1) that serves the photo to an authenticated user. */
+  url: string;
 }
 
 export interface WorkOrderSignature {
@@ -166,6 +217,8 @@ export interface WorkOrderSignature {
   type: SignatureType;
   signature: string;
   signed_at: string;
+  /** The approval signature carries a selfie, served apart to allowed roles (C-27). */
+  has_selfie?: boolean;
 }
 
 export interface Incident {
@@ -176,8 +229,40 @@ export interface Incident {
   urgency: Urgency;
   status: IncidentStatus;
   description?: string;
-  photo?: string;
   reported_at: string;
+  /** Work order the incident became (C-29); set once, when it is converted. */
+  work_order_id?: number | null;
+}
+
+/** POST /incidents/{id}/convert (C-29): the closed incident and its new work order. */
+export interface IncidentConversion {
+  incident: Incident;
+  work_order: WorkOrder;
+}
+
+export interface IncidentConvertPayload {
+  technician_id?: number | null;
+  maintenance_type_id?: number | null;
+}
+
+/** One entry of an equipment timeline (C-12). */
+export interface EquipmentHistoryEvent {
+  kind: 'WORK_ORDER' | 'INCIDENT';
+  id: number;
+  occurred_at: string;
+  status: string;
+  description?: string | null;
+  /** Work order priority or incident urgency. */
+  priority?: string | null;
+  activities_total: number;
+  activities_completed: number;
+  evidence_count: number;
+}
+
+export interface EquipmentHistoryFilters {
+  date_from?: string;
+  date_to?: string;
+  type?: EquipmentHistoryEvent['kind'];
 }
 
 export interface EquipmentHistory {
@@ -185,6 +270,8 @@ export interface EquipmentHistory {
   spec?: EquipmentSpec;
   work_orders: WorkOrder[];
   incidents: Incident[];
+  /** Work orders and incidents merged, newest first. */
+  timeline: EquipmentHistoryEvent[];
 }
 
 export interface ReportGenerateRequest {
@@ -226,7 +313,8 @@ export interface ReportSummaryMetrics {
   corrective_count: number;
   total_incidents: number;
   preventive_compliance_rate: number;
-  mttr_hours: number;
+  /** Null when the selection has no repairs (C-25). */
+  mttr_hours: number | null;
 }
 
 export interface ReportPreviewData {
@@ -272,6 +360,7 @@ export interface ReportItem {
   generated_at: string;
 }
 
+/** Tenant KPIs aggregated in SQL (C-25). Reliability KPIs are null without data. */
 export interface DashboardMetrics {
   total_equipment: number;
   active_equipment: number;
@@ -284,8 +373,18 @@ export interface DashboardMetrics {
   open_incidents: number;
   overdue_maintenances: number;
   upcoming_maintenances?: number;
-  preventive_compliance_rate?: number;
-  mttr_hours?: number;
+  /** Days covered by compliance, MTTR, MTBF and availability. */
+  reliability_window_days?: number;
+  /** Completed / due preventive occurrences, 0..100. */
+  preventive_compliance_rate?: number | null;
+  mttr_hours?: number | null;
+  mttr_p50_hours?: number | null;
+  mttr_p90_hours?: number | null;
+  mtbf_hours?: number | null;
+  /** MTBF / (MTBF + MTTR), a 0..1 fraction. */
+  availability?: number | null;
+  repairs_count?: number;
+  failures_count?: number;
   top_failing_equipment?: Array<{
     equipment_id: number;
     code: string;
@@ -293,6 +392,8 @@ export interface DashboardMetrics {
     incidents_count: number;
   }>;
   monthly_trends?: Array<{
+    /** YYYY-MM (UTC); formatted with formatMonth. */
+    month: string;
     name: string;
     Completed: number;
     Scheduled: number;
@@ -335,11 +436,15 @@ export interface GlobalSearchResult {
 
 export interface AuditLog {
   id: number;
-  user_id: number;
-  table_name: string;
-  record_id: number;
-  action: AuditAction;
-  ip: string;
+  user_id: number | null;
+  table_name: string | null;
+  record_id: number | null;
+  action: AuditAction | null;
+  ip: string | null;
+  /** Context of the action, e.g. "OPEN -> ASSIGNED" (C-08). */
+  details?: string | null;
+  /** X-Request-ID of the request that produced the entry (C-10). */
+  request_id?: string | null;
   created_at: string;
 }
 
@@ -359,3 +464,242 @@ export interface AuthTokens {
   token_type: string;
 }
 
+/** POST /users/me/password: other sessions end; this device gets a fresh pair (C-04). */
+export interface PasswordChangeResult {
+  message: string;
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+}
+
+// --- Request payloads (C-09) ---
+// Mirror of the backend *Create/*Update DTOs in schemas.py. The API rejects any
+// field that is not listed here (extra="forbid" -> 422), so keep both in sync.
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface CompanyCreatePayload {
+  name: string;
+  nit?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+export interface RegisterPayload {
+  company: CompanyCreatePayload;
+  first_name: string;
+  last_name?: string | null;
+  email: string;
+  password: string;
+}
+
+export interface CompanyUpdatePayload {
+  name?: string;
+  nit?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logo?: string | null;
+  active?: boolean;
+}
+
+export interface UserCreatePayload {
+  first_name: string;
+  last_name?: string | null;
+  email: string;
+  password: string;
+  phone?: string | null;
+  role_id?: number | null;
+  role_ids?: number[] | null;
+}
+
+/** Fields backed by NOT NULL columns are never null in *UpdatePayload types: omit them instead (422 otherwise). */
+export interface UserUpdatePayload {
+  first_name?: string;
+  last_name?: string | null;
+  phone?: string | null;
+  /** Omit to leave unchanged; null is rejected. */
+  active?: boolean;
+  role_id?: number | null;
+  role_ids?: number[] | null;
+}
+
+export interface PasswordChangePayload {
+  current_password: string;
+  new_password: string;
+}
+
+export interface RoleCreatePayload {
+  code: string;
+  name: string;
+  description?: string | null;
+  /** Granted in the same transaction as the role (C-23); omit for an empty role. */
+  permission_ids?: number[];
+}
+
+export interface RoleUpdatePayload {
+  name?: string;
+  description?: string | null;
+  active?: boolean;
+}
+
+export interface CategoryCreatePayload {
+  code: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface CategoryUpdatePayload {
+  name?: string;
+  description?: string | null;
+}
+
+export interface EquipmentCreatePayload {
+  category_id?: number | null;
+  code: string;
+  name: string;
+  brand?: string | null;
+  model?: string | null;
+  serial_number?: string | null;
+  location?: string | null;
+  acquisition_date?: string | null;
+  status?: EquipmentStatus;
+  criticality?: Criticality;
+}
+
+export type EquipmentUpdatePayload = Partial<Omit<EquipmentCreatePayload, 'code'>>;
+
+export interface TechnicalSpecPayload {
+  manufacturer?: string | null;
+  power?: string | null;
+  voltage?: string | null;
+  current?: string | null;
+  capacity?: string | null;
+  weight?: string | null;
+  manual_url?: string | null;
+  notes?: string | null;
+}
+
+export interface MaintenanceTypeCreatePayload {
+  code: string;
+  name: string;
+}
+
+export interface MaintenancePlanCreatePayload {
+  equipment_id: number;
+  maintenance_type_id: number;
+  frequency_days: number;
+  description?: string | null;
+}
+
+export interface MaintenancePlanUpdatePayload {
+  frequency_days?: number | null;
+  description?: string | null;
+  active?: boolean;
+}
+
+export interface CalendarEventCreatePayload {
+  plan_id: number;
+  scheduled_date: string;
+}
+
+export interface WorkOrderCreatePayload {
+  equipment_id: number;
+  maintenance_type_id?: number | null;
+  technician_id?: number | null;
+  priority?: Priority;
+  description?: string | null;
+  notes?: string | null;
+  estimated_hours?: number | null;
+  scheduled_date?: string | null;
+  start_date?: string | null;
+  completion_date?: string | null;
+  /** Preventive occurrence it executes; approving the order schedules the next one (C-28). */
+  calendar_id?: number | null;
+}
+
+export interface WorkOrderUpdatePayload {
+  technician_id?: number | null;
+  priority?: Priority;
+  status?: WorkOrderStatus;
+  description?: string | null;
+  notes?: string | null;
+  estimated_hours?: number | null;
+  scheduled_date?: string | null;
+  start_date?: string | null;
+  completion_date?: string | null;
+}
+
+export interface ActivityUpdatePayload {
+  description?: string;
+  completed?: boolean;
+}
+
+export interface SignatureCreatePayload {
+  /** SUPERVISOR signatures only come from the closure approval (C-27). */
+  type: Exclude<SignatureType, 'SUPERVISOR'>;
+  signature: string;
+}
+
+export interface IncidentCreatePayload {
+  equipment_id: number;
+  urgency?: Urgency;
+  description?: string | null;
+}
+
+export interface IncidentUpdatePayload {
+  urgency?: Urgency;
+  status?: IncidentStatus;
+  description?: string | null;
+}
+
+/** One invalid field of a 422 (never the submitted value). Mirrors `ValidationIssue`. */
+export interface ValidationIssue {
+  loc: (string | number)[];
+  msg: string;
+  type: string;
+}
+
+/**
+ * RFC 7807 body of every API error (C-10; `ProblemDetail` in the OpenAPI contract, C-11).
+ * `detail` is a readable text, or the field list of a 422 (also in `errors`).
+ */
+export interface ProblemDetail {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string | ValidationIssue[] | null;
+  instance?: string | null;
+  request_id?: string | null;
+  errors?: ValidationIssue[] | null;
+}
+
+// --- Pagination (C-24) ---
+
+/** Position of a page in a listing (`meta` of the envelope). */
+export interface PageMeta {
+  page: number;
+  size: number;
+  total: number;
+  pages: number;
+}
+
+/** Relative links between pages; `prev`/`next` are null at the ends. */
+export interface PageLinks {
+  self: string;
+  first: string;
+  last: string;
+  prev: string | null;
+  next: string | null;
+}
+
+/** Envelope of GET /equipment, /work-orders, /incidents, /audit and /reports: at most 100 items. */
+export interface Paginated<T> {
+  data: T[];
+  meta: PageMeta;
+  links: PageLinks;
+}

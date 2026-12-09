@@ -1,17 +1,21 @@
 """Equipment business operations and technical datasheet use cases."""
 
 from collections.abc import Sequence
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pagination import PageParams
 from app.models import Equipment, TechnicalSpec, User
 from app.repositories.categories import CategoryRepository
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.technical_specs import TechnicalSpecRepository
 from app.schemas import (
     EquipmentCreate,
+    EquipmentHistoryEvent,
     EquipmentHistoryRead,
     EquipmentRead,
     EquipmentUpdate,
@@ -79,17 +83,9 @@ class EquipmentService:
         )
         return entity
 
-    async def list(self, actor: User) -> Sequence[Equipment]:
-        """
-        List equipment owned by actor's company.
-
-        Args:
-            actor: Requesting user entity.
-
-        Returns:
-            Sequence of Equipment entities.
-        """
-        return await self.equipment.list_by_company(actor.company_id)
+    async def page(self, actor: User, params: PageParams) -> tuple[Sequence[Equipment], int]:
+        """One page of the tenant's records, newest first, and their total (C-24)."""
+        return await self.equipment.page_by_company(actor.company_id, params.offset, params.size)
 
     async def get(self, equipment_id: int, actor: User) -> Equipment:
         """
@@ -200,34 +196,91 @@ class EquipmentService:
         return await self.specs.refresh(spec)
 
     async def get_history(
-        self, equipment_id: int, actor: User
+        self,
+        equipment_id: int,
+        actor: User,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        kind: Literal["WORK_ORDER", "INCIDENT"] | None = None,
     ) -> EquipmentHistoryRead:
         """
-        Get complete historical interventions and status records for an equipment asset.
+        Timeline of an equipment's work orders and incidents, newest first (C-12).
 
         Args:
-            equipment_id: Equipment identifier.
+            equipment_id: Equipment identifier (404 when it belongs to another company).
             actor: Requesting user entity.
+            date_from: First day included (UTC).
+            date_to: Last day included (UTC).
+            kind: Only work orders or only incidents.
 
         Returns:
-            EquipmentHistoryRead schema with consolidated work orders and incidents.
+            EquipmentHistoryRead with the plain lists and the merged timeline.
         """
+        if date_from and date_to and date_from > date_to:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "date_from must not be after date_to"
+            )
         equipment = await self.get(equipment_id, actor)
         spec = await self.specs.by_equipment_id(equipment_id)
-        
+
         from app.repositories.incidents import IncidentRepository
         from app.repositories.work_orders import WorkOrderRepository
-        
-        all_orders = await WorkOrderRepository(self.session).list_by_company(actor.company_id)
-        all_incidents = await IncidentRepository(self.session).list_by_company(actor.company_id)
-        
-        eq_orders = [o for o in all_orders if o.equipment_id == equipment_id]
-        eq_incidents = [i for i in all_incidents if i.equipment_id == equipment_id]
-        
+
+        since = datetime.combine(date_from, time.min, UTC) if date_from else None
+        until = datetime.combine(date_to + timedelta(days=1), time.min, UTC) if date_to else None
+        orders_repo = WorkOrderRepository(self.session)
+        orders = (
+            await orders_repo.list_for_equipment(actor.company_id, equipment_id, since, until)
+            if kind != "INCIDENT"
+            else []
+        )
+        incidents = (
+            await IncidentRepository(self.session).list_for_equipment(
+                actor.company_id, equipment_id, since, until
+            )
+            if kind != "WORK_ORDER"
+            else []
+        )
+        order_ids = [o.id for o in orders]
+        activities = await orders_repo.activity_counts(order_ids)
+        evidences = await orders_repo.evidence_counts(order_ids)
+
+        timeline = [
+            EquipmentHistoryEvent(
+                kind="WORK_ORDER",
+                id=o.id,
+                occurred_at=o.created_at,
+                status=o.status.value,
+                description=o.description,
+                priority=o.priority.value if o.priority else None,
+                activities_total=activities.get(o.id, (0, 0))[0],
+                activities_completed=activities.get(o.id, (0, 0))[1],
+                evidence_count=evidences.get(o.id, 0),
+            )
+            for o in orders
+        ] + [
+            EquipmentHistoryEvent(
+                kind="INCIDENT",
+                id=i.id,
+                occurred_at=i.reported_at,
+                status=i.status.value,
+                description=i.description,
+                priority=i.urgency.value if i.urgency else None,
+            )
+            for i in incidents
+        ]
+        timeline.sort(key=lambda e: (_as_utc(e.occurred_at), e.id), reverse=True)
+
         return EquipmentHistoryRead(
             equipment=EquipmentRead.model_validate(equipment),
             spec=TechnicalSpecRead.model_validate(spec) if spec else None,
-            work_orders=[WorkOrderRead.model_validate(o) for o in eq_orders],
-            incidents=[IncidentRead.model_validate(i) for i in eq_incidents],
+            work_orders=[WorkOrderRead.model_validate(o) for o in orders],
+            incidents=[IncidentRead.model_validate(i) for i in incidents],
+            timeline=timeline,
         )
 
+
+
+def _as_utc(moment: datetime) -> datetime:
+    """SQLite returns naive datetimes (stored as UTC); PostgreSQL returns aware ones."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)

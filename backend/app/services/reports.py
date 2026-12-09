@@ -1,58 +1,58 @@
 """Reporting and executive dashboard KPIs service use cases with professional maintenance report generation."""
 
-import os
+import asyncio
 import csv
-import io
-import tempfile
-from datetime import date, datetime, timezone
+import os
+import re
 from collections.abc import Sequence
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+from uuid import uuid4
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_
+import openpyxl
 from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
 from fpdf import FPDF
-from PIL import Image, ImageDraw, ImageFont
-import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.styles import Font, PatternFill
+from PIL import Image, ImageDraw
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
+from app.core.pagination import PageParams
 from app.enums import (
-    CalendarStatus,
-    Criticality,
+    AuditAction,
     EquipmentStatus,
-    IncidentStatus,
-    Priority,
-    SignatureType,
     WorkOrderStatus,
 )
 from app.models import (
-    AuditLog,
-    Company,
     DigitalSignature,
-    Equipment,
     Evidence,
-    Incident,
-    MaintenanceCalendar,
-    MaintenancePlan,
-    MaintenanceType,
     Report,
     User,
-    WorkOrder,
     WorkOrderActivity,
 )
+from app.repositories.audit import AuditRepository
 from app.repositories.companies import CompanyRepository
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.incidents import IncidentRepository
+from app.repositories.kpis import KpiRepository
 from app.repositories.maintenance import MaintenanceCalendarRepository
 from app.repositories.reports import ReportRepository
+from app.repositories.roles import RoleRepository
 from app.repositories.work_orders import WorkOrderRepository
 from app.schemas import (
     DashboardStats,
     EquipmentReportSummaryItem,
+    MonthlyTrendPoint,
     ReportCreate,
     ReportPreviewResponse,
     ReportSummaryMetrics,
+    TopFailingEquipment,
 )
+
+# Reliability KPIs (MTTR, MTBF, availability, compliance) cover this many days (C-25).
+RELIABILITY_WINDOW_DAYS = 90
 
 
 class SmartMaintenancePDF(FPDF):
@@ -85,13 +85,25 @@ class SmartMaintenancePDF(FPDF):
         self.line(10, self.get_y(), 200, self.get_y())
         self.set_font("helvetica", "", 8)
         self.set_text_color(148, 163, 184)
-        now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+        now_str = datetime.now(UTC).strftime("%d/%m/%Y %H:%M")
         self.cell(100, 8, f"Generado: {now_str}  |  Documento Confidencial", align="L")
         self.cell(90, 8, f"Página {self.page_no()} / {{nb}}", align="R")
 
 
-def _create_bar_chart(title: str, labels: list[str], values: list[float], colors: list[tuple[int, int, int]]) -> str:
-    """Helper to generate a clean chart image using Pillow and return temp file path."""
+def _hours_text(hours: float | None) -> str:
+    """'4.5 h', or 'N/D' when there is no data (never a placeholder number, C-25)."""
+    return "N/D" if hours is None else f"{hours} h"
+
+
+def _today() -> date:
+    """Today in UTC: the server and the stored dates use UTC."""
+    return datetime.now(UTC).date()
+
+
+def _create_bar_chart(
+    title: str, labels: list[str], values: list[float], colors: list[tuple[int, int, int]]
+) -> Image.Image:
+    """Render a clean bar chart in memory with Pillow (embedded directly by fpdf2, no temp files)."""
     img_w, img_h = 600, 300
     img = Image.new("RGB", (img_w, img_h), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
@@ -104,9 +116,7 @@ def _create_bar_chart(title: str, labels: list[str], values: list[float], colors
 
     if not labels or not values or sum(values) == 0:
         draw.text((200, 140), "Sin datos registrados en el período", fill=(148, 163, 184))
-        tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-        img.save(tmp.name, "PNG")
-        return tmp.name
+        return img
 
     max_val = max(values) if max(values) > 0 else 1
     chart_x = 40
@@ -140,9 +150,40 @@ def _create_bar_chart(title: str, labels: list[str], values: list[float], colors
         short_lbl = label[:12] + ".." if len(label) > 13 else label
         draw.text((bx + bar_w / 2 - len(short_lbl) * 3, chart_y + chart_h + 8), short_lbl, fill=(71, 85, 105))
 
-    tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-    img.save(tmp.name, "PNG")
-    return tmp.name
+    return img
+
+
+def _exports_dir() -> Path:
+    """Return the configured exports directory (EXPORTS_DIR), creating it if needed."""
+    exports_dir = get_settings().exports_dir
+    exports_dir.mkdir(parents=True, exist_ok=True)
+    return exports_dir
+
+
+_EXPORT_EXTENSIONS = {"PDF": "pdf", "XLSX": "xlsx", "CSV": "csv"}
+
+
+AUDIT_PACKAGE = "AUDIT_PACKAGE"
+
+
+def _export_filename(company_id: int, report_format: str) -> str:
+    """
+    Build a server-generated export file name.
+
+    Never derived from client input (anti path-traversal). The company id and a
+    random token make it unique, so a file left on the volume by a previous
+    database (restarted ids) can never be served for a new report. It does not
+    need the report id, so the file can be rendered before the row exists.
+    """
+    ext = _EXPORT_EXTENSIONS[report_format]
+    return f"report_{company_id}_{uuid4().hex}.{ext}"
+
+
+def _download_name(report_id: int, report_type: str | None, report_format: str) -> str:
+    """User-facing file name: readable, without the on-disk tenant id or token."""
+    slug = re.sub(r"[^a-z0-9]+", "_", (report_type or "report").lower()).strip("_") or "report"
+    ext = _EXPORT_EXTENSIONS[report_format]
+    return f"report_{report_id}_{slug[:40]}.{ext}"
 
 
 def _to_date(dt: datetime | date | None) -> date | None:
@@ -165,6 +206,7 @@ class ReportService:
         self.work_orders = WorkOrderRepository(session)
         self.incidents = IncidentRepository(session)
         self.calendar = MaintenanceCalendarRepository(session)
+        self.kpis = KpiRepository(session)
 
     async def _build_report_dataset(self, payload: ReportCreate, actor: User) -> dict:
         """Fetch and aggregate all operational data for selected equipment and period."""
@@ -216,8 +258,9 @@ class ReportService:
         all_users = (await self.session.scalars(users_stmt)).all()
         user_map = {u.id: u for u in all_users}
 
-        types_stmt = select(MaintenanceType)
-        all_types = (await self.session.scalars(types_stmt)).all()
+        from app.repositories.maintenance import MaintenanceTypeRepository
+
+        all_types = await MaintenanceTypeRepository(self.session).list_visible(actor.company_id)
         type_map = {t.id: t.name for t in all_types}
 
         order_ids = [o.id for o in matched_orders]
@@ -248,9 +291,15 @@ class ReportService:
             p_end = payload.end_date
             matched_incidents = [i for i in matched_incidents if _to_date(i.reported_at) and _to_date(i.reported_at) <= p_end]
 
-        # 6. Audit Trail for company
-        audit_stmt = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(30)
-        recent_audits = (await self.session.scalars(audit_stmt)).all()
+        # 6. Audit Trail for company (tenant-scoped: never other companies' actions)
+        # Same rule as GET /audit: reports must not be a side door to the audit trail.
+        # Audit rows only go into AUDIT_PACKAGE reports, and only for the owner or an
+        # ADMIN: other reports are readable by every REPORTS:read role (C-07).
+        recent_audits = (
+            await AuditRepository(self.session).list_logs(actor.company_id, limit=30)
+            if payload.type == AUDIT_PACKAGE and await RoleRepository(self.session).can_view_audit(actor)
+            else []
+        )
 
         # 7. Calculate Aggregations & KPIs
         active_eq = [e for e in selected_equipment if e.status == EquipmentStatus.ACTIVE]
@@ -260,19 +309,25 @@ class ReportService:
         completed_wo = [o for o in matched_orders if o.status == WorkOrderStatus.COMPLETED]
         in_progress_wo = [o for o in matched_orders if o.status == WorkOrderStatus.IN_PROGRESS]
         open_wo = [o for o in matched_orders if o.status in {WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED, WorkOrderStatus.IN_REVIEW}]
-        overdue_wo = [o for o in matched_orders if o.status != WorkOrderStatus.COMPLETED and _to_date(o.scheduled_date) and _to_date(o.scheduled_date) < date.today()]
+        overdue_wo = [o for o in matched_orders if o.status != WorkOrderStatus.COMPLETED and _to_date(o.scheduled_date) and _to_date(o.scheduled_date) < _today()]
 
         preventive_orders = [o for o in matched_orders if o.maintenance_type_id and "prev" in type_map.get(o.maintenance_type_id, "").lower() or (o.description and "prev" in o.description.lower())]
         corrective_orders = [o for o in matched_orders if o not in preventive_orders]
 
-        # MTTR (Mean Time to Repair in hours)
-        durations = []
-        for o in completed_wo:
-            if o.start_date and o.completion_date:
-                durations.append((o.completion_date - o.start_date).total_seconds() / 3600.0)
-            elif o.estimated_hours:
-                durations.append(float(o.estimated_hours))
-        mttr = round(sum(durations) / len(durations), 1) if durations else 2.5
+        # MTTR in SQL with the dashboard's repair definition (C-25): no invented fallback.
+        def _period_bound(day: date | None, end: bool) -> datetime | None:
+            if day is None:
+                return None
+            moment = datetime.combine(day, time.max if end else time.min)
+            return moment.replace(tzinfo=UTC)
+
+        repairs = await self.kpis.repair_stats(
+            actor.company_id,
+            since=_period_bound(payload.start_date, end=False),
+            until=_period_bound(payload.end_date, end=True),
+            equipment_ids=eq_ids,
+        )
+        mttr = round(repairs.mean_hours, 1) if repairs.mean_hours is not None else None
 
         # Compliance rate
         total_planned = len(matched_orders)
@@ -293,7 +348,7 @@ class ReportService:
             eq_orders = [o for o in matched_orders if o.equipment_id == eq.id]
             completed_eq_orders = [o for o in eq_orders if o.completion_date]
             last_maint = max((o.completion_date for o in completed_eq_orders), default=None)
-            scheduled_eq_orders = [o for o in eq_orders if o.scheduled_date and _to_date(o.scheduled_date) >= date.today()]
+            scheduled_eq_orders = [o for o in eq_orders if o.scheduled_date and _to_date(o.scheduled_date) >= _today()]
             next_maint = min((o.scheduled_date for o in scheduled_eq_orders), default=None)
 
             eq_summary_items.append(
@@ -384,7 +439,7 @@ class ReportService:
                 "evidences": [
                     {
                         "id": e.id,
-                        "file_path": e.file_path,
+                        "stage": e.stage.value if e.stage else "",
                         "description": e.description or "Evidencia adjunta",
                         "uploaded_at": e.uploaded_at.strftime("%d/%m/%Y %H:%M") if e.uploaded_at else "",
                     }
@@ -448,7 +503,7 @@ class ReportService:
             "company": company_data,
             "period": {
                 "start_date": payload.start_date.strftime("%d/%m/%Y") if payload.start_date else "Histórico completo",
-                "end_date": payload.end_date.strftime("%d/%m/%Y") if payload.end_date else date.today().strftime("%d/%m/%Y"),
+                "end_date": payload.end_date.strftime("%d/%m/%Y") if payload.end_date else _today().strftime("%d/%m/%Y"),
             },
             "generated_by": f"{actor.first_name} {actor.last_name or ''}".strip(),
             "selected_equipment_count": len(selected_equipment),
@@ -485,26 +540,56 @@ class ReportService:
             start_date=payload.start_date,
             end_date=payload.end_date,
         )
-        await self.reports.add(report)
-        await self.reports.save()
-        report = await self.reports.refresh(report)
+        # 1) Render first, with no open write transaction (the row does not exist
+        #    yet), so a slow PDF never holds a database lock.
+        filename = _export_filename(actor.company_id, payload.format)
+        final_path = _exports_dir() / filename
+        render = asyncio.ensure_future(
+            # CPU-bound and synchronous: keep it off the event loop.
+            asyncio.to_thread(self._write_report_file, final_path, report, actor, dataset, payload)
+        )
+        try:
+            await asyncio.shield(render)
+        except asyncio.CancelledError:
+            # Client disconnected: the thread cannot be stopped, so delete its file
+            # as soon as it finishes instead of leaving an orphan in the volume.
+            render.add_done_callback(lambda _: final_path.unlink(missing_ok=True))
+            raise
 
-        ext = payload.format.lower()
-        filename = f"report_{report.id}_{payload.type.lower()}.{ext}"
-        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "exports"))
-        os.makedirs(base_dir, exist_ok=True)
-        file_path = os.path.join(base_dir, filename)
-
-        if payload.format == "PDF":
-            self._generate_pdf_report(file_path, report, actor, dataset, payload)
-        elif payload.format == "XLSX":
-            self._generate_xlsx_report(file_path, report, actor, dataset)
-        elif payload.format == "CSV":
-            self._generate_csv_report(file_path, report, actor, dataset)
-
+        # 2) Short transaction: the row only becomes visible with its file in place.
         report.file_path = f"/exports/{filename}"
-        await self.reports.save()
-        return report
+        try:
+            await self.reports.add(report)
+            await self.reports.save()
+        except Exception:
+            # The commit definitely failed: no row points to the file.
+            final_path.unlink(missing_ok=True)
+            await self.session.rollback()
+            raise
+        # CancelledError is deliberately not handled here: the COMMIT may already
+        # have succeeded, and deleting the file would leave a row that always 410s.
+        return await self.reports.refresh(report)
+
+    def _write_report_file(
+        self, final_path: Path, report: Report, actor: User, dataset: dict, payload: ReportCreate
+    ) -> None:
+        """
+        Render the report into a temporary file and atomically move it into place.
+
+        Concurrent downloads never read a half-written file; a failed render
+        leaves no partial file behind.
+        """
+        tmp_path = final_path.with_name(f".{final_path.name}.{uuid4().hex}.tmp")
+        try:
+            if payload.format == "PDF":
+                self._generate_pdf_report(str(tmp_path), report, actor, dataset, payload)
+            elif payload.format == "XLSX":
+                self._generate_xlsx_report(str(tmp_path), report, actor, dataset)
+            else:
+                self._generate_csv_report(str(tmp_path), report, actor, dataset)
+            os.replace(tmp_path, final_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
     def _generate_pdf_report(
         self, file_path: str, report: Report, actor: User, dataset: dict, payload: ReportCreate
@@ -547,7 +632,7 @@ class ReportService:
         pdf.cell(60, 5, f"Equipos evaluados: {dataset['selected_equipment_count']} unidades", align="R", ln=True)
 
         pdf.set_x(15)
-        pdf.cell(120, 5, f"Fecha de emisión: {datetime.now().strftime('%d/%m/%Y %H:%M')}", ln=False)
+        pdf.cell(120, 5, f"Fecha de emisión: {datetime.now(UTC).strftime('%d/%m/%Y %H:%M')}", ln=False)
         pdf.cell(60, 5, f"Contacto: {dataset['company']['phone']} | {dataset['company']['email']}", align="R", ln=True)
 
         pdf.ln(12)
@@ -572,7 +657,7 @@ class ReportService:
                 ("En Progreso", str(metrics.in_progress_work_orders), (254, 249, 195)),
                 ("Incidencias", str(metrics.total_incidents), (254, 242, 242)),
                 ("Cumplimiento Prev.", f"{metrics.preventive_compliance_rate}%", (239, 246, 255)),
-                ("MTTR Promedio", f"{metrics.mttr_hours} h", (248, 250, 252)),
+                ("MTTR Promedio", _hours_text(metrics.mttr_hours), (248, 250, 252)),
             ]
 
             card_w = 36
@@ -655,7 +740,7 @@ class ReportService:
 
             # Generate Chart 1: Mantenimientos por Tipo
             type_data = dataset["trend_charts"]["by_type"]
-            chart1_path = _create_bar_chart(
+            chart1 = _create_bar_chart(
                 "Mantenimientos por Tipo",
                 [t["label"] for t in type_data],
                 [float(t["value"]) for t in type_data],
@@ -664,7 +749,7 @@ class ReportService:
 
             # Generate Chart 2: Intervenciones por Equipo
             interv_data = dataset["trend_charts"]["interventions_by_equipment"]
-            chart2_path = _create_bar_chart(
+            chart2 = _create_bar_chart(
                 "Intervenciones por Equipo",
                 [t["label"] for t in interv_data],
                 [float(t["value"]) for t in interv_data],
@@ -672,17 +757,9 @@ class ReportService:
             )
 
             y_pos = pdf.get_y()
-            pdf.image(chart1_path, x=10, y=y_pos, w=92, h=46)
-            pdf.image(chart2_path, x=108, y=y_pos, w=92, h=46)
+            pdf.image(chart1, x=10, y=y_pos, w=92, h=46)
+            pdf.image(chart2, x=108, y=y_pos, w=92, h=46)
             pdf.set_y(y_pos + 50)
-
-            # Clean up temp files
-            for p in [chart1_path, chart2_path]:
-                if os.path.exists(p):
-                    try:
-                        os.remove(p)
-                    except Exception:
-                        pass
 
             pdf.ln(4)
 
@@ -779,7 +856,8 @@ class ReportService:
                     pdf.cell(190, 5, f"OT #{o['id']} ({o['equipment_code']}): {ev['description']} - Subido: {ev['uploaded_at']}", ln=True)
                     pdf.set_font("helvetica", "", 7.5)
                     pdf.set_text_color(100, 116, 139)
-                    pdf.cell(190, 4, f"Ruta de archivo: {ev['file_path']}", ln=True)
+                    stage_label = {"BEFORE": "Inicio", "AFTER": "Fin"}.get(ev["stage"], ev["stage"])
+                    pdf.cell(190, 4, f"Evidencia #{ev['id']} - Etapa: {stage_label}", ln=True)
                     pdf.ln(2)
 
         # --- SECCIÓN 6: TRAZABILIDAD Y AUDITORÍA ---
@@ -849,7 +927,7 @@ class ReportService:
             ("Mantenimientos Correctivos", metrics.corrective_count),
             ("Incidencias Reportadas", metrics.total_incidents),
             ("Tasa Cumplimiento Preventivo (%)", f"{metrics.preventive_compliance_rate}%"),
-            ("Tiempo Promedio Reparación (MTTR)", f"{metrics.mttr_hours} h"),
+            ("Tiempo Promedio Reparación (MTTR)", _hours_text(metrics.mttr_hours)),
         ]
         for label, val in kpis:
             ws1.append([label, val])
@@ -934,130 +1012,123 @@ class ReportService:
                     o["technician"]["name"], o["scheduled_date"], o["completion_date"], o["description"]
                 ])
 
-    async def download_report(self, report_id: int, actor: User) -> FileResponse:
+    async def download_report(
+        self, report_id: int, actor: User, ip: str | None = None
+    ) -> FileResponse:
         report = await self.reports.get(report_id)
-        if not report or report.company_id != actor.company_id:
+        if (
+            not report
+            or report.company_id != actor.company_id
+            or (report.type == AUDIT_PACKAGE and not await RoleRepository(self.session).can_view_audit(actor))
+        ):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Report not found",
             )
 
-        filename = os.path.basename(report.file_path)
-        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "exports"))
-        file_path = os.path.join(base_dir, filename)
-
-        if not os.path.exists(file_path):
-            os.makedirs(base_dir, exist_ok=True)
-            payload = ReportCreate(
-                type=report.type or "MAINTENANCE_REPORT",
-                format=report.format or "PDF",
-                start_date=report.start_date,
-                end_date=report.end_date,
+        report_format = (report.format or "PDF").strip().upper()
+        if report_format not in _EXPORT_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Unsupported report format"
             )
-            dataset = await self._build_report_dataset(payload, actor)
-            if report.format == "PDF":
-                self._generate_pdf_report(file_path, report, actor, dataset, payload)
-            elif report.format == "XLSX":
-                self._generate_xlsx_report(file_path, report, actor, dataset)
-            elif report.format == "CSV":
-                self._generate_csv_report(file_path, report, actor, dataset)
+        exports_dir = _exports_dir().resolve()
+        filename = os.path.basename(report.file_path or "")
+        target = (exports_dir / filename).resolve() if filename else None
+        if target is not None and target.parent != exports_dir:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+        if target is None or not target.is_file():
+            # Rebuilding would lose the original filters, sections and author, so the
+            # same id would serve a different document. Ask for a new report instead.
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="The report file is no longer available. Generate the report again.",
+            )
 
         media_type = "application/pdf"
-        if report.format == "XLSX":
+        if report_format == "XLSX":
             media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        elif report.format == "CSV":
+        elif report_format == "CSV":
             media_type = "text/csv"
 
+        # Audited once every check passed and the file is about to be served (rule 8, C-08);
+        # failed checks (404/409/410) leave no entry.
+        from app.services.audit import AuditService
+
+        await AuditService(self.session).record(
+            actor, "reportes", report.id, AuditAction.DOWNLOAD, ip=ip,
+            details=f"{report.type} {report_format}",
+        )
+        await self.session.commit()
         return FileResponse(
-            path=file_path,
-            filename=filename,
+            path=target,
+            filename=_download_name(report.id, report.type, report_format),
             media_type=media_type,
         )
 
-    async def list_reports(self, actor: User) -> Sequence[Report]:
-        return await self.reports.list_by_company(actor.company_id)
+    async def page_reports(self, actor: User, params: PageParams) -> tuple[Sequence[Report], int]:
+        """
+        One page of the tenant's reports, newest first, and their total (C-24).
+
+        AUDIT_PACKAGE reports are filtered in the query (not after it), so a role that
+        cannot see them gets full pages and a total that does not count them.
+        """
+        hide_audit = not await RoleRepository(self.session).can_view_audit(actor)
+        conditions = [Report.type != AUDIT_PACKAGE] if hide_audit else []
+        return await self.reports.page_by_company(actor.company_id, params.offset, params.size, *conditions)
 
     async def get_dashboard_stats(self, actor: User) -> DashboardStats:
-        all_equipment = await self.equipment.list_by_company(actor.company_id)
-        active_eq = [e for e in all_equipment if e.status == EquipmentStatus.ACTIVE]
-        maint_eq = [e for e in all_equipment if e.status == EquipmentStatus.MAINTENANCE]
-        out_of_service_eq = [e for e in all_equipment if e.status == EquipmentStatus.OUT_OF_SERVICE]
+        """
+        Tenant KPIs, every figure aggregated in SQL (C-25).
 
-        orders = await self.work_orders.list_by_company(actor.company_id)
-        open_orders = [o for o in orders if o.status in {WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED}]
-        in_prog_orders = [o for o in orders if o.status == WorkOrderStatus.IN_PROGRESS]
-        comp_orders = [o for o in orders if o.status == WorkOrderStatus.COMPLETED]
-
-        all_incidents = await self.incidents.list_by_company(actor.company_id)
-        open_inc = [i for i in all_incidents if i.status in {IncidentStatus.OPEN, IncidentStatus.IN_PROGRESS}]
-
-        cal_items = await self.calendar.list_by_company(actor.company_id)
-        overdue_cal = [c for c in cal_items if c.status == CalendarStatus.OVERDUE]
-        upcoming_cal = [c for c in cal_items if c.status == CalendarStatus.PENDING]
-        completed_cal = [c for c in cal_items if c.status == CalendarStatus.COMPLETED]
-
-        total_cal = len(cal_items)
-        compliance_rate = (len(completed_cal) / total_cal * 100.0) if total_cal > 0 else 88.5
-
-        durations = []
-        for o in comp_orders:
-            if o.start_date and o.completion_date:
-                durations.append((o.completion_date - o.start_date).total_seconds() / 3600.0)
-        mttr = round(sum(durations) / len(durations), 1) if durations else 3.8
-
-        eq_incident_count: dict[int, int] = {}
-        for inc in all_incidents:
-            eq_incident_count[inc.equipment_id] = eq_incident_count.get(inc.equipment_id, 0) + 1
-
-        top_failing = []
-        for eq in all_equipment:
-            if eq.id in eq_incident_count:
-                top_failing.append({
-                    "equipment_id": eq.id,
-                    "code": eq.code,
-                    "name": eq.name,
-                    "incidents_count": eq_incident_count[eq.id],
-                })
-        top_failing.sort(key=lambda x: x["incidents_count"], reverse=True)
-
-        # Dynamic monthly trends for the past 6 months
+        Reliability KPIs cover the last RELIABILITY_WINDOW_DAYS days and stay null without
+        data (no placeholder numbers). Definitions: backend/docs/kpis.md.
+        """
         import calendar
-        now = datetime.now(timezone.utc)
-        monthly_trends = []
-        for i in range(5, -1, -1):
-            month_num = (now.month - i - 1) % 12 + 1
-            year_num = now.year + (now.month - i - 1) // 12
-            month_abbr = calendar.month_abbr[month_num]
 
-            comp_in_month = sum(
-                1 for o in comp_orders
-                if (o.completion_date and o.completion_date.year == year_num and o.completion_date.month == month_num)
-                or (o.created_at and o.created_at.year == year_num and o.created_at.month == month_num)
-            )
-            sched_in_month = sum(
-                1 for c in cal_items
-                if c.scheduled_date and c.scheduled_date.year == year_num and c.scheduled_date.month == month_num
-            )
-            monthly_trends.append({
-                "name": month_abbr,
-                "Completed": comp_in_month,
-                "Scheduled": max(sched_in_month, comp_in_month),
-            })
+        company_id = actor.company_id
+        now = datetime.now(UTC)
+        today = now.date()
+        kpis = self.kpis
+        equipment = await kpis.equipment_by_status(company_id)
+        orders = await kpis.work_orders_by_status(company_id)
+        cal = await kpis.calendar_counts(company_id, today, RELIABILITY_WINDOW_DAYS)
+        rel = await kpis.reliability(company_id, now, RELIABILITY_WINDOW_DAYS)
+        top = await kpis.top_failing_equipment(company_id, now - timedelta(days=RELIABILITY_WINDOW_DAYS))
+        trend = await kpis.monthly_trend(company_id, today, months=6)
 
+        def rounded(value: float | None, digits: int = 1) -> float | None:
+            return None if value is None else round(value, digits)
+
+        active = equipment.get(EquipmentStatus.ACTIVE.value, 0)
         return DashboardStats(
-            total_equipment=len(all_equipment),
-            active_equipment=len(active_eq),
-            operational_equipment=len(active_eq),
-            out_of_service_equipment=len(out_of_service_eq),
-            in_maintenance_equipment=len(maint_eq),
-            open_work_orders=len(open_orders),
-            in_progress_work_orders=len(in_prog_orders),
-            completed_work_orders=len(comp_orders),
-            open_incidents=len(open_inc),
-            overdue_maintenances=len(overdue_cal),
-            upcoming_maintenances=len(upcoming_cal),
-            preventive_compliance_rate=round(compliance_rate, 1),
-            mttr_hours=mttr,
-            top_failing_equipment=top_failing[:5],
-            monthly_trends=monthly_trends,
+            total_equipment=sum(equipment.values()),
+            active_equipment=active,
+            operational_equipment=active,
+            out_of_service_equipment=equipment.get(EquipmentStatus.OUT_OF_SERVICE.value, 0),
+            in_maintenance_equipment=equipment.get(EquipmentStatus.MAINTENANCE.value, 0),
+            open_work_orders=orders.get(WorkOrderStatus.OPEN.value, 0) + orders.get(WorkOrderStatus.ASSIGNED.value, 0),
+            in_progress_work_orders=orders.get(WorkOrderStatus.IN_PROGRESS.value, 0),
+            completed_work_orders=orders.get(WorkOrderStatus.COMPLETED.value, 0),
+            open_incidents=await kpis.open_incidents(company_id),
+            overdue_maintenances=cal.overdue,
+            upcoming_maintenances=cal.upcoming,
+            reliability_window_days=RELIABILITY_WINDOW_DAYS,
+            preventive_compliance_rate=cal.compliance_rate,
+            mttr_hours=rounded(rel.repairs.mean_hours),
+            mttr_p50_hours=rounded(rel.repairs.p50_hours),
+            mttr_p90_hours=rounded(rel.repairs.p90_hours),
+            mtbf_hours=rounded(rel.mtbf_hours),
+            availability=rounded(rel.availability, 4),
+            repairs_count=rel.repairs.count,
+            failures_count=rel.failures,
+            top_failing_equipment=[TopFailingEquipment.model_validate(item) for item in top],
+            monthly_trends=[
+                MonthlyTrendPoint(
+                    month=point.month,
+                    name=calendar.month_abbr[int(point.month[5:])],
+                    Completed=point.completed,
+                    Scheduled=point.scheduled,
+                )
+                for point in trend
+            ],
         )

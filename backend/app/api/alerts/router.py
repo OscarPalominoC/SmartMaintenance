@@ -2,16 +2,16 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import AlertRead
 from app.services.alerts import AlertService
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
 
-@router.get("", response_model=list[AlertRead])
+@router.get("", response_model=list[AlertRead], dependencies=[Depends(require_permission("MAINTENANCE", "read"))])
 async def list_alerts(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[AlertRead]:

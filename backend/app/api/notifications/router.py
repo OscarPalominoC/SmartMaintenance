@@ -1,10 +1,11 @@
 """Notification API routes."""
 
 from collections.abc import Sequence
+
 from fastapi import APIRouter, status
 
 from app.core.dependencies import CurrentUser, SessionDep
-from app.schemas import NotificationRead, NotificationUpdate
+from app.schemas import NotificationRead
 from app.services.notifications import NotificationService
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])

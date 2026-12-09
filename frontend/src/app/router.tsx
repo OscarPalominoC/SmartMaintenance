@@ -1,5 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from './providers/AuthProvider';
 import { usePermissions, PermissionAction } from '../lib/auth/usePermissions';
 import { AppLayout } from '../components/layout/AppLayout';
@@ -9,8 +10,11 @@ import { Forbidden403Page } from '../components/common/Forbidden403Page';
 // Features / Pages
 import { LandingPage } from '../features/landing/LandingPage';
 import { LoginPage, RegisterPage } from '../features/auth/AuthPages';
+import { PrivacyPage } from '../features/legal/PrivacyPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { EquipmentPage } from '../features/equipment/EquipmentPage';
+import { EquipmentHistoryPage } from '../features/equipment/EquipmentHistoryPage';
+import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordRecoveryPages';
 import { WorkOrdersPage } from '../features/maintenance/WorkOrdersPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { IncidentsPage } from '../features/incidents/IncidentsPage';
@@ -28,17 +32,21 @@ interface ProtectedRouteProps {
   module?: string;
   action?: PermissionAction;
   ownerOnly?: boolean;
+  /** Owner or ADMIN role (mirrors require_owner_or_admin on the server). */
+  ownerOrAdmin?: boolean;
 }
 
 // Protected Route Wrapper with RBAC & 403 Forbidden Screen
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   module,
   action = 'read',
   ownerOnly = false,
+  ownerOrAdmin = false,
 }) => {
-  const { isAuthenticated, isLoading } = useAuth();
-  const { hasPermission, isOwner } = usePermissions();
+  const { isAuthenticated, isLoading, sessionError, sessionExpired, retrySession, logout } = useAuth();
+  const { hasPermission, isOwner, canViewAudit } = usePermissions();
+  const { t } = useTranslation();
 
   if (isLoading) {
     return (
@@ -48,12 +56,38 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     );
   }
 
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+  if (!isAuthenticated && sessionError) {
+    // Token kept after a transient failure: offer a retry instead of a forced sign-in.
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 dark:bg-slate-900 p-6 text-center">
+        <p className="text-sm text-on-surface" role="alert">{t('auth.session.unavailable')}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => retrySession()}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-primary-container hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {t('auth.session.retry')}
+          </button>
+          {/* Escape hatch when the check keeps failing (e.g. a persistent 5xx). */}
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-on-surface border border-border-light hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {t('auth.session.signOut')}
+          </button>
+        </div>
+      </div>
+    );
   }
 
-  // Owner only route protection
-  if (ownerOnly && !isOwner) {
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace state={sessionExpired ? { notice: 'sessionExpired' } : undefined} />;
+  }
+
+  // Owner only route protection (and owner-or-admin)
+  if ((ownerOnly && !isOwner) || (ownerOrAdmin && !canViewAudit)) {
     return (
       <AppLayout>
         <Forbidden403Page />
@@ -113,6 +147,17 @@ export const AppRouter: React.FC = () => {
           </PublicRoute>
         }
       />
+      <Route
+        path="/forgot-password"
+        element={
+          <PublicRoute>
+            <ForgotPasswordPage />
+          </PublicRoute>
+        }
+      />
+      {/* Not a PublicRoute: a signed-in user who opens a link must still be able to use it. */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
 
       {/* Protected SaaS App Routes */}
       <Route
@@ -128,6 +173,14 @@ export const AppRouter: React.FC = () => {
         element={
           <ProtectedRoute module="EQUIPMENT" action="read">
             <EquipmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/equipment/:id/history"
+        element={
+          <ProtectedRoute module="EQUIPMENT" action="read">
+            <EquipmentHistoryPage />
           </ProtectedRoute>
         }
       />
@@ -174,7 +227,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/alerts"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute module="MAINTENANCE" action="read">
             <AlertsPage />
           </ProtectedRoute>
         }
@@ -190,7 +243,7 @@ export const AppRouter: React.FC = () => {
       <Route
         path="/audit"
         element={
-          <ProtectedRoute ownerOnly={true}>
+          <ProtectedRoute ownerOrAdmin={true}>
             <AuditPage />
           </ProtectedRoute>
         }

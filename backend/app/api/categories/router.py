@@ -2,16 +2,16 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import CategoryCreate, CategoryRead, CategoryUpdate
 from app.services.categories import CategoryService
 
 router = APIRouter(prefix="/categories", tags=["Categories"])
 
 
-@router.post("", response_model=CategoryRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=CategoryRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def create_category(
     payload: CategoryCreate, actor: CurrentUser, session: SessionDep
 ) -> CategoryRead:
@@ -29,7 +29,7 @@ async def create_category(
     return await CategoryService(session).create(payload, actor)
 
 
-@router.get("", response_model=list[CategoryRead])
+@router.get("", response_model=list[CategoryRead], dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def list_categories(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[CategoryRead]:
@@ -46,7 +46,7 @@ async def list_categories(
     return await CategoryService(session).list(actor)
 
 
-@router.get("/{category_id}", response_model=CategoryRead)
+@router.get("/{category_id}", response_model=CategoryRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_category(
     category_id: int, actor: CurrentUser, session: SessionDep
 ) -> CategoryRead:
@@ -64,7 +64,7 @@ async def get_category(
     return await CategoryService(session).get(category_id, actor)
 
 
-@router.patch("/{category_id}", response_model=CategoryRead)
+@router.patch("/{category_id}", response_model=CategoryRead, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def update_category(
     category_id: int,
     payload: CategoryUpdate,
@@ -86,7 +86,7 @@ async def update_category(
     return await CategoryService(session).update(category_id, payload, actor)
 
 
-@router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_permission("EQUIPMENT", "delete"))])
 async def delete_category(
     category_id: int, actor: CurrentUser, session: SessionDep
 ) -> None:

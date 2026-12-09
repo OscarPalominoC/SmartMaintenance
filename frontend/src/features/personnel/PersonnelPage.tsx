@@ -1,17 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { usersApi, rolesApi, permissionsApi } from '../../lib/api/services';
-import { User, Role, Permission, PermissionModule } from '../../types/domain';
+import { User, Role, Permission, PermissionModule, UserCreatePayload, UserUpdatePayload } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDate } from '../../lib/utils/formatters';
 import { Users, Plus, Shield, Check, X, ShieldAlert, Key, Eye, Edit } from 'lucide-react';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { PermissionMatrixModal } from '../roles/components/PermissionMatrixModal';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+
+/** Example role code: a technical identifier, the same in every language. */
+const ROLE_CODE_EXAMPLE = 'TECH_SPECIALIST';
 
 export const PersonnelPage: React.FC = () => {
   const { canWrite, isOwner } = usePermissions();
@@ -48,119 +55,45 @@ export const PersonnelPage: React.FC = () => {
     description: '',
   });
 
+  const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
   const { success, error: toastError } = useToast();
+  // One load error per tab (C-23): a failed request never hides the other tab's data.
+  const [usersError, setUsersError] = useState(false);
+  const [rolesError, setRolesError] = useState(false);
+  const showApiError = useApiErrorToast();
 
-  const loadData = async () => {
+  // No invented users/roles/permissions (C-05): real data or an error with retry.
+  const loadData = useCallback(async () => {
     setIsLoading(true);
-    try {
-      const [uRes, rRes, mRes, pRes] = await Promise.allSettled([
-        usersApi.getAll(),
-        rolesApi.getAll(),
-        permissionsApi.getModules(),
-        permissionsApi.getAll(),
-      ]);
-
-      if (uRes.status === 'fulfilled') {
-        setUsers(uRes.value);
-      } else {
-        setUsers([
-          {
-            id: 1,
-            company_id: 1,
-            role_id: 1,
-            first_name: 'Carlos',
-            last_name: 'Gómez',
-            email: 'carlos.gomez@indmetal.com',
-            phone: '+573001234567',
-            is_owner: true,
-            active: true,
-            last_login: '2026-08-16T18:30:00',
-            created_at: '2026-08-01T10:00:00',
-          },
-          {
-            id: 2,
-            company_id: 1,
-            role_id: 3,
-            first_name: 'Andrés',
-            last_name: 'Martínez',
-            email: 'andres.martinez@indmetal.com',
-            phone: '+573123456789',
-            is_owner: false,
-            active: true,
-            last_login: null,
-            created_at: '2026-08-16T19:00:00',
-          },
-        ]);
-      }
-
-      if (rRes.status === 'fulfilled') {
-        setRoles(rRes.value);
-      } else {
-        setRoles([
-          { id: 1, company_id: 1, code: 'OWNER', name: 'Propietario / Director General', description: 'Control administrativo y gerencial total', system: true, active: true },
-          { id: 2, company_id: 1, code: 'ADMIN', name: 'Administrador de Sistema', description: 'Gestión de configuración y usuarios', system: true, active: true },
-          { id: 3, company_id: 1, code: 'WORKSHOP_MANAGER', name: 'Jefe de Taller / Mantenimiento', description: 'Planificación, asignación y supervisión de mantenimiento', system: true, active: true },
-          { id: 4, company_id: 1, code: 'SUPERVISOR', name: 'Supervisor de Planta', description: 'Monitoreo operativo e incidencias', system: true, active: true },
-          { id: 5, company_id: 1, code: 'FIELD_TECHNICIAN', name: 'Técnico / Operario de Mantenimiento', description: 'Ejecución de órdenes de trabajo y reporte de campo', system: true, active: true },
-          { id: 6, company_id: 1, code: 'OPERATOR', name: 'Operario de Maquinaria', description: 'Operación de equipos y reporte de incidencias', system: true, active: true },
-          { id: 7, company_id: 1, code: 'EXTERNAL_CLIENT', name: 'Cliente Externo / Auditor', description: 'Visualización de estado y reportes', system: true, active: true },
-        ]);
-      }
-
-      if (mRes.status === 'fulfilled' && mRes.value.length > 0) {
-        setModules(mRes.value);
-      } else {
-        setModules([
-          { id: 1, code: 'USERS', name: 'Gestión de Usuarios y Personal' },
-          { id: 2, code: 'ROLES', name: 'Gestión de Roles y Permisos' },
-          { id: 3, code: 'EQUIPMENT', name: 'Inventario y Fichas Técnicas' },
-          { id: 4, code: 'MAINTENANCE', name: 'Planes y Calendario Preventivo' },
-          { id: 5, code: 'WORK_ORDERS', name: 'Órdenes de Trabajo y Evidencias' },
-          { id: 6, code: 'REPORTS', name: 'Métricas, KPIs y Reportes' },
-          { id: 7, code: 'INCIDENTS', name: 'Gestión de Incidentes y Fallas' },
-          { id: 8, code: 'SIGNATURES', name: 'Firmas Digitales de Aprobación' },
-        ]);
-      }
-
-      if (pRes.status === 'fulfilled' && pRes.value.length > 0) {
-        setPermissions(pRes.value);
-      } else {
-        const fallbackPerms: Permission[] = [];
-        const mods = [
-          { id: 1, code: 'USERS' },
-          { id: 2, code: 'ROLES' },
-          { id: 3, code: 'EQUIPMENT' },
-          { id: 4, code: 'MAINTENANCE' },
-          { id: 5, code: 'WORK_ORDERS' },
-          { id: 6, code: 'REPORTS' },
-          { id: 7, code: 'INCIDENTS' },
-          { id: 8, code: 'SIGNATURES' },
-        ];
-        let pId = 1;
-        mods.forEach((m) => {
-          ['READ', 'WRITE', 'DELETE', 'APPROVE'].forEach((act) => {
-            fallbackPerms.push({
-              id: pId++,
-              module_id: m.id,
-              code: `${m.code}_${act}`,
-              name: `${act} en ${m.code}`,
-            });
-          });
-        });
-        setPermissions(fallbackPerms);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    setUsersError(false);
+    setRolesError(false);
+    const [uRes, rRes, mRes, pRes] = await Promise.allSettled([
+      usersApi.getAll(),
+      rolesApi.getAll(),
+      permissionsApi.getModules(),
+      permissionsApi.getAll(),
+    ]);
+    if (uRes.status === 'fulfilled') setUsers(uRes.value);
+    else setUsersError(true);
+    if (rRes.status === 'fulfilled') setRoles(rRes.value);
+    else setRolesError(true);
+    if (mRes.status === 'fulfilled') setModules(mRes.value);
+    if (pRes.status === 'fulfilled') setPermissions(pRes.value);
+    const failure = firstRejection([uRes, rRes, mRes, pRes]);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
-  const handleCreateUser = async (e: React.FormEvent) => {
+  const handleCreateUser = guard(async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
+    const payload: UserCreatePayload = {
       first_name: userForm.first_name,
       last_name: userForm.last_name,
       email: userForm.email,
@@ -169,52 +102,26 @@ export const PersonnelPage: React.FC = () => {
       role_id: userForm.role_id ? Number(userForm.role_id) : undefined,
     };
     try {
-      const u = await usersApi.create(payload as any);
+      const u = await usersApi.create(payload);
       setUsers([...users, u]);
       setIsUserModalOpen(false);
-      success('Usuario colaborador registrado exitosamente', '👤 Creado');
-    } catch {
-      setUsers([
-        ...users,
-        {
-          id: Date.now(),
-          company_id: 1,
-          ...payload,
-          is_owner: false,
-          active: true,
-          last_login: null,
-          created_at: new Date().toISOString(),
-        },
-      ]);
-      setIsUserModalOpen(false);
-      success('Usuario registrado localmente');
+      success(t('personnel.toast.created'));
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
 
-  const handleCreateRole = async (e: React.FormEvent) => {
+  const handleCreateRole = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const r = await rolesApi.create(roleForm);
       setRoles([...roles, r]);
       setIsRoleModalOpen(false);
-      success('Rol creado exitosamente', '🛡️ Rol');
-    } catch {
-      setRoles([
-        ...roles,
-        {
-          id: Date.now(),
-          company_id: 1,
-          code: roleForm.code.toUpperCase(),
-          name: roleForm.name,
-          description: roleForm.description,
-          system: false,
-          active: true,
-        },
-      ]);
-      setIsRoleModalOpen(false);
-      success('Rol creado localmente');
+      success(t('personnel.toast.roleCreated'));
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
 
   const handleViewUser = (u: User) => {
     setUserModalMode('view');
@@ -244,7 +151,7 @@ export const PersonnelPage: React.FC = () => {
     setIsUserModalOpen(true);
   };
 
-  const handleToggleUserActive = async (u: User) => {
+  const handleToggleUserActive = rowGuard.guard((u) => u.id, async (u: User) => {
     const newActive = !u.active;
     try {
       if (!newActive) {
@@ -253,37 +160,39 @@ export const PersonnelPage: React.FC = () => {
         await usersApi.update(u.id, { active: true });
       }
       setUsers(users.map((usr) => usr.id === u.id ? { ...usr, active: newActive } : usr));
-      success(newActive ? 'Colaborador habilitado' : 'Colaborador inhabilitado — ya no podrá iniciar sesión', '👤');
-    } catch {
-      setUsers(users.map((usr) => usr.id === u.id ? { ...usr, active: newActive } : usr));
-      success(newActive ? 'Habilitado localmente' : 'Inhabilitado localmente');
+      success(newActive ? t('personnel.toast.enabled') : t('personnel.toast.disabled'));
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
 
-  const handleUpdateUser = async (e: React.FormEvent) => {
+  const handleUpdateUser = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
-    const payload = {
+    const payload: UserUpdatePayload = {
       first_name: userForm.first_name,
       last_name: userForm.last_name,
       phone: userForm.phone,
       role_id: userForm.role_id ? Number(userForm.role_id) : undefined,
     };
     try {
-      const updated = await usersApi.update(selectedUser.id, payload as any);
+      const updated = await usersApi.update(selectedUser.id, payload);
       setUsers(users.map((usr) => usr.id === selectedUser.id ? updated : usr));
-      success('Colaborador actualizado exitosamente', '✅');
-    } catch {
-      setUsers(users.map((usr) => usr.id === selectedUser.id ? { ...usr, ...payload } : usr));
-      success('Actualizado localmente');
+      success(t('personnel.toast.updated'));
+      setIsUserModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open with the user's input
     }
-    setIsUserModalOpen(false);
-  };
+  });
 
   const handleOpenPermissions = (role: Role) => {
     setSelectedRole(role);
     setIsPermModalOpen(true);
   };
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const userDirty = useDirty(userForm, isUserModalOpen && userModalMode !== 'view');
+  const roleDirty = useDirty(roleForm, isRoleModalOpen);
 
   return (
     <div className="space-y-6">
@@ -292,10 +201,10 @@ export const PersonnelPage: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Users className="w-5 h-5 text-brand-500" />
-            Personal, Roles y Matriz de Permisos
+            {t('personnel.pageTitle')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Control de usuarios corporativos, roles de sistema y permisos modulares (RBAC)
+            {t('personnel.pageSubtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -312,7 +221,7 @@ export const PersonnelPage: React.FC = () => {
                 }}
                 leftIcon={<Plus className="w-4 h-4" />}
               >
-                Nuevo Colaborador
+                {t('personnel.newMember')}
               </Button>
             )
           ) : (
@@ -322,7 +231,7 @@ export const PersonnelPage: React.FC = () => {
                 onClick={() => setIsRoleModalOpen(true)}
                 leftIcon={<Plus className="w-4 h-4" />}
               >
-                Nuevo Rol
+                {t('personnel.newRole')}
               </Button>
             )
           )}
@@ -337,7 +246,7 @@ export const PersonnelPage: React.FC = () => {
             activeTab === 'users' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-400'
           }`}
         >
-          Directorio de Usuarios ({users.length})
+          {t('personnel.tabs.usersCount', { count: users.length })}
         </button>
         {isOwner && (
           <button
@@ -346,7 +255,7 @@ export const PersonnelPage: React.FC = () => {
               activeTab === 'roles' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-400'
             }`}
           >
-            Roles y Accesos ({roles.length})
+            {t('personnel.tabs.rolesCount', { count: roles.length })}
           </button>
         )}
       </div>
@@ -356,6 +265,8 @@ export const PersonnelPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : (activeTab === 'users' ? usersError : rolesError) ? (
+        <ErrorState onRetry={loadData} />
       ) : activeTab === 'users' ? (
         <Card>
           <div className="overflow-x-auto">
@@ -363,13 +274,13 @@ export const PersonnelPage: React.FC = () => {
               <thead className="bg-slate-50 dark:bg-slate-850/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Nombre / Apellido</th>
-                  <th className="py-3 px-4">Correo Corporativo</th>
-                  <th className="py-3 px-4">Rol Asignado</th>
-                  <th className="py-3 px-4">Teléfono</th>
-                  <th className="py-3 px-4">Tipo de Cuenta</th>
-                  <th className="py-3 px-4">Último Ingreso</th>
-                  <th className="py-3 px-4">Estado</th>
-                  <th className="py-3 px-4 text-right">Acciones</th>
+                  <th className="py-3 px-4">{t('personnel.table.email')}</th>
+                  <th className="py-3 px-4">{t('personnel.table.role')}</th>
+                  <th className="py-3 px-4">{t('personnel.table.phone')}</th>
+                  <th className="py-3 px-4">{t('personnel.table.accountType')}</th>
+                  <th className="py-3 px-4">{t('personnel.table.lastLogin')}</th>
+                  <th className="py-3 px-4">{t('personnel.table.status')}</th>
+                  <th className="py-3 px-4 text-right">{t('personnel.table.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -385,21 +296,21 @@ export const PersonnelPage: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300 border border-brand-200">
-                          {userRole ? userRole.name : (u.is_owner ? 'Super Admin' : 'Colaborador')}
+                          {userRole ? userRole.name : (u.is_owner ? t('personnel.owner') : t('personnel.member'))}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{u.phone || '—'}</td>
                       <td className="py-3 px-4">
                         {u.is_owner ? (
-                          <Badge variant="purple">Propietario / Owner</Badge>
+                          <Badge variant="purple">{t('personnel.owner')}</Badge>
                         ) : (
-                          <Badge variant="info">Colaborador</Badge>
+                          <Badge variant="info">{t('personnel.member')}</Badge>
                         )}
                       </td>
                       <td className="py-3 px-4 text-slate-500">{formatDate(u.last_login)}</td>
                       <td className="py-3 px-4">
                         <Badge status={u.active ? 'ACTIVE' : 'OUT_OF_SERVICE'}>
-                          {u.active ? 'Activo' : 'Inactivo'}
+                          {u.active ? t('personnel.active') : t('personnel.inactive')}
                         </Badge>
                       </td>
                       <td className="py-3 px-4 text-right">
@@ -408,7 +319,7 @@ export const PersonnelPage: React.FC = () => {
                             onClick={() => handleViewUser(u)}
                             data-testid="user-view-btn"
                             className="p-1 text-slate-400 hover:text-brand-500 transition-colors cursor-pointer"
-                            title="Ver detalles"
+                            title={t('common.viewDetails')}
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -416,15 +327,16 @@ export const PersonnelPage: React.FC = () => {
                             onClick={() => handleEditUser(u)}
                             data-testid="user-edit-btn"
                             className="p-1 text-slate-400 hover:text-brand-500 transition-colors cursor-pointer"
-                            title="Editar"
+                            title={t('common.edit')}
                           >
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleToggleUserActive(u)}
+                              disabled={rowGuard.isBusy(u.id)}
                             data-testid="user-deactivate-btn"
                             className={`p-1 text-slate-400 transition-colors cursor-pointer ${u.active ? 'hover:text-red-500' : 'hover:text-green-500'}`}
-                            title={u.active ? 'Inhabilitar colaborador' : 'Habilitar colaborador'}
+                            title={u.active ? t('personnel.disable') : t('personnel.enable')}
                           >
                             {u.active ? <X className="w-4 h-4" /> : <Check className="w-4 h-4" />}
                           </button>
@@ -446,10 +358,10 @@ export const PersonnelPage: React.FC = () => {
                   <span className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">
                     {r.code}
                   </span>
-                  {r.system && <Badge variant="warning">Sistema</Badge>}
+                  {r.system && <Badge variant="warning">{t('personnel.systemRole')}</Badge>}
                 </div>
                 <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">{r.name}</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 min-h-[32px]">{r.description || 'Sin descripción'}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 min-h-[32px]">{r.description || t('dashboard.noDescription')}</p>
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
                   <Button
                     variant="secondary"
@@ -457,7 +369,7 @@ export const PersonnelPage: React.FC = () => {
                     onClick={() => handleOpenPermissions(r)}
                     leftIcon={<Shield className="w-3.5 h-3.5 text-brand-500" />}
                   >
-                    Permisos
+                    {t('personnel.permissions')}
                   </Button>
                 </div>
               </CardContent>
@@ -469,6 +381,7 @@ export const PersonnelPage: React.FC = () => {
       {/* Modal Crear Usuario */}
       <Modal
         isOpen={isUserModalOpen}
+        dirty={userDirty}
         onClose={() => setIsUserModalOpen(false)}
         dataTestId={
           userModalMode === 'view'
@@ -479,10 +392,10 @@ export const PersonnelPage: React.FC = () => {
         }
         title={
           userModalMode === 'view'
-            ? 'Detalles del Colaborador'
+            ? t('personnel.modal.view')
             : userModalMode === 'edit'
-            ? 'Editar Colaborador'
-            : 'Registrar Nuevo Colaborador'
+            ? t('personnel.modal.edit')
+            : t('personnel.modal.create')
         }
       >
         {userModalMode === 'view' && selectedUser ? (
@@ -500,36 +413,36 @@ export const PersonnelPage: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs border-t border-slate-200 dark:border-slate-700 pt-3">
               <div>
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Rol Asignado</span>
+                <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.role')}</span>
                 <span className="text-slate-700 dark:text-slate-300 font-semibold">
-                  {roles.find((r) => r.id === selectedUser.role_id || (selectedUser.role_ids && selectedUser.role_ids.includes(r.id)))?.name || 'Super Admin'}
+                  {roles.find((r) => r.id === selectedUser.role_id || (selectedUser.role_ids && selectedUser.role_ids.includes(r.id)))?.name || (selectedUser.is_owner ? t('personnel.owner') : t('personnel.member'))}
                 </span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Teléfono</span>
+                <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.phone')}</span>
                 <span className="text-slate-700 dark:text-slate-300">{selectedUser.phone || '—'}</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Tipo</span>
-                <span className="text-slate-700 dark:text-slate-300">{selectedUser.is_owner ? 'Propietario' : 'Colaborador'}</span>
+                <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.accountType')}</span>
+                <span className="text-slate-700 dark:text-slate-300">{selectedUser.is_owner ? t('personnel.owner') : t('personnel.member')}</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Estado</span>
+                <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.status')}</span>
                 <Badge status={selectedUser.active ? 'ACTIVE' : 'OUT_OF_SERVICE'}>
-                  {selectedUser.active ? 'Activo' : 'Inactivo'}
+                  {selectedUser.active ? t('personnel.active') : t('personnel.inactive')}
                 </Badge>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Último Ingreso</span>
+                <span className="block text-[10px] uppercase font-bold text-slate-400">{t('personnel.table.lastLogin')}</span>
                 <span className="text-slate-700 dark:text-slate-300">{formatDate(selectedUser.last_login)}</span>
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-3">
               <Button variant="secondary" onClick={() => setIsUserModalOpen(false)}>
-                Cerrar
+                {t('common.close')}
               </Button>
               <Button variant="primary" onClick={() => handleEditUser(selectedUser)}>
-                Editar
+                {t('common.edit')}
               </Button>
             </div>
           </div>
@@ -537,21 +450,21 @@ export const PersonnelPage: React.FC = () => {
           <form onSubmit={userModalMode === 'edit' ? handleUpdateUser : handleCreateUser} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                label="Nombre *"
+                label={`${t('profile.firstName')} *`}
                 required
                 value={userForm.first_name}
                 onChange={(e) => setUserForm({ ...userForm, first_name: e.target.value })}
-                placeholder="Andrés"
+                placeholder={t('personnel.form.firstNamePlaceholder')}
               />
               <Input
-                label="Apellido"
+                label={t('profile.lastName')}
                 value={userForm.last_name}
                 onChange={(e) => setUserForm({ ...userForm, last_name: e.target.value })}
-                placeholder="Martínez"
+                placeholder={t('personnel.form.lastNamePlaceholder')}
               />
             </div>
             <Input
-              label="Correo Electrónico *"
+              label={`${t('personnel.form.email')} *`}
               type="email"
               required
               disabled={userModalMode === 'edit'}
@@ -561,7 +474,7 @@ export const PersonnelPage: React.FC = () => {
             />
             {userModalMode === 'create' && (
               <Input
-                label="Contraseña Inicial *"
+                label={`${t('personnel.form.initialPassword')} *`}
                 type="password"
                 required
                 minLength={8}
@@ -572,14 +485,14 @@ export const PersonnelPage: React.FC = () => {
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Rol y Permisos</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('personnel.form.role')}</label>
                 <select
                   data-testid="user-form-role"
                   value={userForm.role_id}
                   onChange={(e) => setUserForm({ ...userForm, role_id: e.target.value })}
                   className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
                 >
-                  <option value="">Seleccionar Rol...</option>
+                  <option value="">{t('personnel.form.selectRole')}</option>
                   {roles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name} ({r.code})
@@ -588,7 +501,7 @@ export const PersonnelPage: React.FC = () => {
                 </select>
               </div>
               <Input
-                label="Teléfono Móvil"
+                label={t('personnel.form.mobile')}
                 value={userForm.phone}
                 onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
                 placeholder="+57 312 345 6789"
@@ -596,10 +509,10 @@ export const PersonnelPage: React.FC = () => {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="secondary" type="button" onClick={() => setIsUserModalOpen(false)}>
-                Cancelar
+                {t('common.cancel')}
               </Button>
-              <Button variant="primary" type="submit">
-                {userModalMode === 'edit' ? 'Guardar Cambios' : 'Guardar Usuario'}
+              <Button variant="primary" type="submit" isLoading={busy}>
+                {userModalMode === 'edit' ? t('personnel.form.saveChanges') : t('personnel.form.saveUser')}
               </Button>
             </div>
           </form>
@@ -609,36 +522,37 @@ export const PersonnelPage: React.FC = () => {
       {/* Modal Crear Rol */}
       <Modal
         isOpen={isRoleModalOpen}
+        dirty={roleDirty}
         onClose={() => setIsRoleModalOpen(false)}
-        title="Crear Rol Personalizado"
+        title={t('personnel.roleForm.title')}
       >
         <form onSubmit={handleCreateRole} className="space-y-4">
           <Input
-            label="Código Único (Mayúsculas sin espacios) *"
+            label={`${t('personnel.roleForm.code')} *`}
             required
-            placeholder="TECH_SPECIALIST"
+            placeholder={ROLE_CODE_EXAMPLE}
             value={roleForm.code}
             onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value.toUpperCase() })}
           />
           <Input
-            label="Nombre del Rol *"
+            label={`${t('personnel.roleForm.name')} *`}
             required
-            placeholder="Técnico Especialista"
+            placeholder={t('personnel.roleForm.namePlaceholder')}
             value={roleForm.name}
             onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
           />
           <Input
-            label="Descripción"
-            placeholder="Funciones y alcance del rol..."
+            label={t('personnel.roleForm.description')}
+            placeholder={t('personnel.roleForm.descriptionPlaceholder')}
             value={roleForm.description}
             onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setIsRoleModalOpen(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
-            <Button variant="primary" type="submit">
-              Crear Rol
+            <Button variant="primary" type="submit" isLoading={busy}>
+              {t('personnel.roleForm.submit')}
             </Button>
           </div>
         </form>

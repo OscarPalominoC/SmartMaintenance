@@ -28,6 +28,20 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 - `404 Not Found`: Recurso no encontrado o no perteneciente al tenant.
 - `422 Unprocessable Entity`: Error de validación de esquema Pydantic.
 
+### 1.4 Cuerpo de los errores y contrato (C-10, C-11)
+Toda respuesta 4xx/5xx es `application/problem+json` con el esquema `ProblemDetail`:
+
+- `type`, `title`, `status`, `instance` y `request_id`;
+- `detail`: un texto, o la lista de campos de un 422;
+- `errors`: solo en un 422, con `loc`, `msg` y `type`, nunca el valor enviado.
+
+El OpenAPI (`/openapi.json`) los documenta así.
+
+El contrato está versionado en `backend/openapi-baseline.json`. `python scripts/export_openapi.py --check` (también en CI y en `tests/test_openapi_contract.py`) falla si la API cambia sin actualizar esa línea base. Si el cambio es intencional:
+
+1. Ejecuta `--write`.
+2. En el mismo commit, actualiza `frontend/src/types/domain.ts` y `services.ts`.
+
 ### 1.4 Enums del Sistema
 
 | Enum | Valores Permitidos |
@@ -180,6 +194,21 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 
 ---
 
+### `POST /api/v1/auth/forgot-password`
+- **Descripción:** Envía por correo un enlace para restablecer la contraseña (C-13). Responde siempre igual, exista o no la cuenta; solo un usuario activo recibe el correo, que sale después de responder (el tiempo de respuesta no revela nada).
+- **Autenticación:** No requerida.
+- **Entrada (JSON):** `email` (*string*, correo válido). Campos extra o un correo inválido → `422`.
+- **Salida:** `202 Accepted` con `{"message": "..."}`.
+- **Enlace:** `<PUBLIC_APP_URL>/reset-password?token=<token>`. El token es aleatorio (256 bits); la BD guarda solo su SHA-256 (`tokens_restablecimiento`). Vence en 30 minutos, sirve una vez y una nueva solicitud anula los enlaces anteriores. El correo va en el idioma del usuario.
+- **Límites:** 10 solicitudes cada 15 min por IP y 3 por hora por correo → `429` con `Retry-After`. Los contadores son por proceso.
+
+### `POST /api/v1/auth/reset-password`
+- **Descripción:** Fija la nueva contraseña con el token del enlace y cierra todas las sesiones del usuario (mismo corte que el cambio de contraseña, C-04). Queda en la auditoría (`UPDATE` sobre `usuarios`, "password reset by email link").
+- **Autenticación:** No requerida.
+- **Entrada (JSON):** `token` (20–128 caracteres) y `new_password` (8–128). → `422` si no cumple.
+- **Salida:** `200 OK` con `{"message": "..."}`. Enlace desconocido, usado, vencido o de un usuario inactivo → `400`.
+- **Límite:** 10 intentos cada 15 min por IP → `429` con `Retry-After`.
+
 ### `GET /api/v1/auth/me`
 - **Descripción:** Devuelve la información del perfil del usuario actualmente autenticado.
 - **Método HTTP:** `GET`
@@ -198,9 +227,25 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
   "is_owner": true,
   "active": true,
   "last_login": "2026-08-16T18:30:00",
-  "created_at": "2026-08-01T10:00:00"
+  "created_at": "2026-08-01T10:00:00",
+  "email_alerts": true,
+  "language": "es"
 }
 ```
+
+`email_alerts` y `language` (C-14) son las preferencias del correo diario de alertas.
+
+### `PATCH /api/v1/auth/me/preferences`
+- **Descripción:** Cambia las preferencias del propio usuario: recibir o no el correo diario de alertas y el idioma de los correos (C-14). Cada usuario solo cambia las suyas, así que no hay 403 ni 404.
+- **Método HTTP:** `PATCH`
+- **Autenticación:** Requerida (`Bearer Token`); sin token, `401`.
+- **Entrada (JSON):** `email_alerts` (*boolean*, opcional) y `language` (`es` | `en`, opcional). Un campo omitido no cambia; `null`, otro idioma o un campo desconocido responden `422`.
+- **Salida:** `200 OK` con el usuario actualizado (misma forma que `GET /auth/me`).
+
+### Correo diario de alertas (C-14)
+- Un correo al día por usuario activo con `email_alerts = true` y permiso `MAINTENANCE:read` (o propietario), con los mantenimientos vencidos y los de los próximos 7 días **de su empresa**, en su idioma. Si la empresa no tiene alertas, no se envía nada.
+- La tabla `envios_alertas_correo` (único por usuario y día) evita duplicados aunque la tarea se ejecute varias veces o en varios procesos; si el envío falla, se reintenta en la siguiente ejecución.
+- Se ejecuta con `python -m app.jobs.daily_alerts` (cron) o dentro de la app a la hora `ALERT_EMAIL_HOUR_UTC`. `ALERT_EMAIL_DAILY_LIMIT` (450 por defecto) limita los correos diarios de la cuenta SMTP.
 
 ---
 
@@ -1091,12 +1136,16 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 ---
 
 ### `GET /api/v1/equipment/{equipment_id}/history`
-- **Descripción:** Obtiene la hoja de vida / historial consolidado del equipo, integrando sus datos generales, ficha técnica, historial de órdenes de trabajo e historial de incidencias.
+- **Descripción:** Obtiene la hoja de vida / historial consolidado del equipo, integrando sus datos generales, ficha técnica, historial de órdenes de trabajo e historial de incidencias. Las listas y la línea de tiempo van de la más reciente a la más antigua (C-12).
 - **Método HTTP:** `GET`
-- **Autenticación:** Requerida (`Bearer Token`).
+- **Autenticación:** Requerida (`Bearer Token`), permiso `EQUIPMENT:read`.
 - **Parámetros de Entrada:**
-  - **Path:** `equipment_id` (*integer*, requerido): ID del equipo.
-- **Salida:** `200 OK` - Historial consolidado.
+  - **Path:** `equipment_id` (*integer*, requerido): ID del equipo. Un equipo de otra empresa responde `404`.
+  - **Query (opcionales):**
+    - `date_from` (*date*, `AAAA-MM-DD`): primer día incluido (UTC). Filtra las OT por `created_at` y los incidentes por `reported_at`.
+    - `date_to` (*date*): último día incluido (UTC). Si es anterior a `date_from`, responde `422`.
+    - `type` (`WORK_ORDER` | `INCIDENT`): solo OT o solo incidentes; la otra lista llega vacía. Otro valor responde `422`.
+- **Salida:** `200 OK` - Historial consolidado. Además de `work_orders` e `incidents`, incluye `timeline`: cada entrada tiene `kind` (`WORK_ORDER`/`INCIDENT`), `id`, `occurred_at`, `status`, `description`, `priority` (prioridad de la OT o urgencia del incidente), `activities_total`, `activities_completed` y `evidence_count` (los tres en 0 para incidentes).
 
 ```json
 {
@@ -1353,6 +1402,7 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 }
 ```
 
+- **Errores:** `409` si el plan ya tiene una ocurrencia ese día (par único `plan_id` + `scheduled_date`, C-28).
 - **Salida:** `201 Created` - Evento agendado en calendario.
 
 ```json
@@ -1429,6 +1479,7 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
     - `priority` (*Priority*, default: `MEDIUM`): `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`.
     - `description` (*string*, opcional): Descripción de los trabajos requeridos.
     - `scheduled_date` (*datetime*, formato ISO-8601, opcional): Fecha y hora programada.
+    - `calendar_id` (*integer*, opcional, C-28): ocurrencia del calendario preventivo que ejecuta la OT. Debe ser de la empresa (si no, 404) y de un plan del mismo equipo (si no, 400). Si la ocurrencia está `COMPLETED` o ya tiene otra OT no cancelada → 409. Al aprobar la OT se programa la siguiente.
 
 **Ejemplo de Solicitud:**
 ```json
@@ -1658,45 +1709,21 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 ---
 
 ### `POST /api/v1/work-orders/{order_id}/evidences`
-- **Descripción:** Registra una evidencia fotográfica o documental adjunta a la orden.
-- **Método HTTP:** `POST`
-- **Autenticación:** Requerida (`Bearer Token`).
+- **Descripción:** Sube fotos de inicio (`BEFORE`) o de fin (`AFTER`) de la orden (C-15). Cada foto se guarda como WebP sin metadatos (EXIF, GPS, XMP); lado mayor de 1600 px (`IMAGE_MAX_SIDE`) y calidad 75 (`WEBP_QUALITY`).
+- **Método HTTP:** `POST` (`multipart/form-data`)
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:write`.
+- **Reglas:**
+  - Solo el técnico asignado (403 a cualquier otro) y con la orden `IN_PROGRESS` (409 en otro estado).
+  - De 1 a 10 fotos por etapa contando las ya subidas (422 si se supera).
+  - Todo o nada: una foto inválida (no es JPEG, PNG ni WebP por sus *magic bytes*, está corrupta o supera 40 MP) rechaza la subida completa (422) y no se guarda ninguna.
+  - Cada original pesa como máximo `EVIDENCE_MAX_BYTES` (10 MB; 413 si se supera).
+  - Ya no se aceptan rutas, URLs externas ni JSON (422).
 - **Parámetros de Entrada:**
   - **Path:** `order_id` (*integer*, requerido): ID de la orden.
-  - **Body (JSON):**
-    - `file_path` (*string*, min: 1, requerido): URL o ruta de almacenamiento del archivo.
-    - `description` (*string*, opcional): Descripción de la evidencia (ej. Antes/Después).
-
-**Ejemplo de Solicitud:**
-```json
-{
-  "file_path": "https://storage.empresa.com/evidences/wo-10-sello-reemplazado.jpg",
-  "description": "Foto del sello nuevo instalado antes del ensamble final"
-}
-```
-
-- **Salida:** `201 Created` - Evidencia registrada.
-
-```json
-{
-  "id": 1,
-  "order_id": 10,
-  "user_id": 2,
-  "file_path": "https://storage.empresa.com/evidences/wo-10-sello-reemplazado.jpg",
-  "description": "Foto del sello nuevo instalado antes del ensamble final",
-  "uploaded_at": "2026-08-17T11:00:00"
-}
-```
-
----
-
-### `GET /api/v1/work-orders/{order_id}/evidences`
-- **Descripción:** Lista las evidencias adjuntas a una orden de trabajo.
-- **Método HTTP:** `GET`
-- **Autenticación:** Requerida (`Bearer Token`).
-- **Parámetros de Entrada:**
-  - **Path:** `order_id` (*integer*, requerido): ID de la orden.
-- **Salida:** `200 OK` - Lista de evidencias.
+  - **Form:**
+    - `stage` (`BEFORE` | `AFTER`, requerido).
+    - `files` (archivo, repetible, requerido): las fotos tal como se tomaron.
+- **Salida:** `201 Created` - Las evidencias creadas, en orden.
 
 ```json
 [
@@ -1704,19 +1731,42 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
     "id": 1,
     "order_id": 10,
     "user_id": 2,
-    "file_path": "https://storage.empresa.com/evidences/wo-10-sello-reemplazado.jpg",
-    "description": "Foto del sello nuevo instalado antes del ensamble final",
-    "uploaded_at": "2026-08-17T11:00:00"
+    "stage": "BEFORE",
+    "description": null,
+    "mime": "image/webp",
+    "size_bytes": 184233,
+    "width": 1600,
+    "height": 1200,
+    "uploaded_at": "2026-12-08T11:00:00Z",
+    "url": "/evidences/1/file"
   }
 ]
 ```
 
 ---
 
+### `GET /api/v1/work-orders/{order_id}/evidences`
+- **Descripción:** Lista las evidencias de una orden (sin el contenido de las fotos).
+- **Método HTTP:** `GET`
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:read`.
+- **Parámetros de Entrada:**
+  - **Path:** `order_id` (*integer*, requerido): ID de la orden.
+- **Salida:** `200 OK` - Lista de evidencias con la forma de la respuesta anterior.
+
+---
+
+### `GET /api/v1/evidences/{evidence_id}/file`
+- **Descripción:** Devuelve la foto de una evidencia de la empresa del usuario (C-15). La `url` de cada evidencia apunta aquí; el frontend la descarga con la sesión y la muestra como *blob URL*.
+- **Método HTTP:** `GET`
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:read`.
+- **Salida:** `200 OK` con `image/webp` (las evidencias anteriores a C-15 guardadas como *data URI* conservan su formato), `Cache-Control: private` y `X-Content-Type-Options: nosniff`. Evidencia de otra empresa o inexistente: `404`.
+
+---
+
 ### `DELETE /api/v1/work-orders/{order_id}/evidences/{evidence_id}`
-- **Descripción:** Elimina un registro de evidencia adjunto a la orden.
+- **Descripción:** Elimina una evidencia y su archivo, solo mientras la orden está `IN_PROGRESS` (409 después: las fotos de inicio y fin son el registro del trabajo).
 - **Método HTTP:** `DELETE`
-- **Autenticación:** Requerida (`Bearer Token`).
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:delete`.
 - **Parámetros de Entrada:**
   - **Path:**
     - `order_id` (*integer*, requerido): ID de la orden.
@@ -1725,14 +1775,49 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 
 ---
 
+### Revisión del cierre (C-27)
+
+Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CANCELLED` desde cualquier estado salvo `COMPLETED`. `PATCH /work-orders/{id}` solo hace `OPEN ↔ ASSIGNED`, `→ IN_PROGRESS`, `IN_PROGRESS → ASSIGNED` y `→ CANCELLED`; pedir `IN_REVIEW` o `COMPLETED` por `PATCH` responde 409 indicando el endpoint correcto. Una OT `COMPLETED` es de solo lectura (409 al editarla, al tocar sus actividades, firmas o evidencias). Las OT no se eliminan: se cancelan.
+
+#### `POST /api/v1/work-orders/{order_id}/submit`
+- **Quién:** el técnico asignado (`WORK_ORDERS:write`); cualquier otro → 403.
+- **Regla:** `IN_PROGRESS → IN_REVIEW` con al menos una foto de inicio y una de fin; en otro estado o sin fotos → 409. Notifica a los `SUPERVISOR` y `WORKSHOP_MANAGER` activos de la empresa.
+- **Salida:** `200 OK` con la OT.
+
+#### `POST /api/v1/work-orders/{order_id}/approve`
+- **Quién:** un `SUPERVISOR` o `WORKSHOP_MANAGER` activo (`SIGNATURES:approve`) distinto del técnico asignado; cualquier otro (incluidos el propietario y ADMIN) → 403.
+- **Entrada (`multipart/form-data`):** `signature` (PNG del pad, máx. 512 KB), `selfie` (foto tomada en el momento, JPEG/PNG/WebP) y `notes` opcional (≤ 1000). Falta alguna o no es válida → 422 sin cambiar nada.
+- **Regla:** la OT debe estar `IN_REVIEW` (bloqueada durante la operación; otra aprobación simultánea → 409). En una transacción: firma `SUPERVISOR` con IP y user-agent, selfie WebP sin metadatos en `EVIDENCE_DIR/<company_id>/selfies/`, `COMPLETED` con `completion_date` y `closed_by`, fila en el historial de revisiones, auditoría y notificación al técnico.
+- **Recurrencia preventiva (C-28):** si la OT tiene `calendar_id`, en la misma transacción la ocurrencia pasa a `COMPLETED`. Si el plan está activo, se programa la siguiente en la fecha de cierre (UTC) + `frequency_days`, o se reutiliza la que ya exista ese día. Un plan inactivo o una OT correctiva no programan nada.
+- **Salida:** `200 OK` con la OT (`status`, `closed_by`, `exceptional_close`, `calendar_id`) y `next_maintenance`: la siguiente ocurrencia (`id`, `plan_id`, `scheduled_date`, `status`) o `null`.
+
+#### `POST /api/v1/work-orders/{order_id}/reject`
+- **Quién:** como en `approve`.
+- **Entrada (JSON):** `{"reason": "..."}` de 10 a 500 caracteres (422 si no).
+- **Regla:** `IN_REVIEW → IN_PROGRESS`; guarda el motivo en el historial, audita y notifica al técnico con el motivo.
+
+#### `POST /api/v1/work-orders/{order_id}/approve-exception`
+- **Quién:** el propietario o un rol `ADMIN` activo; otro → 403.
+- **Entrada (`multipart/form-data`):** `signature` (PNG) y `justification` (20 a 1000 caracteres). Sin selfie: para cuando no hay cámara.
+- **Regla:** como `approve`, pero marca `exceptional_close = true` y registra la auditoría `EXCEPTIONAL_CLOSE` con la justificación. También programa la siguiente ocurrencia preventiva y responde con `next_maintenance`.
+
+#### `GET /api/v1/work-orders/{order_id}/reviews`
+- **Salida:** historial de decisiones (`decision` `APPROVED`/`REJECTED`, `reason`, `reviewer_id`, `created_at`), del más antiguo al más reciente.
+
+#### `GET /api/v1/signatures/{signature_id}/selfie`
+- **Quién:** propietario, `ADMIN`, `SUPERVISOR` o `WORKSHOP_MANAGER` de la misma empresa; otro rol → 403; otra empresa → 404.
+- **Salida:** `image/webp` con `Cache-Control: private, no-store`. Las selfies se conservan indefinidamente. `SignatureRead` expone `has_selfie`, nunca la ruta.
+
+---
+
 ### `POST /api/v1/work-orders/{order_id}/signatures`
-- **Descripción:** Registra una firma digital de conformidad para la orden (técnico, supervisor o cliente).
+- **Descripción:** Registra una firma de conformidad: `TECHNICIAN` (solo el técnico asignado; otro → 403) o `CLIENT`. La firma `SUPERVISOR` solo nace de `approve` (enviarla aquí → 422). OT completada → 409.
 - **Método HTTP:** `POST`
 - **Autenticación:** Requerida (`Bearer Token`).
 - **Parámetros de Entrada:**
   - **Path:** `order_id` (*integer*, requerido): ID de la orden.
   - **Body (JSON):**
-    - `type` (*SignatureType*, requerido): `TECHNICIAN`, `SUPERVISOR`, `CLIENT`.
+    - `type` (requerido): `TECHNICIAN` o `CLIENT`.
     - `signature` (*string*, min: 1, requerido): Representación en Base64 o identificador criptográfico de la firma.
 
 **Ejemplo de Solicitud:**
@@ -1907,6 +1992,20 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 }
 ```
 
+### `POST /api/v1/incidents/{incident_id}/convert`
+- **Descripción (C-29):** crea la orden de trabajo de un incidente y cierra el incidente en **una sola transacción**, con la fila del incidente bloqueada (`with_for_update`). Así nunca salen dos OT del mismo incidente.
+- **Permisos:** `WORK_ORDERS:write` **y** `INCIDENTS:write` (un `OPERATOR` o un `EXTERNAL_CLIENT` → 403).
+- **Body (JSON, opcional):** `technician_id` y `maintenance_type_id`, ambos opcionales. Cualquier otro campo → 422.
+- **Regla:**
+  - La OT toma el equipo del incidente y la prioridad de su urgencia, con la descripción `[Incidente #N] …`.
+  - Queda `ASSIGNED` si hay técnico y `OPEN` si no. Las validaciones son las de `POST /work-orders`: por ejemplo, un técnico no asignable → 400, y en ese caso no se crea nada ni se cierra el incidente.
+  - El incidente pasa a `CLOSED` con `work_order_id`.
+- **Errores:**
+  - `409` si el incidente ya tiene OT: `detail` nombra la OT (`#N`) y `Location` apunta a `/api/v1/work-orders/N`.
+  - `409` si el incidente ya estaba cerrado sin OT.
+  - `404` si es de otra empresa o no existe.
+- **Salida:** `201 Created` con `{"incident": IncidentRead, "work_order": WorkOrderRead}`. `IncidentRead` incluye `work_order_id` (nulo hasta la conversión).
+
 ---
 
 ## 12. Reportes y Dashboard Ejecutivo (`/api/v1/reports`)
@@ -2050,3 +2149,18 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
   }
 ]
 ```
+
+---
+
+## 15. Búsqueda Global (`/api/v1/search`)
+
+### `GET /api/v1/search`
+- **Descripción:** Busca en equipos (código, nombre, ubicación, marca), órdenes de trabajo (descripción, notas), incidencias (descripción) y personas (nombre, apellido, correo) de la empresa del usuario (C-16). Solo consulta los módulos que el usuario puede leer (`EQUIPMENT`, `WORK_ORDERS`, `INCIDENTS`, `USERS`); el propietario los ve todos.
+- **Autenticación:** Requerida (`Bearer Token`); sin token, `401`.
+- **Query:** `q` (*string*, 1–100 caracteres, requerido). Se recorta; vacío o solo espacios → `422`. La coincidencia es por subcadena sin distinguir mayúsculas; `%` y `_` se buscan literalmente. `12` o `#12` también encuentran la OT y la incidencia número 12.
+- **Salida:** `200 OK` con `equipments`, `work_orders`, `incidents` y `users`, hasta 10 por grupo, cada uno con `id`, `title`, `subtitle`, `type` y `url`:
+  - equipo → `/equipment/{id}/history`
+  - OT → `/work-orders?id={id}` (la pantalla abre esa OT)
+  - incidencia → `/incidents?id={id}`
+  - persona → `/personnel?id={id}`
+

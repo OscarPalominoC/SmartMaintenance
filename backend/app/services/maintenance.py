@@ -23,6 +23,12 @@ from app.schemas import (
     MaintenanceTypeCreate,
 )
 
+DEFAULT_MAINTENANCE_TYPES: tuple[tuple[str, str], ...] = (
+    ("PREVENTIVE", "Preventive"),
+    ("CORRECTIVE", "Corrective"),
+    ("SCHEDULED", "Scheduled"),
+)
+
 
 class MaintenanceService:
     """Business operations for maintenance types, plans, and calendar."""
@@ -42,17 +48,41 @@ class MaintenanceService:
 
     # --- Maintenance Types Catalog ---
 
-    async def create_type(self, payload: MaintenanceTypeCreate) -> MaintenanceType:
+    async def ensure_default_types(self) -> None:
         """
-        Create a new maintenance type entry.
+        Seed the base maintenance types catalog if missing (idempotent).
+
+        Replaces the INSERT that used to run from `Database SmartMaintenance.sql`
+        as a Docker init script, so fresh databases built by `create_all` get it too.
+        """
+        for code, name in DEFAULT_MAINTENANCE_TYPES:
+            if await self.types.global_by_code(code) is not None:
+                continue
+            try:
+                # SAVEPOINT: a concurrent worker may insert the same code first.
+                async with self.session.begin_nested():
+                    await self.types.add(MaintenanceType(code=code, name=name))
+            except IntegrityError:
+                continue  # already seeded by another process
+
+    async def create_type(self, payload: MaintenanceTypeCreate, actor: User) -> MaintenanceType:
+        """
+        Create a maintenance type owned by the actor's company (C-19).
 
         Args:
             payload: Maintenance type creation data.
+            actor: Authenticated user; the type belongs to their company.
 
         Returns:
             Created MaintenanceType entity.
         """
-        m_type = MaintenanceType(code=payload.code, name=payload.name)
+        if await self.types.global_by_code(payload.code) is not None:
+            # A tenant type must not shadow a global code (ambiguous in reports and forms).
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Maintenance type code already exists",
+            )
+        m_type = MaintenanceType(code=payload.code, name=payload.name, company_id=actor.company_id)
         try:
             await self.types.add(m_type)
             await self.types.save()
@@ -64,14 +94,14 @@ class MaintenanceService:
             ) from error
         return await self.types.refresh(m_type)
 
-    async def list_types(self) -> Sequence[MaintenanceType]:
+    async def list_types(self, actor: User) -> Sequence[MaintenanceType]:
         """
-        List all catalog maintenance types.
+        List the maintenance types the actor's company can use: global and its own.
 
         Returns:
             Sequence of MaintenanceType entities.
         """
-        return await self.types.list_all()
+        return await self.types.list_visible(actor.company_id)
 
     # --- Maintenance Plans ---
 
@@ -99,7 +129,7 @@ class MaintenanceService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Decommissioned equipment cannot receive new maintenance plans",
             )
-        m_type = await self.types.get(payload.maintenance_type_id)
+        m_type = await self.types.get_visible(payload.maintenance_type_id, actor.company_id)
         if not m_type:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -190,6 +220,11 @@ class MaintenanceService:
             Created MaintenanceCalendar entry.
         """
         plan = await self.get_plan(payload.plan_id, actor)
+        if await self.calendar.find(plan.id, payload.scheduled_date) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The plan already has a maintenance scheduled on that date",
+            )
         today = datetime.now(UTC).date()
         cal_status = (
             CalendarStatus.OVERDUE
@@ -202,7 +237,14 @@ class MaintenanceService:
             status=cal_status,
         )
         await self.calendar.add(item)
-        await self.calendar.save()
+        try:
+            await self.calendar.save()
+        except IntegrityError as error:  # a concurrent request took the same day
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The plan already has a maintenance scheduled on that date",
+            ) from error
         return await self.calendar.refresh(item)
 
     async def list_calendar(self, actor: User) -> Sequence[MaintenanceCalendar]:

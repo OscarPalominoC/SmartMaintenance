@@ -1,10 +1,11 @@
 """Permission query and system catalog initialization service use cases."""
 
 from collections.abc import Sequence
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Module, Permission, Role, RolePermission
+from app.models import Module, Permission, Role
 from app.repositories.roles import RoleRepository
 
 SYSTEM_MODULES = [
@@ -61,7 +62,9 @@ class PermissionService:
                     await self.session.flush()
                     existing_perms[code] = p
 
-        await self.session.commit()
+        # Flush, not commit: callers own the transaction. Committing here made
+        # company registration non-atomic (C-03 code review).
+        await self.session.flush()
         return existing_modules, existing_perms
 
     async def assign_default_role_permissions(self, roles: Sequence[Role]) -> None:
@@ -91,7 +94,8 @@ class PermissionService:
                 "REPORTS_READ", "INCIDENTS_WRITE", "SIGNATURES_WRITE"
             ],
             "OPERATOR": [
-                "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ", "INCIDENTS_WRITE"
+                # SIGNATURES_READ: operators can view work-order evidence and signatures (25/11/2026).
+                "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ", "INCIDENTS_WRITE", "SIGNATURES_READ"
             ],
             "EXTERNAL_CLIENT": [
                 "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ",
@@ -113,7 +117,7 @@ class PermissionService:
         Returns:
             Sequence of functional modules.
         """
-        await self.ensure_system_catalog()
+        # Read-only: the catalog is ensured (and committed) at startup in lifespan.
         return await self.roles.list_modules()
 
     async def list_permissions(self) -> Sequence[Permission]:
@@ -123,5 +127,5 @@ class PermissionService:
         Returns:
             Sequence of permissions.
         """
-        await self.ensure_system_catalog()
+        # Read-only: the catalog is ensured (and committed) at startup in lifespan.
         return await self.roles.list_permissions()

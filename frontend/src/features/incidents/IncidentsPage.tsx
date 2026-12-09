@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { incidentsApi, equipmentApi, workOrdersApi } from '../../lib/api/services';
-import { Incident, Equipment } from '../../types/domain';
+import { Link } from 'react-router-dom';
+import { incidentsApi, equipmentApi } from '../../lib/api/services';
+import { usePermissions } from '../../lib/auth/usePermissions';
+import { Incident, Equipment, Urgency } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -9,127 +11,118 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
-import { Spinner, EmptyState } from '../../components/ui/FeedbackStates';
-import { formatDate } from '../../lib/utils/formatters';
+import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
+import { formatDate, enumLabel } from '../../lib/utils/formatters';
 import { AlertTriangle, Plus, CheckCircle2, Clock, Wrench } from 'lucide-react';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../lib/ui/usePagination';
 
 export const IncidentsPage: React.FC = () => {
   const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  // 25 incidents per page (C-24).
+  const { page, pages, pageItems, setPage } = usePagination(incidents);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{ equipment_id: string; urgency: Urgency; description: string }>({
     equipment_id: '',
     urgency: 'HIGH',
     description: '',
-    photo: '',
   });
 
   const { success } = useToast();
+  const { canWrite } = usePermissions();
+  // The server checks WORK_ORDERS:write and INCIDENTS:write; the UI only hides the action.
+  const canConvert = canWrite('WORK_ORDERS') && canWrite('INCIDENTS');
+  const convertingRef = useRef<Set<number>>(new Set());
+  const [convertingIds, setConvertingIds] = useState<Set<number>>(new Set());
 
-  const loadData = async () => {
+  // No invented data (C-05): real lists, empty state or an error with retry.
+  const loadData = useCallback(async () => {
     setIsLoading(true);
-    try {
-      const [incRes, eqRes] = await Promise.allSettled([
-        incidentsApi.getAll(),
-        equipmentApi.getAll(),
-      ]);
-
-      if (incRes.status === 'fulfilled') {
-        setIncidents(incRes.value);
-      } else {
-        setIncidents([
-          {
-            id: 4,
-            company_id: 1,
-            equipment_id: 1,
-            reporter_id: 2,
-            urgency: 'HIGH',
-            status: 'OPEN',
-            description: 'Sobrecalentamiento excesivo del motor con disparo térmico',
-            photo: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
-            reported_at: '2026-08-16T19:30:00',
-          },
-        ]);
-      }
-
-      if (eqRes.status === 'fulfilled') {
-        setEquipmentList(eqRes.value);
-      } else {
-        setEquipmentList([
-          { id: 1, company_id: 1, code: 'BMB-001', name: 'Bomba Centrífuga Principal', status: 'ACTIVE', criticality: 'HIGH', created_at: '' },
-          { id: 2, company_id: 1, code: 'CMP-001', name: 'Compresor de Aire Industrial', status: 'ACTIVE', criticality: 'HIGH', created_at: '' },
-        ]);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    setLoadError(false);
+    const [incRes, eqRes] = await Promise.allSettled([incidentsApi.getAll(), equipmentApi.getAll()]);
+    if (incRes.status === 'fulfilled') setIncidents(incRes.value);
+    else setLoadError(true);
+    if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
+    const failure = firstRejection([incRes, eqRes]);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = guard(async (e: React.FormEvent) => {
     e.preventDefault();
+    const equipmentId = Number(form.equipment_id);
+    if (!Number.isInteger(equipmentId) || equipmentId <= 0) return; // explicit choice required
     try {
       const newInc = await incidentsApi.create({
-        equipment_id: Number(form.equipment_id) || 1,
-        urgency: form.urgency as any,
+        // No silent default equipment: the select is required.
+        equipment_id: equipmentId,
+        urgency: form.urgency,
         description: form.description,
-        photo: form.photo,
       });
-      setIncidents([newInc, ...incidents]);
+      setIncidents((prev) => [newInc, ...prev]);
       setIsModalOpen(false);
-      success('Incidente reportado exitosamente', '⚠️ Alerta');
-    } catch {
-      const mockInc: Incident = {
-        id: Date.now(),
-        company_id: 1,
-        equipment_id: Number(form.equipment_id) || 1,
-        reporter_id: 1,
-        urgency: form.urgency as any,
-        status: 'OPEN',
-        description: form.description,
-        photo: form.photo,
-        reported_at: new Date().toISOString(),
-      };
-      setIncidents([mockInc, ...incidents]);
-      setIsModalOpen(false);
-      success('Incidente registrado en el sistema', '⚠️ Registrado');
+      success(t('incidents.toast.created'), t('common.success'));
+    } catch (err) {
+      showApiError(err); // keep the modal open with the user's input
     }
-  };
+  });
 
-  const handleResolve = async (id: number) => {
+  const handleResolve = rowGuard.guard((id) => id, async (id: number) => {
     try {
-      await incidentsApi.update(id, { status: 'CLOSED' });
-      setIncidents(incidents.map((inc) => (inc.id === id ? { ...inc, status: 'CLOSED' } : inc)));
-      success('Incidencia marcada como resuelta', '✅ Resuelto');
-    } catch {
-      setIncidents(incidents.map((inc) => (inc.id === id ? { ...inc, status: 'CLOSED' } : inc)));
-      success('Incidencia cerrada localmente', '✅ Resuelto');
+      const updated = await incidentsApi.update(id, { status: 'CLOSED' });
+      setIncidents((prev) => prev.map((inc) => (inc.id === id ? updated : inc)));
+      success(t('incidents.toast.resolved'), t('common.success'));
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
 
   const handleConvertToWorkOrder = async (inc: Incident) => {
+    // Guard set synchronously: a double click must not send a second request.
+    if (inc.work_order_id || convertingRef.current.has(inc.id)) return;
+    convertingRef.current.add(inc.id);
+    setConvertingIds((prev) => new Set(prev).add(inc.id));
     try {
-      await workOrdersApi.create({
-        equipment_id: inc.equipment_id,
-        priority: inc.urgency as any,
-        description: `[Incidente #${inc.id}] ${inc.description}`,
-        status: 'OPEN',
-        notes: `Generado automáticamente desde Incidente #${inc.id}`,
+      // C-29: one request creates the order and closes the incident, or does neither.
+      const { incident, work_order } = await incidentsApi.convert(inc.id);
+      setIncidents((prev) => prev.map((i) => (i.id === inc.id ? incident : i)));
+      success(t('incidents.toast.converted', { id: inc.id, wo: work_order.id }), t('common.success'));
+    } catch (err) {
+      showApiError(err);
+      // A 409 means another session converted it: show the order it already has.
+      try {
+        setIncidents(await incidentsApi.getAll());
+      } catch {
+        // keep the current list; the error above was already shown
+      }
+    } finally {
+      convertingRef.current.delete(inc.id);
+      setConvertingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(inc.id);
+        return next;
       });
-      await incidentsApi.update(inc.id, { status: 'CLOSED' });
-      setIncidents(incidents.map((i) => (i.id === inc.id ? { ...i, status: 'CLOSED' } : i)));
-      success(`Orden de Trabajo creada exitosamente para el Incidente #${inc.id}`, '🛠️ Orden Creada');
-    } catch {
-      setIncidents(incidents.map((i) => (i.id === inc.id ? { ...i, status: 'CLOSED' } : i)));
-      success(`Orden de Trabajo creada para Incidente #${inc.id}`, '🛠️');
     }
   };
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const incidentDirty = useDirty(form, isModalOpen);
 
   return (
     <div className="space-y-6 font-sans">
@@ -153,11 +146,13 @@ export const IncidentsPage: React.FC = () => {
         <div className="flex justify-center p-12">
           <Spinner size="lg" />
         </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadData} />
       ) : incidents.length === 0 ? (
         <EmptyState title={t('common.noData')} emoji="✅" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {incidents.map((inc) => {
+          {pageItems.map((inc) => {
             const eq = equipmentList.find((e) => e.id === inc.equipment_id);
             return (
               <Card
@@ -174,15 +169,15 @@ export const IncidentsPage: React.FC = () => {
                       <div>
                         <span className="text-xs font-mono font-bold text-primary">INC-#{inc.id}</span>
                         <h4 className="text-sm font-bold text-on-surface dark:text-white mt-0.5">
-                          {eq ? `${eq.code} - ${eq.name}` : `Equipo #${inc.equipment_id}`}
+                          {eq ? `${eq.code} - ${eq.name}` : t('workOrders.equipmentNumber', { id: inc.equipment_id })}
                         </h4>
                       </div>
                       <div className="flex gap-1.5">
                         <Badge variant={inc.urgency === 'HIGH' ? 'danger' : inc.urgency === 'MEDIUM' ? 'warning' : 'default'}>
-                          {inc.urgency}
+                          {enumLabel(inc.urgency)}
                         </Badge>
                         <Badge variant={inc.status === 'OPEN' ? 'danger' : 'success'}>
-                          {inc.status}
+                          {enumLabel(inc.status)}
                         </Badge>
                       </div>
                     </div>
@@ -192,26 +187,39 @@ export const IncidentsPage: React.FC = () => {
 
                   <div className="flex items-center justify-between pt-3 border-t border-border-light text-[11px] text-secondary">
                     <span>{formatDate(inc.reported_at)}</span>
+                    {inc.work_order_id ? (
+                      <Link
+                        to={`/work-orders?id=${inc.work_order_id}`}
+                        data-testid={`incident-wo-link-${inc.id}`}
+                        className="font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                      >
+                        {t('incidents.workOrderLink', { id: inc.work_order_id })}
+                      </Link>
+                    ) : null}
                     {inc.status === 'OPEN' && (
                       <div className="flex items-center gap-2">
+                        {canConvert && (
                         <Button
                           variant="primary"
                           size="sm"
                           data-testid={`convert-to-wo-btn-${inc.id}`}
                           onClick={() => handleConvertToWorkOrder(inc)}
+                          disabled={Boolean(inc.work_order_id) || convertingIds.has(inc.id)}
                           className="text-xs py-1 h-auto flex items-center gap-1"
                         >
                           <Wrench className="w-3.5 h-3.5" />
-                          Crear OT
+                          {t('incidents.convertAction')}
                         </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => handleResolve(inc.id)}
+                              disabled={rowGuard.isBusy(inc.id)}
                           className="text-xs py-1 h-auto"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-success" />
-                          Resolver
+                          {t('incidents.resolve')}
                         </Button>
                       </div>
                     )}
@@ -222,43 +230,45 @@ export const IncidentsPage: React.FC = () => {
           })}
         </div>
       )}
+      {!isLoading && !loadError && <Pagination page={page} pages={pages} onChange={setPage} />}
 
       {/* Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('incidents.reportIncident')}>
+      <Modal isOpen={isModalOpen} dirty={incidentDirty} onClose={() => setIsModalOpen(false)} title={t('incidents.reportIncident')}>
         <form onSubmit={handleCreate} className="space-y-4">
           <Select
-            label="Equipment"
+            label={t('incidents.table.equipment')}
             value={form.equipment_id}
             onChange={(e) => setForm({ ...form, equipment_id: e.target.value })}
             options={equipmentList.map((eq) => ({
               value: String(eq.id),
               label: `${eq.code} - ${eq.name}`,
             }))}
+            placeholder={t('incidents.selectEquipment')}
             required
           />
           <Select
-            label="Urgency"
+            label={t('incidents.table.severity')}
             value={form.urgency}
-            onChange={(e) => setForm({ ...form, urgency: e.target.value })}
+            onChange={(e) => setForm({ ...form, urgency: e.target.value as Urgency })}
             options={[
-              { value: 'LOW', label: 'Baja' },
-              { value: 'MEDIUM', label: 'Media' },
-              { value: 'HIGH', label: 'Alta' },
-              { value: 'CRITICAL', label: 'Crítica / Paro Total' },
+              { value: 'LOW', label: t('incidents.urgency.LOW') },
+              { value: 'MEDIUM', label: t('incidents.urgency.MEDIUM') },
+              { value: 'HIGH', label: t('incidents.urgency.HIGH') },
+              { value: 'CRITICAL', label: t('incidents.urgency.CRITICAL') },
             ]}
           />
           <Input
-            label="Description"
+            label={t('incidents.table.description')}
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="Describe what happened..."
+            placeholder={t('incidents.descriptionPlaceholder')}
             required
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" type="submit">
+            <Button variant="primary" type="submit" isLoading={busy}>
               {t('incidents.reportIncident')}
             </Button>
           </div>

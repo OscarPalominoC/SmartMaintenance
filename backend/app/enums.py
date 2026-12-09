@@ -80,3 +80,25 @@ class AuditAction(StrEnum):
     DELETE = "DELETE"
     LOGIN = "LOGIN"
     LOGOUT = "LOGOUT"
+    # Sensitive actions (C-08).
+    DOWNLOAD = "DOWNLOAD"
+    PERMISSION_CHANGE = "PERMISSION_CHANGE"
+    DEACTIVATE = "DEACTIVATE"
+    REACTIVATE = "REACTIVATE"
+    STATUS_CHANGE = "STATUS_CHANGE"
+    # Closure without selfie by an owner or admin (C-27): highlighted in the audit trail.
+    EXCEPTIONAL_CLOSE = "EXCEPTIONAL_CLOSE"
+
+
+class EvidenceStage(StrEnum):
+    """Moment of a work order a photo documents (C-15): start or end."""
+
+    BEFORE = "BEFORE"
+    AFTER = "AFTER"
+
+
+class ReviewDecision(StrEnum):
+    """Outcome of a work order closure review (C-27)."""
+
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"

@@ -1,12 +1,27 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { equipmentApi, categoriesApi } from '../../lib/api/services';
-import { Equipment, Category, Criticality, EquipmentStatus, EquipmentSpec } from '../../types/domain';
-import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive, Cpu, Settings2, FileText, CheckCircle2, Wrench } from 'lucide-react';
-import { Spinner } from '../../components/ui/FeedbackStates';
+import {
+  Equipment,
+  Category,
+  Criticality,
+  EquipmentCreatePayload,
+  EquipmentStatus,
+  EquipmentSpec,
+  EquipmentUpdatePayload,
+} from '../../types/domain';
+import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive, Cpu, Settings2, FileText, CheckCircle2, Wrench, History } from 'lucide-react';
+import { Spinner, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
+import { ApiError } from '../../lib/api/client';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../lib/ui/usePagination';
+import { enumLabel } from '../../lib/utils/formatters';
 
 const statusStyles: Record<string, string> = {
   ACTIVE: 'bg-green-50 text-green-700 border border-green-200',
@@ -51,10 +66,16 @@ const getStatusLabelKey = (status: string) => {
 
 export const EquipmentPage: React.FC = () => {
   const { t } = useTranslation();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
   const navigate = useNavigate();
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
+  const specRequestRef = useRef<number | null>(null);
 
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [locationFilter, setLocationFilter] = useState('');
@@ -79,44 +100,22 @@ export const EquipmentPage: React.FC = () => {
     notes: '',
   });
 
+  // No invented data (C-05): show the real list, an empty state or an error with retry.
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    const [eqData, catData] = await Promise.allSettled([equipmentApi.getAll(), categoriesApi.getAll()]);
+    if (eqData.status === 'fulfilled') setEquipmentList(eqData.value);
+    else setLoadError(true);
+    if (catData.status === 'fulfilled') setCategories(catData.value);
+    const failure = firstRejection([eqData, catData]);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
+
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const [eqData, catData] = await Promise.allSettled([
-          equipmentApi.getAll(),
-          categoriesApi.getAll(),
-        ]);
-
-        if (eqData.status === 'fulfilled' && eqData.value.length > 0) {
-          setEquipmentList(eqData.value);
-        } else {
-          setEquipmentList([
-            { id: 1, company_id: 1, category_id: 1, code: 'MAC-001', name: 'Haas VF-2SS', brand: 'Haas Automation', model: 'VF-2SS', serial_number: 'HAAS-9982', location: 'Taller de Mecanizado', status: 'ACTIVE', criticality: 'HIGH', created_at: '', acquisition_date: '2023-05-12' },
-            { id: 2, company_id: 1, category_id: 2, code: 'CNV-102', name: 'Banda Transportadora C2', brand: 'FlexLink', model: 'X45', serial_number: 'FL-4521', location: 'Línea de Ensamble A', status: 'MAINTENANCE', criticality: 'HIGH', created_at: '', acquisition_date: '2022-11-01' },
-            { id: 3, company_id: 1, category_id: 3, code: 'HVAC-004', name: 'Torre de Enfriamiento Unit 4', brand: 'Trane', model: 'CTA-500', serial_number: 'TR-0043', location: 'Terraza Sector Este', status: 'OUT_OF_SERVICE', criticality: 'MEDIUM', created_at: '', acquisition_date: '2021-08-20' },
-            { id: 4, company_id: 1, category_id: 4, code: 'VEH-041', name: 'Montacargas Eléctrico F-01', brand: 'Toyota', model: '8FBE20', serial_number: 'TY-8831', location: 'Almacén Central', status: 'ACTIVE', criticality: 'MEDIUM', created_at: '', acquisition_date: '2024-02-10' },
-            { id: 5, company_id: 1, category_id: 1, code: 'PMP-002', name: 'Bomba de Alta Presión P-2', brand: 'Grundfos', model: 'CRN 32-4', serial_number: 'GF-3200', location: 'Sala de Calderas', status: 'DECOMMISSIONED', criticality: 'LOW', created_at: '', acquisition_date: '2020-03-15' },
-          ]);
-        }
-
-        if (catData.status === 'fulfilled' && catData.value.length > 0) {
-          setCategories(catData.value);
-        } else {
-          setCategories([
-            { id: 1, company_id: 1, code: 'CNC', name: 'Máquinas CNC' },
-            { id: 2, company_id: 1, code: 'CNV', name: 'Transportadores' },
-            { id: 3, company_id: 1, code: 'HVAC', name: 'Climatización y Frío' },
-            { id: 4, company_id: 1, code: 'VEH', name: 'Vehículos de Planta' },
-          ]);
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   const filtered = equipmentList.filter((eq) => {
     if (locationFilter && !eq.location?.toLowerCase().includes(locationFilter.toLowerCase())) return false;
@@ -124,6 +123,8 @@ export const EquipmentPage: React.FC = () => {
     if (statusFilter && eq.status !== statusFilter) return false;
     return true;
   });
+  // 25 rows per page in both views (C-24).
+  const { page, pages, pageItems, setPage } = usePagination(filtered);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'view'>('create');
@@ -163,22 +164,16 @@ export const EquipmentPage: React.FC = () => {
     setModalMode('view');
     setSelectedEq(eq);
     setIsModalOpen(true);
+    setCurrentSpec(null);
+    specRequestRef.current = eq.id;
     try {
       const spec = await equipmentApi.getSpec(eq.id);
-      setCurrentSpec(spec);
-    } catch {
-      setCurrentSpec({
-        id: 1,
-        equipment_id: eq.id,
-        manufacturer: eq.brand || 'Fabricante Industrial',
-        power: '15 kW (20 HP)',
-        voltage: '220V / 440V Trifásico',
-        current: '45 A',
-        capacity: '500 kg/h',
-        weight: '1,250 kg',
-        manual_url: 'https://docs.smartmaintenance.io/manuals/sample.pdf',
-        notes: 'Requiere lubricación ISO VG 68 cada 500 horas.',
-      });
+      // Another equipment was opened meanwhile: never show this sheet in its modal.
+      if (specRequestRef.current === eq.id) setCurrentSpec(spec);
+    } catch (err) {
+      if (specRequestRef.current !== eq.id) return;
+      // 404 = no technical sheet yet: show the empty section instead of invented specs.
+      if (!(err instanceof ApiError && err.status === 404)) showApiError(err);
     }
   };
 
@@ -215,85 +210,75 @@ export const EquipmentPage: React.FC = () => {
     setIsSpecModalOpen(true);
   };
 
-  const handleSaveSpec = async (e: React.FormEvent) => {
+  const handleSaveSpec = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEq) return;
     try {
       const updated = await equipmentApi.upsertSpec(selectedEq.id, specForm);
       setCurrentSpec(updated);
-    } catch {
-      setCurrentSpec({
-        id: Date.now(),
-        equipment_id: selectedEq.id,
-        ...specForm,
-      });
+      setIsSpecModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open with the user's input
     }
-    setIsSpecModalOpen(false);
-  };
+  });
 
-  const handleCreateCategory = async (e: React.FormEvent) => {
+  const handleCreateCategory = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const fresh = await categoriesApi.create(catForm);
       setCategories([...categories, fresh]);
       setCatForm({ code: '', name: '', description: '' });
       setIsCatModalOpen(false);
-    } catch {
-      const mock: Category = { id: Date.now(), company_id: 1, ...catForm };
-      setCategories([...categories, mock]);
-      setCatForm({ code: '', name: '', description: '' });
-      setIsCatModalOpen(false);
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
 
-  const handleSaveEquipment = async (e: React.FormEvent) => {
+  const handleSaveEquipment = guard(async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      category_id: eqForm.category_id ? Number(eqForm.category_id) : undefined,
-      code: eqForm.code,
+    // Shared fields; the code is fixed once created, so the update never sends it
+    // (C-09: an unknown field is a 422). An empty date is "no date", not "".
+    const fields: EquipmentUpdatePayload = {
+      category_id: eqForm.category_id ? Number(eqForm.category_id) : null,
       name: eqForm.name,
       brand: eqForm.brand,
       model: eqForm.model,
       serial_number: eqForm.serial_number,
       location: eqForm.location,
-      acquisition_date: eqForm.acquisition_date,
+      acquisition_date: eqForm.acquisition_date || null,
       criticality: eqForm.criticality,
       status: eqForm.status,
     };
 
-    if (modalMode === 'create') {
-      try {
-        const fresh = await equipmentApi.create(payload as any);
+    try {
+      if (modalMode === 'create') {
+        const payload: EquipmentCreatePayload = { ...fields, code: eqForm.code, name: eqForm.name };
+        const fresh = await equipmentApi.create(payload);
         setEquipmentList([fresh, ...equipmentList]);
-      } catch {
-        const mock: Equipment = {
-          id: Date.now(),
-          company_id: 1,
-          ...payload,
-          created_at: new Date().toISOString(),
-        };
-        setEquipmentList([mock, ...equipmentList]);
-      }
-    } else if (modalMode === 'edit' && selectedEq) {
-      try {
-        const updated = await equipmentApi.update(selectedEq.id, payload as any);
+      } else if (modalMode === 'edit' && selectedEq) {
+        const updated = await equipmentApi.update(selectedEq.id, fields);
         setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? updated : e));
-      } catch {
-        setEquipmentList(equipmentList.map((e) => e.id === selectedEq.id ? { ...e, ...payload } : e));
       }
+      setIsModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open so the user can fix the data
     }
-    setIsModalOpen(false);
-  };
+  });
 
-  const handleToggleActive = async (eq: Equipment) => {
+  const handleToggleActive = rowGuard.guard((eq) => eq.id, async (eq: Equipment) => {
     const nextStatus: EquipmentStatus = eq.status === 'DECOMMISSIONED' ? 'ACTIVE' : 'DECOMMISSIONED';
     try {
       const updated = await equipmentApi.update(eq.id, { status: nextStatus });
       setEquipmentList(equipmentList.map((e) => e.id === eq.id ? updated : e));
-    } catch {
-      setEquipmentList(equipmentList.map((e) => e.id === eq.id ? { ...e, status: nextStatus } : e));
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const catDirty = useDirty(catForm, isCatModalOpen);
+  const specDirty = useDirty(specForm, isSpecModalOpen);
+  const eqDirty = useDirty(eqForm, isModalOpen && modalMode !== 'view');
 
   return (
     <div className="space-y-6 font-sans">
@@ -310,7 +295,7 @@ export const EquipmentPage: React.FC = () => {
             className="px-3 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer"
           >
             <Settings2 className="w-4 h-4 text-primary" />
-            Categorías
+            {t('equipment.categories.button')}
           </button>
           <button className="px-4 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer">
             <Download className="w-4 h-4" />
@@ -387,6 +372,7 @@ export const EquipmentPage: React.FC = () => {
             <List className="w-5 h-5" />
           </button>
           <button
+            data-testid="eq-view-grid-btn"
             onClick={() => setViewMode('grid')}
             className={`p-1.5 rounded transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-surface-container-low text-primary border border-border-light' : 'text-outline-variant hover:bg-surface-container-low'}`}
           >
@@ -416,12 +402,16 @@ export const EquipmentPage: React.FC = () => {
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-secondary"><Spinner size="md" /></td>
                   </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={7} className="py-6 px-4"><ErrorState onRetry={fetchData} /></td>
+                  </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-secondary">No se encontraron equipos registrados.</td>
+                    <td colSpan={7} className="py-12 text-center text-secondary">{t('equipment.empty')}</td>
                   </tr>
                 ) : (
-                  filtered.map((eq) => {
+                  pageItems.map((eq) => {
                     const cat = categories.find((c) => c.id === eq.category_id);
                     return (
                       <tr key={eq.id} className="hover:bg-surface-container-low/50 dark:hover:bg-slate-800/40 transition-colors">
@@ -446,7 +436,7 @@ export const EquipmentPage: React.FC = () => {
                                 ? 'bg-amber-50 text-amber-700 border border-amber-200'
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             }`}>
-                            {eq.criticality}
+                            {enumLabel(eq.criticality)}
                           </span>
                         </td>
                         <td className="py-3 px-4">
@@ -461,23 +451,33 @@ export const EquipmentPage: React.FC = () => {
                               data-testid="eq-view-btn"
                               onClick={() => openViewModal(eq)}
                               className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
-                              title="Ver Ficha y Detalles"
+                              title={t('equipment.actions.view')}
                             >
                               <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              data-testid="eq-history-btn"
+                              onClick={() => navigate(`/equipment/${eq.id}/history`)}
+                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              title={t('equipment.history.open')}
+                              aria-label={t('equipment.history.open')}
+                            >
+                              <History className="w-4 h-4" />
                             </button>
                             <button
                               data-testid="eq-edit-btn"
                               onClick={() => openEditModal(eq)}
                               className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
-                              title="Editar"
+                              title={t('common.edit')}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
                               data-testid="eq-archive-btn"
                               onClick={() => handleToggleActive(eq)}
+                              disabled={rowGuard.isBusy(eq.id)}
                               className={`text-outline transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer ${eq.status === 'DECOMMISSIONED' ? 'hover:text-success' : 'hover:text-danger'}`}
-                              title={eq.status === 'DECOMMISSIONED' ? 'Reactivar' : 'Inhabilitar'}
+                              title={eq.status === 'DECOMMISSIONED' ? t('equipment.actions.reactivate') : t('equipment.actions.disable')}
                             >
                               <Archive className="w-4 h-4" />
                             </button>
@@ -491,9 +491,15 @@ export const EquipmentPage: React.FC = () => {
             </table>
           </div>
         </div>
+      ) : isLoading ? (
+        <div className="flex justify-center p-12">
+          <Spinner size="lg" />
+        </div>
+      ) : loadError ? (
+        <ErrorState onRetry={fetchData} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((eq) => (
+          {pageItems.map((eq) => (
             <div key={eq.id} className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-4 shadow-soft flex flex-col justify-between space-y-3">
               <div className="flex justify-between items-start">
                 <div>
@@ -503,17 +509,18 @@ export const EquipmentPage: React.FC = () => {
                 </div>
                 <div className="flex gap-1">
                   <button data-testid="eq-view-btn" onClick={() => openViewModal(eq)} className="p-1 text-outline hover:text-primary"><Eye className="w-4 h-4" /></button>
+                  <button data-testid="eq-history-btn" onClick={() => navigate(`/equipment/${eq.id}/history`)} className="p-1 text-outline hover:text-primary" title={t('equipment.history.open')} aria-label={t('equipment.history.open')}><History className="w-4 h-4" /></button>
                   <button data-testid="eq-edit-btn" onClick={() => openEditModal(eq)} className="p-1 text-outline hover:text-primary"><Edit className="w-4 h-4" /></button>
                 </div>
               </div>
               <div className="text-xs text-secondary space-y-1">
-                <div>Ubicación: <span className="font-semibold text-on-surface">{eq.location || '—'}</span></div>
-                <div>Serie: <span className="font-mono text-on-surface">{eq.serial_number || '—'}</span></div>
+                <div>{t('equipment.table.location')}: <span className="font-semibold text-on-surface">{eq.location || '—'}</span></div>
+                <div>{t('equipment.card.serial')}: <span className="font-mono text-on-surface">{eq.serial_number || '—'}</span></div>
               </div>
               <div className="pt-2 border-t border-border-light flex justify-between items-center">
                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${statusStyles[eq.status]}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${StatusDot[eq.status]}`} />
-                  {eq.status}
+                  {enumLabel(eq.status)}
                 </span>
                 <span className="text-[10px] uppercase font-bold text-secondary">{eq.criticality}</span>
               </div>
@@ -521,21 +528,23 @@ export const EquipmentPage: React.FC = () => {
           ))}
         </div>
       )}
+      {!isLoading && !loadError && <Pagination page={page} pages={pages} onChange={setPage} />}
 
       {/* ─── Modal: Category Management ─── */}
       <Modal
         isOpen={isCatModalOpen}
+        dirty={catDirty}
         onClose={() => setIsCatModalOpen(false)}
-        title="Gestión de Categorías de Equipos"
+        title={t('equipment.categories.title')}
       >
         <div className="space-y-4">
           <form onSubmit={handleCreateCategory} className="p-3 bg-surface-container-low rounded-lg space-y-3">
-            <h4 className="text-xs font-bold text-on-surface">Agregar Nueva Categoría</h4>
+            <h4 className="text-xs font-bold text-on-surface">{t('equipment.categories.addTitle')}</h4>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
                 required
-                placeholder="Código (ej: PUMP)"
+                placeholder={t('equipment.categories.codePlaceholder')}
                 value={catForm.code}
                 onChange={(e) => setCatForm({ ...catForm, code: e.target.value })}
                 className="bg-surface border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
@@ -543,24 +552,24 @@ export const EquipmentPage: React.FC = () => {
               <input
                 type="text"
                 required
-                placeholder="Nombre (ej: Bombas)"
+                placeholder={t('equipment.categories.namePlaceholder')}
                 value={catForm.name}
                 onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
                 className="bg-surface border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
               />
             </div>
             <textarea
-              placeholder="Descripción opcional..."
+              placeholder={t('equipment.categories.descriptionPlaceholder')}
               value={catForm.description}
               onChange={(e) => setCatForm({ ...catForm, description: e.target.value })}
               rows={2}
               className="w-full bg-surface border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
             />
-            <Button size="sm" variant="primary" type="submit">Guardar Categoría</Button>
+            <Button size="sm" variant="primary" type="submit" isLoading={busy}>{t('equipment.categories.save')}</Button>
           </form>
 
           <div className="space-y-2">
-            <h4 className="text-xs font-bold text-secondary uppercase">Categorías Existentes</h4>
+            <h4 className="text-xs font-bold text-secondary uppercase">{t('equipment.categories.existing')}</h4>
             <div className="max-h-48 overflow-y-auto divide-y divide-border-light border border-border-light rounded-lg">
               {categories.map((c) => (
                 <div key={c.id} className="p-2.5 flex justify-between items-center text-xs">
@@ -579,75 +588,76 @@ export const EquipmentPage: React.FC = () => {
       {/* ─── Modal: Technical Specs Editor ─── */}
       <Modal
         isOpen={isSpecModalOpen}
+        dirty={specDirty}
         onClose={() => setIsSpecModalOpen(false)}
-        title={`Ficha Técnica — ${selectedEq?.name || 'Equipo'}`}
+        title={t('equipment.spec.modalTitle', { name: selectedEq?.name ?? '' })}
       >
         <form onSubmit={handleSaveSpec} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-bold block mb-1">Fabricante</label>
+              <label className="font-bold block mb-1">{t('equipment.spec.manufacturer')}</label>
               <input
                 type="text"
                 value={specForm.manufacturer}
                 onChange={(e) => setSpecForm({ ...specForm, manufacturer: e.target.value })}
                 className="w-full border border-border-light rounded px-2.5 py-1.5"
-                placeholder="Ej: Haas Automation Inc."
+                placeholder={t('equipment.spec.manufacturerPlaceholder')}
               />
             </div>
             <div>
-              <label className="font-bold block mb-1">Potencia</label>
+              <label className="font-bold block mb-1">{t('equipment.spec.power')}</label>
               <input
                 type="text"
                 value={specForm.power}
                 onChange={(e) => setSpecForm({ ...specForm, power: e.target.value })}
                 className="w-full border border-border-light rounded px-2.5 py-1.5"
-                placeholder="Ej: 22.4 kW (30 hp)"
+                placeholder={t('equipment.spec.powerPlaceholder')}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-bold block mb-1">Voltaje Operativo</label>
+              <label className="font-bold block mb-1">{t('equipment.spec.voltage')}</label>
               <input
                 type="text"
                 value={specForm.voltage}
                 onChange={(e) => setSpecForm({ ...specForm, voltage: e.target.value })}
                 className="w-full border border-border-light rounded px-2.5 py-1.5"
-                placeholder="Ej: 220V / 380V Trifásico"
+                placeholder={t('equipment.spec.voltagePlaceholder')}
               />
             </div>
             <div>
-              <label className="font-bold block mb-1">Corriente Nominal</label>
+              <label className="font-bold block mb-1">{t('equipment.spec.current')}</label>
               <input
                 type="text"
                 value={specForm.current}
                 onChange={(e) => setSpecForm({ ...specForm, current: e.target.value })}
                 className="w-full border border-border-light rounded px-2.5 py-1.5"
-                placeholder="Ej: 50 A"
+                placeholder={t('equipment.spec.currentPlaceholder')}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-bold block mb-1">Capacidad Máxima</label>
+              <label className="font-bold block mb-1">{t('equipment.spec.capacity')}</label>
               <input
                 type="text"
                 value={specForm.capacity}
                 onChange={(e) => setSpecForm({ ...specForm, capacity: e.target.value })}
                 className="w-full border border-border-light rounded px-2.5 py-1.5"
-                placeholder="Ej: 1,500 kg carga"
+                placeholder={t('equipment.spec.capacityPlaceholder')}
               />
             </div>
             <div>
-              <label className="font-bold block mb-1">Peso Total</label>
+              <label className="font-bold block mb-1">{t('equipment.spec.weight')}</label>
               <input
                 type="text"
                 value={specForm.weight}
                 onChange={(e) => setSpecForm({ ...specForm, weight: e.target.value })}
                 className="w-full border border-border-light rounded px-2.5 py-1.5"
-                placeholder="Ej: 3,400 kg"
+                placeholder={t('equipment.spec.weightPlaceholder')}
               />
             </div>
           </div>
@@ -664,19 +674,19 @@ export const EquipmentPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-bold block mb-1">Observaciones Técnicas y Recomendaciones</label>
+            <label className="font-bold block mb-1">{t('equipment.spec.notes')}</label>
             <textarea
               rows={2}
               value={specForm.notes}
               onChange={(e) => setSpecForm({ ...specForm, notes: e.target.value })}
               className="w-full border border-border-light rounded px-2.5 py-1.5"
-              placeholder="Mantenimiento preventivo especial, tipo de aceite..."
+              placeholder={t('equipment.spec.notesPlaceholder')}
             />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" type="button" onClick={() => setIsSpecModalOpen(false)}>Cancelar</Button>
-            <Button variant="primary" type="submit">Guardar Ficha Técnica</Button>
+            <Button variant="outline" type="button" onClick={() => setIsSpecModalOpen(false)}>{t('common.cancel')}</Button>
+            <Button variant="primary" type="submit" isLoading={busy}>{t('equipment.spec.save')}</Button>
           </div>
         </form>
       </Modal>
@@ -684,6 +694,7 @@ export const EquipmentPage: React.FC = () => {
       {/* ─── Modal: Equipment View / Create / Edit ─── */}
       <Modal
         isOpen={isModalOpen}
+        dirty={eqDirty}
         onClose={() => setIsModalOpen(false)}
         dataTestId={
           modalMode === 'view'
@@ -694,17 +705,17 @@ export const EquipmentPage: React.FC = () => {
         }
         title={
           modalMode === 'view'
-            ? 'Detalles de Equipo'
+            ? t('equipment.modal.view')
             : modalMode === 'edit'
-              ? 'Editar Equipo'
-              : 'Registrar Nuevo Equipo'
+              ? t('equipment.modal.edit')
+              : t('equipment.modal.create')
         }
       >
         {modalMode === 'view' && selectedEq ? (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className={`px-2 py-1 rounded text-xs font-bold ${statusStyles[selectedEq.status]}`}>
-                {selectedEq.status}
+                {enumLabel(selectedEq.status)}
               </span>
               <span className="text-xs text-secondary font-mono">{selectedEq.code}</span>
             </div>
@@ -715,9 +726,9 @@ export const EquipmentPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-4 text-xs pt-3 border-t border-border-light">
               <div>
-                <span className="block text-[10px] uppercase font-bold text-secondary">Categoría</span>
+                <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.table.category')}</span>
                 <span className="text-on-surface dark:text-white">
-                  {categories.find((c) => c.id === selectedEq.category_id)?.name || 'Sin Categoría'}
+                  {categories.find((c) => c.id === selectedEq.category_id)?.name || t('equipment.modal.noCategory')}
                 </span>
               </div>
               <div>
@@ -725,17 +736,17 @@ export const EquipmentPage: React.FC = () => {
                 <span className="font-mono text-on-surface dark:text-white">{selectedEq.serial_number || '—'}</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-secondary">Ubicación</span>
+                <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.table.location')}</span>
                 <span className="text-on-surface dark:text-white">{selectedEq.location || '—'}</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-secondary">Fecha Adquisición</span>
+                <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.modal.acquisitionDate')}</span>
                 <span className="text-on-surface dark:text-white">{selectedEq.acquisition_date || '—'}</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-secondary">Criticidad</span>
+                <span className="block text-[10px] uppercase font-bold text-secondary">{t('equipment.table.criticality')}</span>
                 <span className={`font-semibold ${selectedEq.criticality === 'HIGH' ? 'text-danger' : 'text-on-surface'}`}>
-                  {selectedEq.criticality}
+                  {enumLabel(selectedEq.criticality)}
                 </span>
               </div>
             </div>
@@ -745,37 +756,40 @@ export const EquipmentPage: React.FC = () => {
               <div className="flex justify-between items-center">
                 <h4 className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                   <Cpu className="w-4 h-4 text-primary" />
-                  Ficha Técnica
+                  {t('equipment.spec.title')}
                 </h4>
                 <button
                   type="button"
                   onClick={() => handleOpenSpecModal(selectedEq)}
                   className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
                 >
-                  Editar Ficha
+                  {t('equipment.spec.edit')}
                 </button>
               </div>
 
               {currentSpec ? (
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div><span className="text-secondary">Fabricante:</span> <strong className="text-on-surface">{currentSpec.manufacturer || '—'}</strong></div>
-                  <div><span className="text-secondary">Potencia:</span> <strong className="text-on-surface">{currentSpec.power || '—'}</strong></div>
-                  <div><span className="text-secondary">Voltaje:</span> <strong className="text-on-surface">{currentSpec.voltage || '—'}</strong></div>
-                  <div><span className="text-secondary">Corriente:</span> <strong className="text-on-surface">{currentSpec.current || '—'}</strong></div>
-                  <div><span className="text-secondary">Capacidad:</span> <strong className="text-on-surface">{currentSpec.capacity || '—'}</strong></div>
-                  <div><span className="text-secondary">Peso:</span> <strong className="text-on-surface">{currentSpec.weight || '—'}</strong></div>
+                  <div><span className="text-secondary">{t('equipment.spec.manufacturer')}:</span> <strong className="text-on-surface">{currentSpec.manufacturer || '—'}</strong></div>
+                  <div><span className="text-secondary">{t('equipment.spec.power')}:</span> <strong className="text-on-surface">{currentSpec.power || '—'}</strong></div>
+                  <div><span className="text-secondary">{t('equipment.spec.voltageShort')}:</span> <strong className="text-on-surface">{currentSpec.voltage || '—'}</strong></div>
+                  <div><span className="text-secondary">{t('equipment.spec.currentShort')}:</span> <strong className="text-on-surface">{currentSpec.current || '—'}</strong></div>
+                  <div><span className="text-secondary">{t('equipment.spec.capacityShort')}:</span> <strong className="text-on-surface">{currentSpec.capacity || '—'}</strong></div>
+                  <div><span className="text-secondary">{t('equipment.spec.weightShort')}:</span> <strong className="text-on-surface">{currentSpec.weight || '—'}</strong></div>
                 </div>
               ) : (
-                <p className="text-[11px] text-secondary italic">Sin ficha técnica cargada.</p>
+                <p className="text-[11px] text-secondary italic">{t('equipment.spec.empty')}</p>
               )}
             </div>
 
             <div className="flex justify-end gap-2 pt-3">
               <Button variant="outline" onClick={() => setIsModalOpen(false)}>
-                Cerrar
+                {t('common.close')}
+              </Button>
+              <Button variant="outline" onClick={() => navigate(`/equipment/${selectedEq.id}/history`)} data-testid="eq-history-link">
+                {t('equipment.history.open')}
               </Button>
               <Button variant="primary" onClick={() => openEditModal(selectedEq)}>
-                Editar Equipo
+                {t('equipment.modal.edit')}
               </Button>
             </div>
           </div>
@@ -783,24 +797,24 @@ export const EquipmentPage: React.FC = () => {
           <form onSubmit={handleSaveEquipment} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Código Equipo *</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.form.code')} *</label>
                 <input
                   type="text"
                   required
                   value={eqForm.code}
                   onChange={(e) => setEqForm({ ...eqForm, code: e.target.value })}
-                  placeholder="CNC-001"
+                  placeholder={t('equipment.form.codePlaceholder')}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Nombre Equipo *</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.form.name')} *</label>
                 <input
                   type="text"
                   required
                   value={eqForm.name}
                   onChange={(e) => setEqForm({ ...eqForm, name: e.target.value })}
-                  placeholder="Torno Haas"
+                  placeholder={t('equipment.form.namePlaceholder')}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                 />
               </div>
@@ -808,14 +822,14 @@ export const EquipmentPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Categoría</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.table.category')}</label>
                 <select
                   data-testid="eq-form-category"
                   value={eqForm.category_id}
                   onChange={(e) => setEqForm({ ...eqForm, category_id: e.target.value })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="">Seleccionar Categoría...</option>
+                  <option value="">{t('equipment.form.selectCategory')}</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.code})
@@ -824,13 +838,13 @@ export const EquipmentPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Número de Serie</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.table.serial')}</label>
                 <input
                   type="text"
                   data-testid="eq-form-serial"
                   value={eqForm.serial_number}
                   onChange={(e) => setEqForm({ ...eqForm, serial_number: e.target.value })}
-                  placeholder="SN-99824"
+                  placeholder={t('equipment.form.serialPlaceholder')}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none font-mono"
                 />
               </div>
@@ -838,22 +852,22 @@ export const EquipmentPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Marca</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.form.brand')}</label>
                 <input
                   type="text"
                   value={eqForm.brand}
                   onChange={(e) => setEqForm({ ...eqForm, brand: e.target.value })}
-                  placeholder="Haas"
+                  placeholder={t('equipment.form.brandPlaceholder')}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Modelo</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.form.model')}</label>
                 <input
                   type="text"
                   value={eqForm.model}
                   onChange={(e) => setEqForm({ ...eqForm, model: e.target.value })}
-                  placeholder="VF-2"
+                  placeholder={t('equipment.form.modelPlaceholder')}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                 />
               </div>
@@ -861,17 +875,17 @@ export const EquipmentPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Ubicación</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.table.location')}</label>
                 <input
                   type="text"
                   value={eqForm.location}
                   onChange={(e) => setEqForm({ ...eqForm, location: e.target.value })}
-                  placeholder="Planta A"
+                  placeholder={t('equipment.form.locationPlaceholder')}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Fecha de Adquisición</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.modal.acquisitionDate')}</label>
                 <input
                   type="date"
                   data-testid="eq-form-acquisition-date"
@@ -884,27 +898,27 @@ export const EquipmentPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Criticidad</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.table.criticality')}</label>
                 <select
                   value={eqForm.criticality}
                   onChange={(e) => setEqForm({ ...eqForm, criticality: e.target.value as Criticality })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="LOW">BAJA</option>
-                  <option value="MEDIUM">MEDIA</option>
-                  <option value="HIGH">ALTA</option>
+                  <option value="LOW">{t('common.status.LOW')}</option>
+                  <option value="MEDIUM">{t('common.status.MEDIUM')}</option>
+                  <option value="HIGH">{t('common.status.HIGH')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Estado</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('equipment.table.status')}</label>
                 <select
                   value={eqForm.status}
                   onChange={(e) => setEqForm({ ...eqForm, status: e.target.value as EquipmentStatus })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="ACTIVE">OPERACIONAL</option>
-                  <option value="MAINTENANCE">EN MANTENIMIENTO</option>
-                  <option value="OUT_OF_SERVICE">FUERA DE SERVICIO</option>
+                  <option value="ACTIVE">{t('common.status.ACTIVE')}</option>
+                  <option value="MAINTENANCE">{t('common.status.MAINTENANCE')}</option>
+                  <option value="OUT_OF_SERVICE">{t('common.status.OUT_OF_SERVICE')}</option>
                   <option value="DECOMMISSIONED">INACTIVO / DESMANTELADO</option>
                 </select>
               </div>
@@ -912,10 +926,10 @@ export const EquipmentPage: React.FC = () => {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
-                Cancelar
+                {t('common.cancel')}
               </Button>
-              <Button variant="primary" type="submit">
-                {modalMode === 'edit' ? 'Guardar Cambios' : 'Registrar Equipo'}
+              <Button variant="primary" type="submit" isLoading={busy}>
+                {modalMode === 'edit' ? t('equipment.form.saveChanges') : t('equipment.form.create')}
               </Button>
             </div>
           </form>

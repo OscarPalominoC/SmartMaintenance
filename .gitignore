@@ -3,6 +3,19 @@
 bower_components/
 backend/venv/
 */.env
+.env
+.env.local
+.env.*.local
+*/.env.local
+*/.env.*.local
+!.env.example
+backend/static/
+# Local data and generated files: never versioned (C-02)
+*.db
+backend/exports/
+backend/evidence/
+.claude/
+.agents/
 
 # Ignore build artifacts
 */dist/
@@ -29,3 +42,15 @@ yarn.lock
 
 */screens/
 */*/screens/
+# Root-level only: backend/docs and frontend/docs must stay tracked. The source PDFs
+# stay out; the user manual and the data policy draft (C-26) are versioned.
+/docs/*
+!/docs/manual-usuario.md
+!/docs/politica-datos.md
+/informe.md
+/plan_de_correcciones.md
+# Local OpenAPI export (C-11); the versioned contract is backend/openapi-baseline.json.
+backend/openapi.json
+
+# Locust output (C-25)
+backend/loadtest/results/

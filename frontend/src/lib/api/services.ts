@@ -1,17 +1,59 @@
-import { apiClient } from './client';
 import {
+  apiClient,
+  apiFetch,
+  requestLogout,
+  requestTokenRefresh,
+  revokeOrphanPair,
+  runSessionChange,
+  sameSessionOwner,
+  throwIfNotOk,
+} from './client';
+import { tokenStorage } from '../auth/tokenStorage';
+import { reportDownloadFilename } from './downloadFilename';
+import {
+  ActivityUpdatePayload,
+  CalendarStatus,
+  CalendarEventCreatePayload,
+  CategoryCreatePayload,
+  CategoryUpdatePayload,
+  CompanyUpdatePayload,
+  EquipmentCreatePayload,
+  EquipmentUpdatePayload,
+  EvidenceStage,
+  IncidentCreatePayload,
+  IncidentUpdatePayload,
+  LoginPayload,
+  MaintenancePlanCreatePayload,
+  MaintenancePlanUpdatePayload,
+  MaintenanceTypeCreatePayload,
+  PasswordChangePayload,
+  RegisterPayload,
+  RoleCreatePayload,
+  RoleUpdatePayload,
+  SignatureCreatePayload,
+  TechnicalSpecPayload,
+  UserCreatePayload,
+  UserUpdatePayload,
+  WorkOrderCreatePayload,
+  WorkOrderUpdatePayload,
+  PasswordChangeResult,
   Equipment,
   EquipmentSpec,
   EquipmentHistory,
+  EquipmentHistoryFilters,
   Category,
   MaintenanceType,
   MaintenancePlan,
   CalendarEvent,
   WorkOrder,
+  WorkOrderApproval,
   WorkOrderActivity,
   WorkOrderEvidence,
+  WorkOrderReview,
   WorkOrderSignature,
   Incident,
+  IncidentConversion,
+  IncidentConvertPayload,
   User,
   Role,
   Permission,
@@ -23,37 +65,70 @@ import {
   ReportGenerateRequest,
   ReportPreviewData,
   AuditLog,
-  AuthTokens
+  Paginated,
+  AuthTokens,
+  UserPreferencesPayload,
+  GlobalSearchResult,
 } from '../../types/domain';
+
+
+// --- PAGINATION (C-24) ---
+/** Largest page the API serves. */
+export const MAX_PAGE_SIZE = 100;
+/** getAll() stops here: at most MAX_PAGES x MAX_PAGE_SIZE items for a select or a dashboard. */
+export const MAX_PAGES = 50;
+
+function getPageOf<T>(endpoint: string, page = 1, size = 50): Promise<Paginated<T>> {
+  return apiClient<Paginated<T>>(endpoint, { params: { 'page[number]': page, 'page[size]': size } });
+}
+
+/** Every page of a listing, in order, with the largest page size (bounded by MAX_PAGES). */
+async function getAllPagesOf<T>(endpoint: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const result = await getPageOf<T>(endpoint, page, MAX_PAGE_SIZE);
+    items.push(...result.data);
+    if (page >= result.meta.pages || result.data.length === 0) break;
+  }
+  return items;
+}
 
 // --- AUTH API ---
 export const authApi = {
-  login: (data: { email: string; password: string }) =>
+  login: (data: LoginPayload) =>
     apiClient<AuthTokens>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
 
-  register: (data: {
-    company: { name: string; nit?: string; address?: string; phone?: string; email?: string };
-    first_name: string;
-    last_name?: string;
-    email: string;
-    password: string;
-  }) => apiClient<AuthTokens>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  register: (data: RegisterPayload) =>
+    apiClient<AuthTokens>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
 
-  refresh: (refreshToken: string) =>
-    apiClient<AuthTokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refresh_token: refreshToken }) }),
+  refresh: (refreshToken: string) => requestTokenRefresh(refreshToken) as Promise<AuthTokens>,
 
-  logout: () => apiClient<{ message: string }>('/auth/logout', { method: 'POST' }),
+  // Sends the refresh token so the server revokes it (C-04).
+  logout: (refreshToken?: string | null) => requestLogout(refreshToken),
+  /** Revoke an abandoned pair (fire and forget), e.g. a login whose session could not load. */
+  revokePair: (refreshToken: string) => revokeOrphanPair(refreshToken),
 
   getMe: () => apiClient<User>('/auth/me'),
+  /** Recovery link by email (C-13): the server answers the same for any address. */
+  forgotPassword: (email: string) =>
+    apiClient<{ message: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, newPassword: string) =>
+    apiClient<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, new_password: newPassword }),
+    }),
+  /** The signed-in user's own preferences (C-14): alert emails and their language. */
+  updatePreferences: (data: UserPreferencesPayload) =>
+    apiClient<User>('/auth/me/preferences', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
 // --- COMPANY API ---
 export const companyApi = {
   getMe: () => apiClient<Company>('/companies/me'),
-  updateMe: (data: Partial<Company>) =>
+  updateMe: (data: CompanyUpdatePayload) =>
     apiClient<Company>('/companies/me', { method: 'PATCH', body: JSON.stringify(data) }),
   getMyCompany: () => apiClient<Company>('/companies/me'),
-  updateMyCompany: (data: Partial<Company>) =>
+  updateMyCompany: (data: CompanyUpdatePayload) =>
     apiClient<Company>('/companies/me', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
@@ -63,23 +138,39 @@ export const companiesApi = companyApi;
 export const usersApi = {
   getAll: () => apiClient<User[]>('/users'),
   getById: (id: number) => apiClient<User>(`/users/${id}`),
-  create: (data: { first_name: string; last_name?: string; email: string; password: string; phone?: string }) =>
+  create: (data: UserCreatePayload) =>
     apiClient<User>('/users', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<User>) =>
+  update: (id: number, data: UserUpdatePayload) =>
     apiClient<User>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/users/${id}`, { method: 'DELETE' }),
   deactivate: (id: number) => apiClient<User>(`/users/${id}/deactivate`, { method: 'PATCH' }),
-  changePassword: (data: { current_password: string; new_password: string }) =>
-    apiClient<{ message: string }>('/users/me/password', { method: 'POST', body: JSON.stringify(data) }),
+  // The server ends every other session and returns a fresh pair for this device (C-04).
+  changePassword: (data: PasswordChangePayload) =>
+    runSessionChange(async (startedWith) => {
+      const result = await apiClient<PasswordChangeResult>('/users/me/password', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        partOfSessionChange: true,
+      });
+      const current = tokenStorage.getRefreshToken();
+      // Logged out (or the session was otherwise replaced) meanwhile: never sign back in.
+      // A renewal of the same session meanwhile is fine; a logout or another login is not.
+      if (!current || !(current === startedWith || sameSessionOwner(current, startedWith))) {
+        revokeOrphanPair(result.refresh_token);
+        return result;
+      }
+      tokenStorage.setTokens(result.access_token, result.refresh_token);
+      return result;
+    }),
   getTechniciansWorkload: () => apiClient<Array<{ user_id: number; name: string; email: string; active_orders: number; is_available: boolean }>>('/users/technicians-workload'),
 };
 
 export const rolesApi = {
   getAll: () => apiClient<Role[]>('/roles'),
   getById: (id: number) => apiClient<Role>(`/roles/${id}`),
-  create: (data: { code: string; name: string; description?: string }) =>
+  create: (data: RoleCreatePayload) =>
     apiClient<Role>('/roles', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Role>) =>
+  update: (id: number, data: RoleUpdatePayload) =>
     apiClient<Role>(`/roles/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/roles/${id}`, { method: 'DELETE' }),
   getPermissions: (roleId: number) => apiClient<Permission[]>(`/roles/${roleId}/permissions`),
@@ -99,67 +190,70 @@ export const permissionsApi = {
 export const categoriesApi = {
   getAll: () => apiClient<Category[]>('/categories'),
   getById: (id: number) => apiClient<Category>(`/categories/${id}`),
-  create: (data: { code: string; name: string; description?: string }) =>
+  create: (data: CategoryCreatePayload) =>
     apiClient<Category>('/categories', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Category>) =>
+  update: (id: number, data: CategoryUpdatePayload) =>
     apiClient<Category>(`/categories/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/categories/${id}`, { method: 'DELETE' }),
 };
 
 // --- EQUIPMENT API ---
 export const equipmentApi = {
-  getAll: () => apiClient<Equipment[]>('/equipment'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<Equipment>('/equipment', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<Equipment>('/equipment'),
   getById: (id: number) => apiClient<Equipment>(`/equipment/${id}`),
-  create: (data: Omit<Equipment, 'id' | 'company_id' | 'created_at'>) =>
+  create: (data: EquipmentCreatePayload) =>
     apiClient<Equipment>('/equipment', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Equipment>) =>
+  update: (id: number, data: EquipmentUpdatePayload) =>
     apiClient<Equipment>(`/equipment/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: number) => apiClient<void>(`/equipment/${id}`, { method: 'DELETE' }),
 
   getSpec: (id: number) => apiClient<EquipmentSpec>(`/equipment/${id}/spec`),
-  upsertSpec: (id: number, data: Omit<EquipmentSpec, 'id' | 'equipment_id'>) =>
+  upsertSpec: (id: number, data: TechnicalSpecPayload) =>
     apiClient<EquipmentSpec>(`/equipment/${id}/spec`, { method: 'PUT', body: JSON.stringify(data) }),
 
-  getHistory: (id: number) => apiClient<EquipmentHistory>(`/equipment/${id}/history`),
+  getHistory: (id: number, filters: EquipmentHistoryFilters = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    const query = params.toString();
+    return apiClient<EquipmentHistory>(`/equipment/${id}/history${query ? `?${query}` : ''}`);
+  },
 };
 
 // --- MAINTENANCE & CALENDAR API ---
 export const maintenanceApi = {
   getTypes: () => apiClient<MaintenanceType[]>('/maintenance/types'),
-  createType: (data: { code: string; name: string }) =>
+  createType: (data: MaintenanceTypeCreatePayload) =>
     apiClient<MaintenanceType>('/maintenance/types', { method: 'POST', body: JSON.stringify(data) }),
 
   getPlans: () => apiClient<MaintenancePlan[]>('/maintenance/plans'),
   getPlanById: (id: number) => apiClient<MaintenancePlan>(`/maintenance/plans/${id}`),
-  createPlan: (data: { equipment_id: number; maintenance_type_id: number; frequency_days: number; description?: string }) =>
+  createPlan: (data: MaintenancePlanCreatePayload) =>
     apiClient<MaintenancePlan>('/maintenance/plans', { method: 'POST', body: JSON.stringify(data) }),
-  updatePlan: (id: number, data: Partial<MaintenancePlan>) =>
+  updatePlan: (id: number, data: MaintenancePlanUpdatePayload) =>
     apiClient<MaintenancePlan>(`/maintenance/plans/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   getCalendar: () => apiClient<CalendarEvent[]>('/maintenance/calendar'),
-  createCalendarEvent: (data: { plan_id: number; scheduled_date: string }) =>
+  createCalendarEvent: (data: CalendarEventCreatePayload) =>
     apiClient<CalendarEvent>('/maintenance/calendar', { method: 'POST', body: JSON.stringify(data) }),
-  updateCalendarStatus: (id: number, status: string) =>
+  updateCalendarStatus: (id: number, status: CalendarStatus) =>
     apiClient<CalendarEvent>(`/maintenance/calendar/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 };
 
 // --- WORK ORDERS API ---
 export const workOrdersApi = {
-  getAll: () => apiClient<WorkOrder[]>('/work-orders'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<WorkOrder>('/work-orders', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<WorkOrder>('/work-orders'),
   getById: (id: number) => apiClient<WorkOrder>(`/work-orders/${id}`),
-  create: (data: {
-    equipment_id: number;
-    maintenance_type_id?: number;
-    technician_id?: number;
-    priority?: string;
-    status?: string;
-    description?: string;
-    notes?: string;
-    scheduled_date?: string;
-    start_date?: string;
-    completion_date?: string;
-  }) => apiClient<WorkOrder>('/work-orders', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<WorkOrder>) =>
+  create: (data: WorkOrderCreatePayload) =>
+    apiClient<WorkOrder>('/work-orders', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: number, data: WorkOrderUpdatePayload) =>
     apiClient<WorkOrder>(`/work-orders/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   getActivities: (orderId: number) => apiClient<WorkOrderActivity[]>(`/work-orders/${orderId}/activities`),
@@ -168,78 +262,109 @@ export const workOrdersApi = {
       method: 'POST',
       body: JSON.stringify(typeof data === 'string' ? { description: data } : data),
     }),
-  updateActivity: (orderId: number, activityId: number, data: { completed?: boolean; description?: string }) =>
+  updateActivity: (orderId: number, activityId: number, data: ActivityUpdatePayload) =>
     apiClient<WorkOrderActivity>(`/work-orders/${orderId}/activities/${activityId}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
   getEvidences: (orderId: number) => apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`),
-  addEvidence: (orderId: number, data: { file_path: string; description?: string }) =>
-    apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
-  uploadEvidence: (orderId: number, data: { file_path: string; description?: string }) =>
-    apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
+  /** Start/end photos as taken (C-15): one multipart request, all or nothing on the server. */
+  uploadEvidences: (orderId: number, stage: EvidenceStage, files: Blob[]) => {
+    const body = new FormData();
+    body.append('stage', stage);
+    files.forEach((file, index) => body.append('files', file, file instanceof File ? file.name : `photo-${index + 1}.jpg`));
+    return apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`, { method: 'POST', body });
+  },
+  /** The photo bytes, with the same authentication and renewal as any other call. */
+  getEvidenceBlob: async (evidence: Pick<WorkOrderEvidence, 'url'>) => {
+    const res = await apiFetch(evidence.url, { headers: { Accept: 'image/*' } });
+    await throwIfNotOk(res);
+    return res.blob();
+  },
   deleteEvidence: (orderId: number, evidenceId: number) =>
     apiClient<void>(`/work-orders/${orderId}/evidences/${evidenceId}`, { method: 'DELETE' }),
 
+  // --- Closure review (C-27) ---
+  /** The assigned technician says the work is done: IN_PROGRESS -> IN_REVIEW. */
+  submit: (orderId: number) => apiClient<WorkOrder>(`/work-orders/${orderId}/submit`, { method: 'POST' }),
+  /** A reviewer closes the order with the pad signature (PNG) and a selfie taken now. */
+  approve: (orderId: number, signature: Blob, selfie: Blob, notes?: string) => {
+    const body = new FormData();
+    body.append('signature', signature, 'signature.png');
+    body.append('selfie', selfie, 'selfie.jpg');
+    if (notes && notes.trim()) body.append('notes', notes.trim());
+    // The reviewer accepted the selfie processing notice in the modal; the server audits it.
+    body.append('consent', 'true');
+    return apiClient<WorkOrderApproval>(`/work-orders/${orderId}/approve`, { method: 'POST', body });
+  },
+  reject: (orderId: number, reason: string) =>
+    apiClient<WorkOrder>(`/work-orders/${orderId}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  /** Owner/admin closure without a camera: signature plus a justification. */
+  approveException: (orderId: number, signature: Blob, justification: string) => {
+    const body = new FormData();
+    body.append('signature', signature, 'signature.png');
+    body.append('justification', justification.trim());
+    return apiClient<WorkOrderApproval>(`/work-orders/${orderId}/approve-exception`, { method: 'POST', body });
+  },
+  getReviews: (orderId: number) => apiClient<WorkOrderReview[]>(`/work-orders/${orderId}/reviews`),
+  getSelfieBlob: async (signatureId: number) => {
+    const res = await apiFetch(`/signatures/${signatureId}/selfie`, { headers: { Accept: 'image/*' } });
+    await throwIfNotOk(res);
+    return res.blob();
+  },
+
   getSignatures: (orderId: number) => apiClient<WorkOrderSignature[]>(`/work-orders/${orderId}/signatures`),
-  addSignature: (orderId: number, data: { type: string; signature: string }) =>
+  addSignature: (orderId: number, data: SignatureCreatePayload) =>
     apiClient<WorkOrderSignature>(`/work-orders/${orderId}/signatures`, { method: 'POST', body: JSON.stringify(data) }),
 };
 
 // --- INCIDENTS API ---
 export const incidentsApi = {
-  getAll: () => apiClient<Incident[]>('/incidents'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<Incident>('/incidents', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<Incident>('/incidents'),
   getById: (id: number) => apiClient<Incident>(`/incidents/${id}`),
-  create: (data: { equipment_id: number; urgency?: string; description?: string; photo?: string }) =>
+  create: (data: IncidentCreatePayload) =>
     apiClient<Incident>('/incidents', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: Partial<Incident>) =>
+  update: (id: number, data: IncidentUpdatePayload) =>
     apiClient<Incident>(`/incidents/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  /** C-29: creates the work order and closes the incident in one transaction. */
+  convert: (id: number, data?: IncidentConvertPayload) =>
+    apiClient<IncidentConversion>(`/incidents/${id}/convert`, {
+      method: 'POST',
+      ...(data ? { body: JSON.stringify(data) } : {}),
+    }),
 };
 
 // --- REPORTS & DASHBOARD API ---
 export const reportsApi = {
   getDashboardMetrics: () => apiClient<DashboardMetrics>('/reports/dashboard'),
-  getAll: () => apiClient<ReportItem[]>('/reports'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<ReportItem>('/reports', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<ReportItem>('/reports'),
   preview: (data: ReportGenerateRequest) =>
     apiClient<ReportPreviewData>('/reports/preview', { method: 'POST', body: JSON.stringify(data) }),
   generate: (data: ReportGenerateRequest) =>
     apiClient<ReportItem>('/reports', { method: 'POST', body: JSON.stringify(data) }),
   download: async (id: number) => {
-    const { tokenStorage } = await import('../auth/tokenStorage');
-    const token = tokenStorage.getAccessToken();
-    const base = import.meta.env.VITE_API_URL || '/api/v1';
-    const res = await fetch(`${base}/reports/${id}/download`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) throw new Error('Download failed');
+    // Same authentication and session renewal as every other call (C-04).
+    const res = await apiFetch(`/reports/${id}/download`, { headers: { Accept: '*/*' } });
+    await throwIfNotOk(res);
     const blob = await res.blob();
     const localUrl = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = localUrl;
-    const disposition = res.headers.get('content-disposition');
-    let filename = `report_${id}`;
-    if (disposition && disposition.indexOf('attachment') !== -1) {
-      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-      const matches = filenameRegex.exec(disposition);
-      if (matches != null && matches[1]) { 
-        filename = matches[1].replace(/['"]/g, '');
-      }
-    } else {
-      const contentType = res.headers.get('content-type') || '';
-      if (contentType.includes('spreadsheetml') || contentType.includes('excel')) {
-        filename += '.xlsx';
-      } else if (contentType.includes('csv')) {
-        filename += '.csv';
-      } else {
-        filename += '.pdf';
-      }
-    }
+    // The server chooses the name; the parsing lives in a pure, tested helper (C-06).
+    const filename = reportDownloadFilename(id, res.headers.get('content-disposition'), res.headers.get('content-type'));
     a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    window.URL.revokeObjectURL(localUrl);
+    // Some browsers read the blob after click() returns: revoke a moment later.
+    setTimeout(() => window.URL.revokeObjectURL(localUrl), 1000);
   }
 };
 
@@ -250,23 +375,19 @@ export const alertsApi = {
 
 // --- AUDIT API ---
 export const auditApi = {
-  getAll: (limit: number = 100) => apiClient<AuditLog[]>(`/audit?limit=${limit}`),
+  /** One page of the audit log, newest first (C-24): it grows without bound, so never all of it. */
+  getPage: (page = 1, size = 50) => getPageOf<AuditLog>('/audit', page, size),
 };
 
 // --- NOTIFICATIONS API ---
 export const notificationsApi = {
   getAll: () => apiClient<Array<{ id: number; company_id: number; user_id: number; title: string; message: string; type: string; read: boolean; created_at: string }>>('/notifications'),
-  markRead: (id: number) => apiClient<any>(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markRead: (id: number) => apiClient<unknown>(`/notifications/${id}/read`, { method: 'PATCH' }),
   markAllRead: () => apiClient<void>('/notifications/mark-all-read', { method: 'POST' }),
 };
 
 // --- GLOBAL SEARCH API ---
 export const searchApi = {
-  search: (q: string) => apiClient<{
-    equipments: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-    work_orders: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-    incidents: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-    users: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-  }>(`/search?q=${encodeURIComponent(q)}`),
+  search: (q: string) => apiClient<GlobalSearchResult>(`/search?q=${encodeURIComponent(q)}`),
 };
 

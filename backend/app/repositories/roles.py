@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Module, Permission, Role, RolePermission, UserRole
+from app.models import Module, Permission, Role, RolePermission, User, UserRole
 from app.repositories.base import Repository
 
 
@@ -70,6 +70,21 @@ class RoleRepository(Repository[Role]):
             .where(RolePermission.role_id == role_id)
         )
         return (await self.session.scalars(stmt)).all()
+
+    async def existing_permission_ids(self, permission_ids: list[int]) -> set[int]:
+        """
+        Return which of the given ids exist in the permission catalog.
+
+        Args:
+            permission_ids: Candidate permission ids.
+
+        Returns:
+            The subset that exists.
+        """
+        if not permission_ids:
+            return set()
+        stmt = select(Permission.id).where(Permission.id.in_(permission_ids))
+        return set((await self.session.scalars(stmt)).all())
 
     async def set_role_permissions(self, role_id: int, permission_ids: list[int]) -> None:
         """
@@ -138,7 +153,9 @@ class RoleRepository(Repository[Role]):
             .join(Permission, Module.id == Permission.module_id)
             .join(RolePermission, Permission.id == RolePermission.permission_id)
             .join(UserRole, RolePermission.role_id == UserRole.role_id)
-            .where(UserRole.user_id == user_id)
+            .join(Role, Role.id == UserRole.role_id)
+            # A deactivated role grants nothing (C-07).
+            .where(UserRole.user_id == user_id, Role.active.is_(True))
         )
         rows = (await self.session.execute(stmt)).all()
         result: dict[str, dict[str, bool]] = {}
@@ -154,6 +171,16 @@ class RoleRepository(Repository[Role]):
             if a:
                 result[mod_code]["approve"] = True
         return result
+
+    async def can_view_audit(self, user: User) -> bool:
+        """Audit trail access: the company owner or an active ADMIN role."""
+        if user.is_owner:
+            return True
+        return any(role.code == "ADMIN" and role.active for role in await self.get_user_roles(user.id))
+
+    async def active_role_codes(self, user_id: int) -> set[str]:
+        """Codes of the user's roles that are active (a deactivated role grants nothing)."""
+        return {role.code for role in await self.get_user_roles(user_id) if role.active}
 
     async def get_user_roles(self, user_id: int) -> Sequence[Role]:
         """

@@ -2,9 +2,9 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import (
     MaintenanceCalendarCreate,
     MaintenanceCalendarRead,
@@ -24,7 +24,9 @@ router = APIRouter(prefix="/maintenance", tags=["Maintenance"])
 
 
 @router.post(
-    "/types", response_model=MaintenanceTypeRead, status_code=status.HTTP_201_CREATED
+    "/types", response_model=MaintenanceTypeRead, status_code=status.HTTP_201_CREATED,
+    # A new type belongs to the actor's company (C-19); global types are seeded at startup.
+    dependencies=[Depends(require_permission("MAINTENANCE", "write"))],
 )
 async def create_maintenance_type(
     payload: MaintenanceTypeCreate, actor: CurrentUser, session: SessionDep
@@ -40,10 +42,10 @@ async def create_maintenance_type(
     Returns:
         MaintenanceTypeRead schema.
     """
-    return await MaintenanceService(session).create_type(payload)
+    return await MaintenanceService(session).create_type(payload, actor)
 
 
-@router.get("/types", response_model=list[MaintenanceTypeRead])
+@router.get("/types", response_model=list[MaintenanceTypeRead], dependencies=[Depends(require_permission("MAINTENANCE", "read"))])
 async def list_maintenance_types(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[MaintenanceTypeRead]:
@@ -57,14 +59,15 @@ async def list_maintenance_types(
     Returns:
         List of MaintenanceTypeRead schemas.
     """
-    return await MaintenanceService(session).list_types()
+    return await MaintenanceService(session).list_types(actor)
 
 
 # --- Plans ---
 
 
 @router.post(
-    "/plans", response_model=MaintenancePlanRead, status_code=status.HTTP_201_CREATED
+    "/plans", response_model=MaintenancePlanRead, status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("MAINTENANCE", "write"))],
 )
 async def create_maintenance_plan(
     payload: MaintenancePlanCreate, actor: CurrentUser, session: SessionDep
@@ -83,7 +86,7 @@ async def create_maintenance_plan(
     return await MaintenanceService(session).create_plan(payload, actor)
 
 
-@router.get("/plans", response_model=list[MaintenancePlanRead])
+@router.get("/plans", response_model=list[MaintenancePlanRead], dependencies=[Depends(require_permission("MAINTENANCE", "read"))])
 async def list_maintenance_plans(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[MaintenancePlanRead]:
@@ -100,7 +103,7 @@ async def list_maintenance_plans(
     return await MaintenanceService(session).list_plans(actor)
 
 
-@router.get("/plans/{plan_id}", response_model=MaintenancePlanRead)
+@router.get("/plans/{plan_id}", response_model=MaintenancePlanRead, dependencies=[Depends(require_permission("MAINTENANCE", "read"))])
 async def get_maintenance_plan(
     plan_id: int, actor: CurrentUser, session: SessionDep
 ) -> MaintenancePlanRead:
@@ -118,7 +121,7 @@ async def get_maintenance_plan(
     return await MaintenanceService(session).get_plan(plan_id, actor)
 
 
-@router.patch("/plans/{plan_id}", response_model=MaintenancePlanRead)
+@router.patch("/plans/{plan_id}", response_model=MaintenancePlanRead, dependencies=[Depends(require_permission("MAINTENANCE", "write"))])
 async def update_maintenance_plan(
     plan_id: int,
     payload: MaintenancePlanUpdate,
@@ -147,6 +150,7 @@ async def update_maintenance_plan(
     "/calendar",
     response_model=MaintenanceCalendarRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("MAINTENANCE", "write"))],
 )
 async def schedule_calendar_event(
     payload: MaintenanceCalendarCreate, actor: CurrentUser, session: SessionDep
@@ -165,7 +169,7 @@ async def schedule_calendar_event(
     return await MaintenanceService(session).schedule_calendar(payload, actor)
 
 
-@router.get("/calendar", response_model=list[MaintenanceCalendarRead])
+@router.get("/calendar", response_model=list[MaintenanceCalendarRead], dependencies=[Depends(require_permission("MAINTENANCE", "read"))])
 async def list_calendar_events(
     actor: CurrentUser, session: SessionDep
 ) -> Sequence[MaintenanceCalendarRead]:
@@ -182,7 +186,7 @@ async def list_calendar_events(
     return await MaintenanceService(session).list_calendar(actor)
 
 
-@router.patch("/calendar/{calendar_id}", response_model=MaintenanceCalendarRead)
+@router.patch("/calendar/{calendar_id}", response_model=MaintenanceCalendarRead, dependencies=[Depends(require_permission("MAINTENANCE", "write"))])
 async def update_calendar_event_status(
     calendar_id: int,
     payload: MaintenanceCalendarUpdate,

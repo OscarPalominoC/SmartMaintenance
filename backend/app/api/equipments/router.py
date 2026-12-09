@@ -1,15 +1,18 @@
 """Equipment and technical datasheet routes."""
 
-from collections.abc import Sequence
+from datetime import date
+from typing import Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
-from app.core.dependencies import CurrentUser, SessionDep
+from app.core.dependencies import CurrentUser, SessionDep, require_permission
+from app.core.pagination import PageDep, build_page
 from app.schemas import (
     EquipmentCreate,
     EquipmentHistoryRead,
     EquipmentRead,
     EquipmentUpdate,
+    Page,
     TechnicalSpecCreate,
     TechnicalSpecRead,
     TechnicalSpecUpdate,
@@ -19,7 +22,7 @@ from app.services.equipment import EquipmentService
 router = APIRouter(prefix="/equipment", tags=["Equipment"])
 
 
-@router.post("", response_model=EquipmentRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=EquipmentRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def create_equipment(
     payload: EquipmentCreate, actor: CurrentUser, session: SessionDep
 ) -> EquipmentRead:
@@ -37,24 +40,29 @@ async def create_equipment(
     return await EquipmentService(session).create(payload, actor)
 
 
-@router.get("", response_model=list[EquipmentRead])
+@router.get("", response_model=Page[EquipmentRead], dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def list_equipment(
-    actor: CurrentUser, session: SessionDep
-) -> Sequence[EquipmentRead]:
+    actor: CurrentUser, session: SessionDep, request: Request, page: PageDep
+) -> Page[EquipmentRead]:
     """
-    List tenant equipment assets.
+    One page of the tenant's equipment assets, newest first (C-24).
+
+    Query: page[number] (from 1) and page[size] (1-100, default 50).
 
     Args:
         actor: Authenticated actor.
         session: Database session.
+        request: Current request (for the page links).
+        page: Requested page.
 
     Returns:
-        List of EquipmentRead schemas.
+        Envelope with data, meta and links.
     """
-    return await EquipmentService(session).list(actor)
+    items, total = await EquipmentService(session).page(actor, page)
+    return build_page(request, page, items, total, EquipmentRead)
 
 
-@router.get("/{equipment_id}", response_model=EquipmentRead)
+@router.get("/{equipment_id}", response_model=EquipmentRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_equipment(
     equipment_id: int, actor: CurrentUser, session: SessionDep
 ) -> EquipmentRead:
@@ -72,7 +80,7 @@ async def get_equipment(
     return await EquipmentService(session).get(equipment_id, actor)
 
 
-@router.patch("/{equipment_id}", response_model=EquipmentRead)
+@router.patch("/{equipment_id}", response_model=EquipmentRead, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def update_equipment(
     equipment_id: int,
     payload: EquipmentUpdate,
@@ -94,7 +102,7 @@ async def update_equipment(
     return await EquipmentService(session).update(equipment_id, payload, actor)
 
 
-@router.delete("/{equipment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{equipment_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_permission("EQUIPMENT", "delete"))])
 async def delete_equipment(
     equipment_id: int, actor: CurrentUser, session: SessionDep
 ) -> None:
@@ -112,7 +120,7 @@ async def delete_equipment(
 # --- Technical Specs (Fichas Técnicas) ---
 
 
-@router.get("/{equipment_id}/spec", response_model=TechnicalSpecRead)
+@router.get("/{equipment_id}/spec", response_model=TechnicalSpecRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_equipment_spec(
     equipment_id: int, actor: CurrentUser, session: SessionDep
 ) -> TechnicalSpecRead:
@@ -130,7 +138,7 @@ async def get_equipment_spec(
     return await EquipmentService(session).get_spec(equipment_id, actor)
 
 
-@router.put("/{equipment_id}/spec", response_model=TechnicalSpecRead)
+@router.put("/{equipment_id}/spec", response_model=TechnicalSpecRead, dependencies=[Depends(require_permission("EQUIPMENT", "write"))])
 async def update_equipment_spec(
     equipment_id: int,
     payload: TechnicalSpecCreate | TechnicalSpecUpdate,
@@ -154,9 +162,14 @@ async def update_equipment_spec(
     )
 
 
-@router.get("/{equipment_id}/history", response_model=EquipmentHistoryRead)
+@router.get("/{equipment_id}/history", response_model=EquipmentHistoryRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_equipment_history(
-    equipment_id: int, actor: CurrentUser, session: SessionDep
+    equipment_id: int,
+    actor: CurrentUser,
+    session: SessionDep,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    type: Literal["WORK_ORDER", "INCIDENT"] | None = Query(default=None),
 ) -> EquipmentHistoryRead:
     """
     Get consolidated historical interventions and status record for an equipment asset.
@@ -165,9 +178,12 @@ async def get_equipment_history(
         equipment_id: Target equipment ID.
         actor: Authenticated actor.
         session: Database session.
+        date_from: First day included (UTC), optional.
+        date_to: Last day included (UTC), optional.
+        type: WORK_ORDER or INCIDENT, optional.
 
     Returns:
-        EquipmentHistoryRead schema.
+        EquipmentHistoryRead schema with the timeline newest first.
     """
-    return await EquipmentService(session).get_history(equipment_id, actor)
+    return await EquipmentService(session).get_history(equipment_id, actor, date_from, date_to, type)
 

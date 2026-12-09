@@ -1,0 +1,34 @@
+# VCS, tooling and documentation
+.git
+.gitignore
+.claude
+.agents
+docs
+*.md
+
+# Secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Dependencies and build outputs (rebuilt inside the image)
+**/node_modules
+**/dist
+**/build
+**/venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+
+# Local data and generated files
+**/*.db
+backend/exports
+backend/static
+
+# Not needed at runtime
+backend/tests
+backend/docs
+backend/app/screens
+frontend/docs

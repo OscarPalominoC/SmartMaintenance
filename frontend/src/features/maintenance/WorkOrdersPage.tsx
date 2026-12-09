@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { workOrdersApi, equipmentApi, usersApi, maintenanceApi } from '../../lib/api/services';
 import {
   WorkOrder,
@@ -10,8 +11,12 @@ import {
   MaintenanceType,
   WorkOrderActivity,
   WorkOrderEvidence,
+  WorkOrderReview,
+  EvidenceStage,
   WorkOrderSignature,
   SignatureType,
+  WorkOrderCreatePayload,
+  WorkOrderUpdatePayload,
 } from '../../types/domain';
 import {
   Filter,
@@ -20,8 +25,6 @@ import {
   Eye,
   Edit,
   Archive,
-  ChevronLeft,
-  ChevronRight,
   ListTodo,
   Camera,
   PenTool,
@@ -33,12 +36,25 @@ import {
   List,
   RefreshCw,
 } from 'lucide-react';
-import { Spinner } from '../../components/ui/FeedbackStates';
+import { Spinner, ErrorState } from '../../components/ui/FeedbackStates';
+import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { SignaturePad } from '../../components/forms/SignaturePad';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { CameraEvidenceCapture } from './components/CameraEvidenceCapture';
+import { EvidenceGallery } from './components/EvidenceGallery';
+import { evidenceCounts } from './evidenceCounts';
+import { useAuth } from '../../app/providers/AuthProvider';
+import { useToast } from '../../app/providers/ToastProvider';
+import { ReviewWorkOrderModal } from './components/ReviewWorkOrderModal';
+import { ClosureSummary } from './components/ClosureSummary';
+import { canCloseByException, canReviewOrder, isAssignedTechnician } from './reviewRules';
+import { formatDate, enumLabel } from '../../lib/utils/formatters';
+import { useDirty } from '../../lib/ui/useDirty';
+import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../lib/ui/usePagination';
 
 const priorityColors: Record<string, string> = {
   CRITICAL: 'bg-red-100 text-red-900',
@@ -81,7 +97,16 @@ const isMaintenanceTechnician = (user: User): boolean => {
 
 export const WorkOrdersPage: React.FC = () => {
   const { t } = useTranslation();
-  const { canWrite, canDelete, canApprove } = usePermissions();
+  // One request at a time: double clicks and repeated Enter are ignored (C-23).
+  const { busy, guard } = useSubmitGuard();
+  const rowGuard = useRowGuard<number>();
+  const { canWrite, canDelete, canApprove, canRead, hasRole, canViewAudit } = usePermissions();
+  const { user } = useAuth();
+  const { success } = useToast();
+  const canEdit = canWrite('WORK_ORDERS');
+  // Evidence and signatures belong to the SIGNATURES module on the server (C-07).
+  const canSeeEvidence = canRead('SIGNATURES');
+  const canAddEvidence = canWrite('SIGNATURES');
 
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
@@ -89,6 +114,10 @@ export const WorkOrdersPage: React.FC = () => {
   const [technicians, setTechnicians] = useState<User[]>([]);
   const [maintTypes, setMaintTypes] = useState<MaintenanceType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const showApiError = useApiErrorToast();
+  // Id of the order whose details were requested last (guards against out-of-order responses).
+  const viewRequestRef = useRef<number | null>(null);
 
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
@@ -97,6 +126,11 @@ export const WorkOrdersPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'view'>('create');
   const [selectedWo, setSelectedWo] = useState<WorkOrder | null>(null);
+  // The order shown in the detail modal, for answers that arrive after it changed.
+  const selectedOrderId = useRef<number | null>(null);
+  useEffect(() => {
+    selectedOrderId.current = selectedWo?.id ?? null;
+  }, [selectedWo]);
   const [viewTab, setViewTab] = useState<'details' | 'activities' | 'evidences' | 'signatures'>('details');
 
   // Checklist / Activities
@@ -105,13 +139,13 @@ export const WorkOrdersPage: React.FC = () => {
 
   // Evidences
   const [evidences, setEvidences] = useState<WorkOrderEvidence[]>([]);
-  const [newEvidenceUrl, setNewEvidenceUrl] = useState('');
-  const [newEvidenceDesc, setNewEvidenceDesc] = useState('');
 
   // Signatures
   const [signatures, setSignatures] = useState<WorkOrderSignature[]>([]);
   const [isSigning, setIsSigning] = useState(false);
-  const [signRole, setSignRole] = useState<SignatureType>('TECHNICIAN');
+  const [reviews, setReviews] = useState<WorkOrderReview[]>([]);
+  // C-27: the closure review opened from the Kanban.
+  const [reviewTarget, setReviewTarget] = useState<WorkOrder | null>(null);
 
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
 
@@ -134,73 +168,60 @@ export const WorkOrdersPage: React.FC = () => {
     scheduled_date: '',
   });
 
+  // No invented data (C-05): real lists, empty states or an error with retry.
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    const [woRes, eqRes, techRes, mtRes] = await Promise.allSettled([
+      workOrdersApi.getAll(),
+      equipmentApi.getAll(),
+      usersApi.getAll(),
+      maintenanceApi.getTypes(),
+    ]);
+
+    if (woRes.status === 'fulfilled') setWorkOrders(woRes.value);
+    else setLoadError(true);
+    if (eqRes.status === 'fulfilled') setEquipmentList(eqRes.value);
+    if (techRes.status === 'fulfilled') {
+      setUsersList(techRes.value);
+      // Business rule: only maintenance technicians/supervisors are assignable (never all users).
+      setTechnicians(techRes.value.filter(isMaintenanceTechnician));
+    }
+    if (mtRes.status === 'fulfilled') setMaintTypes(mtRes.value);
+
+    // The user list is optional: roles without USERS:read get 403 -> treat as empty, no toast.
+    const failures = [woRes, eqRes, mtRes, ...(techRes.status === 'rejected' && isForbidden(techRes.reason) ? [] : [techRes])];
+    const failure = firstRejection(failures);
+    if (failure) showApiError(failure); // one outage -> one toast
+    setIsLoading(false);
+  }, [showApiError]);
+
   useEffect(() => {
-    const loadData = async () => {
-      setIsLoading(true);
-      try {
-        const [woRes, eqRes, techRes, mtRes] = await Promise.allSettled([
-          workOrdersApi.getAll(),
-          equipmentApi.getAll(),
-          usersApi.getAll(),
-          maintenanceApi.getTypes(),
-        ]);
-
-        if (woRes.status === 'fulfilled' && woRes.value.length > 0) {
-          setWorkOrders(woRes.value);
-        } else {
-          setWorkOrders([
-            { id: 1, company_id: 1, equipment_id: 1, maintenance_type_id: 1, technician_id: 4, priority: 'HIGH', status: 'IN_PROGRESS', description: 'Reemplazo preventivo de filtros y verificación de ejes', notes: 'Revisión periódica requerida', created_at: '', scheduled_date: '2026-08-20' },
-            { id: 2, company_id: 1, equipment_id: 2, maintenance_type_id: 2, technician_id: 4, priority: 'CRITICAL', status: 'ASSIGNED', description: 'Sobrecalentamiento excesivo de motor y vibración', notes: 'Posible daño en devanados', created_at: '', scheduled_date: '2026-08-18' },
-            { id: 3, company_id: 1, equipment_id: 3, maintenance_type_id: 1, priority: 'HIGH', status: 'OPEN', description: 'Fuga de refrigerante detectada en torre', notes: 'Verificar sellos mecánicos', created_at: '', scheduled_date: '2026-08-19' },
-          ]);
-        }
-
-        if (eqRes.status === 'fulfilled' && eqRes.value.length > 0) {
-          setEquipmentList(eqRes.value);
-        } else {
-          setEquipmentList([
-            { id: 1, code: 'MAC-001', name: 'Haas VF-2SS', status: 'ACTIVE', criticality: 'HIGH', company_id: 1, created_at: '' },
-            { id: 2, code: 'CNV-102', name: 'Banda Transportadora Principal C2', status: 'MAINTENANCE', criticality: 'HIGH', company_id: 1, created_at: '' },
-            { id: 3, code: 'HVAC-01', name: 'Torre de Enfriamiento Central', status: 'ACTIVE', criticality: 'MEDIUM', company_id: 1, created_at: '' },
-          ]);
-        }
-
-        const allUsers: User[] = (techRes.status === 'fulfilled' && techRes.value.length > 0)
-          ? techRes.value
-          : [
-            { id: 1, first_name: 'Carlos', last_name: 'Gómez', email: 'carlos.gomez@indmetal.com', is_owner: true, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 1, company_id: 1, code: 'OWNER', name: 'Propietario', system: true, active: true }] },
-            { id: 2, first_name: 'Roberto', last_name: 'Sánchez', email: 'jefe.taller@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 3, company_id: 1, code: 'WORKSHOP_MANAGER', name: 'Jefe de Taller / Mantenimiento', system: true, active: true }] },
-            { id: 3, first_name: 'Diana', last_name: 'Restrepo', email: 'supervisor@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 4, company_id: 1, code: 'SUPERVISOR', name: 'Supervisor de Planta', system: true, active: true }] },
-            { id: 4, first_name: 'Mateo', last_name: 'Hernández', email: 'tecnico1@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 5, company_id: 1, code: 'FIELD_TECHNICIAN', name: 'Técnico de Mantenimiento', system: true, active: true }] },
-            { id: 5, first_name: 'Juan', last_name: 'Pérez', email: 'operario1@indmetal.com', is_owner: false, active: true, company_id: 1, created_at: '', last_login: null, roles: [{ id: 6, company_id: 1, code: 'OPERATOR', name: 'Operario de Maquinaria', system: true, active: true }] },
-          ];
-
-        setUsersList(allUsers);
-        const onlyTechs = allUsers.filter(isMaintenanceTechnician);
-        setTechnicians(onlyTechs.length > 0 ? onlyTechs : allUsers);
-
-        if (mtRes.status === 'fulfilled' && mtRes.value.length > 0) {
-          setMaintTypes(mtRes.value);
-        } else {
-          setMaintTypes([
-            { id: 1, code: 'PREV', name: 'Mantenimiento Preventivo' },
-            { id: 2, code: 'CORR', name: 'Mantenimiento Correctivo' },
-            { id: 3, code: 'PRED', name: 'Mantenimiento Predictivo' },
-          ]);
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     loadData();
-  }, []);
+  }, [loadData]);
+
+  // A search result links to /work-orders?id=N (C-16): open that order once it is loaded,
+  // then drop the parameter so closing the modal does not reopen it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedId = Number(searchParams.get('id')) || null;
+  useEffect(() => {
+    if (!linkedId || isLoading) return;
+    const linked = workOrders.find((w) => w.id === linkedId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('id');
+    setSearchParams(next, { replace: true });
+    if (linked) void openViewModal(linked);
+    // openViewModal is recreated every render; the effect only reacts to the link and the load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedId, isLoading, workOrders]);
 
   const filtered = workOrders.filter((wo) => {
     if (statusFilter && wo.status !== statusFilter) return false;
     if (priorityFilter && wo.priority !== priorityFilter) return false;
     return true;
   });
+  // 25 rows per page in the list view (C-24); the board shows every column.
+  const { page, pages, pageItems, setPage } = usePagination(filtered);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -226,29 +247,27 @@ export const WorkOrdersPage: React.FC = () => {
     setIsModalOpen(true);
     setIsSigning(false);
 
-    // Fetch related activities, evidences and signatures
-    try {
-      const [acts, evs, sigs] = await Promise.allSettled([
-        workOrdersApi.getActivities(wo.id),
-        workOrdersApi.getEvidences(wo.id),
-        workOrdersApi.getSignatures(wo.id),
-      ]);
-      if (acts.status === 'fulfilled') setActivities(acts.value);
-      else setActivities([
-        { id: 1, order_id: wo.id, description: 'Inspeccionar conexiones eléctricas y térmicas', completed: true, date: '2026-08-20' },
-        { id: 2, order_id: wo.id, description: 'Limpiar filtros de admisión y sustituir junta tórica', completed: false, date: null },
-      ]);
-
-      if (evs.status === 'fulfilled') setEvidences(evs.value);
-      else setEvidences([
-        { id: 1, order_id: wo.id, user_id: 1, file_path: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80', description: 'Estado inicial del rotor', uploaded_at: '2026-08-20' },
-      ]);
-
-      if (sigs.status === 'fulfilled') setSignatures(sigs.value);
-      else setSignatures([]);
-    } catch {
-      // Fallback defaults
-    }
+    // Fetch related activities, evidences and signatures (no invented records on failure).
+    viewRequestRef.current = wo.id;
+    setActivities([]);
+    setEvidences([]);
+    setSignatures([]);
+    setReviews([]);
+    const [acts, evs, sigs, revs] = await Promise.allSettled([
+      workOrdersApi.getActivities(wo.id),
+      workOrdersApi.getEvidences(wo.id),
+      workOrdersApi.getSignatures(wo.id),
+      workOrdersApi.getReviews(wo.id),
+    ]);
+    // Another order was opened meanwhile: never show this order's records in its modal.
+    if (viewRequestRef.current !== wo.id) return;
+    if (acts.status === 'fulfilled') setActivities(acts.value);
+    if (evs.status === 'fulfilled') setEvidences(evs.value);
+    if (sigs.status === 'fulfilled') setSignatures(sigs.value);
+    if (revs.status === 'fulfilled') setReviews(revs.value);
+    // Roles without SIGNATURES:read (e.g. OPERATOR) simply see no evidence/signatures.
+    const failure = firstRejection([acts, ...[evs, sigs].filter((r) => !(r.status === 'rejected' && isForbidden(r.reason)))]);
+    if (failure) showApiError(failure);
   };
 
   const openEditModal = (wo: WorkOrder) => {
@@ -268,67 +287,61 @@ export const WorkOrdersPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveWorkOrder = async (e: React.FormEvent) => {
+  const handleSaveWorkOrder = guard(async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      equipment_id: parseInt(woForm.equipment_id),
-      maintenance_type_id: woForm.maintenance_type_id ? parseInt(woForm.maintenance_type_id) : null,
+    // Fields both DTOs accept. Equipment and maintenance type are fixed once the order
+    // exists, and a new order always starts OPEN (C-09: unknown fields are a 422).
+    const common = {
       technician_id: woForm.technician_id ? parseInt(woForm.technician_id) : null,
       priority: woForm.priority,
-      status: woForm.status,
       description: woForm.description,
       notes: woForm.notes,
       estimated_hours: woForm.estimated_hours ? parseFloat(woForm.estimated_hours) : null,
       scheduled_date: woForm.scheduled_date ? new Date(woForm.scheduled_date).toISOString() : null,
     };
 
-    if (modalMode === 'create') {
-      try {
-        const fresh = await workOrdersApi.create(payload as any);
-        setWorkOrders([fresh, ...workOrders]);
-      } catch {
-        const mock: WorkOrder = {
-          id: Date.now(),
-          company_id: 1,
-          ...payload,
-          created_at: new Date().toISOString(),
+    try {
+      if (modalMode === 'create') {
+        const payload: WorkOrderCreatePayload = {
+          ...common,
+          equipment_id: parseInt(woForm.equipment_id),
+          maintenance_type_id: woForm.maintenance_type_id ? parseInt(woForm.maintenance_type_id) : null,
         };
-        setWorkOrders([mock, ...workOrders]);
-      }
-    } else if (modalMode === 'edit' && selectedWo) {
-      try {
-        const updated = await workOrdersApi.update(selectedWo.id, payload as any);
+        const fresh = await workOrdersApi.create(payload);
+        setWorkOrders([fresh, ...workOrders]);
+      } else if (modalMode === 'edit' && selectedWo) {
+        const payload: WorkOrderUpdatePayload = { ...common, status: woForm.status };
+        const updated = await workOrdersApi.update(selectedWo.id, payload);
         setWorkOrders(workOrders.map((w) => w.id === selectedWo.id ? updated : w));
-      } catch {
-        setWorkOrders(workOrders.map((w) => w.id === selectedWo.id ? { ...w, ...payload } : w));
       }
+      setIsModalOpen(false);
+    } catch (err) {
+      showApiError(err); // keep the modal open so the user can fix the data
     }
-    setIsModalOpen(false);
-  };
+  });
 
-  const handleToggleArchive = async (wo: WorkOrder) => {
+  const handleToggleArchive = rowGuard.guard((wo) => wo.id, async (wo: WorkOrder) => {
     const nextStatus: WorkOrderStatus = wo.status === 'CANCELLED' ? 'OPEN' : 'CANCELLED';
     try {
       const updated = await workOrdersApi.update(wo.id, { status: nextStatus });
       setWorkOrders(workOrders.map((w) => w.id === wo.id ? updated : w));
-    } catch {
-      setWorkOrders(workOrders.map((w) => w.id === wo.id ? { ...w, status: nextStatus } : w));
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
 
   // Activity handlers
-  const handleAddActivity = async (e: React.FormEvent) => {
+  const handleAddActivity = guard(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedWo || !newActivityDesc.trim()) return;
     try {
       const fresh = await workOrdersApi.addActivity(selectedWo.id, { description: newActivityDesc.trim() });
       setActivities([...activities, fresh]);
       setNewActivityDesc('');
-    } catch {
-      setActivities([...activities, { id: Date.now(), order_id: selectedWo.id, description: newActivityDesc.trim(), completed: false, date: null }]);
-      setNewActivityDesc('');
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
 
   const handleToggleActivity = async (act: WorkOrderActivity) => {
     if (!selectedWo) return;
@@ -336,87 +349,63 @@ export const WorkOrdersPage: React.FC = () => {
     try {
       await workOrdersApi.updateActivity(selectedWo.id, act.id, { completed: nextVal });
       setActivities(activities.map((a) => a.id === act.id ? { ...a, completed: nextVal } : a));
-    } catch {
-      setActivities(activities.map((a) => a.id === act.id ? { ...a, completed: nextVal } : a));
+    } catch (err) {
+      showApiError(err);
     }
   };
 
-  // Capture Evidence via Camera / Gallery with Auto-compression
+  // Start/end photos (C-15): only the assigned technician, while the order is in progress.
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
-  const handleCaptureEvidence = async (evidence: { dataUrl: string; description: string; stage: string }) => {
+  const handleUploadEvidences = async (stage: EvidenceStage, files: Blob[]) => {
     if (!selectedWo) return;
+    const orderId = selectedWo.id;
     try {
       setIsUploadingEvidence(true);
-      const fresh = await workOrdersApi.uploadEvidence(selectedWo.id, {
-        file_path: evidence.dataUrl,
-        description: evidence.description,
-      });
-      setEvidences((prev) => [...prev, fresh]);
-    } catch {
-      setEvidences((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          order_id: selectedWo.id,
-          user_id: 1,
-          file_path: evidence.dataUrl,
-          description: evidence.description,
-          uploaded_at: new Date().toISOString(),
-        },
-      ]);
+      const fresh = await workOrdersApi.uploadEvidences(orderId, stage, files);
+      // A late answer for an order that is no longer open must not land in this gallery.
+      if (selectedOrderId.current === orderId) setEvidences((prev) => [...prev, ...fresh]);
+    } catch (err) {
+      showApiError(err);
+      throw err; // the capture component keeps the queued photos
     } finally {
       setIsUploadingEvidence(false);
     }
   };
 
-  // Evidence handlers (URL manual)
-  const handleAddEvidence = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedWo || !newEvidenceUrl.trim()) return;
+  // Closure review (C-27): only through /submit and /approve, never PATCH.
+  const replaceOrder = (updated: WorkOrder) =>
+    setWorkOrders((prev) => prev.map((w) => (w.id === updated.id ? { ...w, ...updated } : w)));
+
+  const runTransition = guard(async (action: () => Promise<WorkOrder>, message?: string) => {
     try {
-      const fresh = await workOrdersApi.uploadEvidence(selectedWo.id, {
-        file_path: newEvidenceUrl.trim(),
-        description: newEvidenceDesc.trim() || undefined,
-      });
-      setEvidences([...evidences, fresh]);
-      setNewEvidenceUrl('');
-      setNewEvidenceDesc('');
-    } catch {
-      setEvidences([...evidences, {
-        id: Date.now(),
-        order_id: selectedWo.id,
-        user_id: 1,
-        file_path: newEvidenceUrl.trim(),
-        description: newEvidenceDesc.trim(),
-        uploaded_at: new Date().toISOString(),
-      }]);
-      setNewEvidenceUrl('');
-      setNewEvidenceDesc('');
+      replaceOrder(await action());
+      if (message) success(message);
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
+
+  const signatureType: 'TECHNICIAN' | 'CLIENT' = selectedWo && isAssignedTechnician(user, selectedWo) ? 'TECHNICIAN' : 'CLIENT';
 
   // Signature handlers
-  const handleSaveSignature = async (sigBase64: string) => {
+  const handleSaveSignature = guard(async (sigBase64: string) => {
     if (!selectedWo) return;
     try {
+      // The SUPERVISOR signature only comes from the approval (C-27).
       const fresh = await workOrdersApi.addSignature(selectedWo.id, {
-        type: signRole,
+        type: signatureType,
         signature: sigBase64,
       });
       setSignatures([...signatures, fresh]);
       setIsSigning(false);
-    } catch {
-      setSignatures([...signatures, {
-        id: Date.now(),
-        order_id: selectedWo.id,
-        user_id: 1,
-        type: signRole,
-        signature: sigBase64,
-        signed_at: new Date().toISOString(),
-      }]);
-      setIsSigning(false);
+    } catch (err) {
+      showApiError(err);
     }
-  };
+  });
+
+  // Closing a form with unsaved changes asks first (C-23).
+  const rescheduleDirty = useDirty({ rescheduleDate, rescheduleTechId, rescheduleReason }, rescheduleModalOpen);
+  const woDirty = useDirty(woForm, isModalOpen && modalMode !== 'view');
 
   return (
     <div className="space-y-6 font-sans">
@@ -486,11 +475,11 @@ export const WorkOrdersPage: React.FC = () => {
               >
                 <option value="">{t('workOrders.filters.allStatuses')}</option>
                 <option value="OPEN">{t('workOrders.filters.open')}</option>
-                <option value="ASSIGNED">Asignada</option>
+                <option value="ASSIGNED">{t('common.status.ASSIGNED')}</option>
                 <option value="IN_PROGRESS">{t('workOrders.filters.inProgress')}</option>
-                <option value="IN_REVIEW">En Revisión</option>
-                <option value="COMPLETED">Completada</option>
-                <option value="CANCELLED">Cancelada</option>
+                <option value="IN_REVIEW">{t('common.status.IN_REVIEW')}</option>
+                <option value="COMPLETED">{t('common.status.COMPLETED')}</option>
+                <option value="CANCELLED">{t('common.status.CANCELLED')}</option>
               </select>
             </div>
             <div className="flex items-center gap-2">
@@ -501,8 +490,8 @@ export const WorkOrdersPage: React.FC = () => {
                 className="border-border-light rounded-md py-1 pl-2 pr-8 text-xs focus:ring-primary-container focus:border-primary-container cursor-pointer"
               >
                 <option value="">{t('workOrders.filters.allPriorities')}</option>
-                <option value="LOW">Baja</option>
-                <option value="MEDIUM">Media</option>
+                <option value="LOW">{t('common.status.LOW')}</option>
+                <option value="MEDIUM">{t('common.status.MEDIUM')}</option>
                 <option value="HIGH">{t('workOrders.filters.high')}</option>
                 <option value="CRITICAL">{t('workOrders.filters.critical')}</option>
               </select>
@@ -531,6 +520,10 @@ export const WorkOrdersPage: React.FC = () => {
                       <Spinner size="md" />
                     </td>
                   </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={8} className="py-6 px-4"><ErrorState onRetry={loadData} /></td>
+                  </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-on-surface-variant text-xs">
@@ -538,7 +531,7 @@ export const WorkOrdersPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((wo) => {
+                  pageItems.map((wo) => {
                     const eq = equipmentList.find((e) => e.id === wo.equipment_id);
                     const tech = technicians.find((u) => u.id === wo.technician_id) || usersList.find((u) => u.id === wo.technician_id);
                     return (
@@ -548,30 +541,30 @@ export const WorkOrdersPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4">
                           <div className="text-xs font-semibold text-on-surface dark:text-white">
-                            {eq ? eq.name : `Equipo #${wo.equipment_id}`}
+                            {eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                           </div>
                           <div className="text-[11px] text-on-surface-variant">
                             {eq?.code || `EQ-${wo.equipment_id}`}
                           </div>
                         </td>
                         <td className="py-3 px-4 text-xs text-on-surface dark:text-slate-200">
-                          {wo.description || 'Sin descripción'}
+                          {wo.description || t('dashboard.noDescription')}
                         </td>
                         <td className="py-3 px-4 text-xs whitespace-nowrap">
-                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : <span className="text-slate-400 italic">Sin asignar</span>}
+                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : <span className="text-slate-400 italic">{t('workOrders.unassigned')}</span>}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${priorityColors[wo.priority] || priorityColors.Medium}`}>
-                            {wo.priority}
+                            {enumLabel(wo.priority)}
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusColors[wo.status] || 'bg-slate-100 text-slate-800'}`}>
-                            {wo.status}
+                            {enumLabel(wo.status)}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-xs text-on-surface-variant whitespace-nowrap">
-                          {wo.scheduled_date ? new Date(wo.scheduled_date).toLocaleDateString() : 'N/A'}
+                          {formatDate(wo.scheduled_date)}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
@@ -596,7 +589,7 @@ export const WorkOrdersPage: React.FC = () => {
                             >
                               <RefreshCw className="w-4 h-4" />
                             </button>
-                            {canWrite('WORK_ORDERS') && (
+                            {canWrite('WORK_ORDERS') && wo.status !== 'COMPLETED' && (
                               <button
                                 onClick={() => openEditModal(wo)}
                                 data-testid="wo-edit-btn"
@@ -609,9 +602,10 @@ export const WorkOrdersPage: React.FC = () => {
                             {canDelete('WORK_ORDERS') && (
                               <button
                                 onClick={() => handleToggleArchive(wo)}
+                              disabled={rowGuard.isBusy(wo.id)}
                                 data-testid="wo-archive-btn"
                                 className={`text-outline transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer ${wo.status === 'CANCELLED' ? 'hover:text-success' : 'hover:text-danger'}`}
-                                title={wo.status === 'CANCELLED' ? 'Reabrir' : 'Cancelar'}
+                                title={wo.status === 'CANCELLED' ? t('workOrders.actions.reopen') : t('workOrders.actions.cancel')}
                               >
                                 <Archive className="w-4 h-4" />
                               </button>
@@ -628,26 +622,27 @@ export const WorkOrdersPage: React.FC = () => {
 
           {/* Pagination */}
           <div className="p-4 border-t border-border-light flex items-center justify-between bg-white dark:bg-card-dark">
-            <span className="text-xs text-on-surface-variant">{t('workOrders.pagination.showing')}</span>
-            <div className="flex items-center gap-2">
-              <button className="p-1 border border-border-light rounded hover:bg-surface-container-low text-on-surface-variant disabled:opacity-50 cursor-pointer">
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button className="p-1 border border-border-light rounded hover:bg-surface-container-low text-on-surface-variant cursor-pointer">
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+            <span className="text-xs text-on-surface-variant" data-testid="wo-list-count">
+              {t('workOrders.pagination.count', { count: filtered.length })}
+            </span>
+            <Pagination page={page} pages={pages} onChange={setPage} className="px-0 py-0" />
           </div>
         </div>
+      ) : isLoading ? (
+        <div className="flex justify-center p-12">
+          <Spinner size="lg" />
+        </div>
+      ) : loadError ? (
+        <ErrorState onRetry={loadData} />
       ) : (
         /* ─── Interactive Kanban Board (HU-018) ─── */
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4" data-testid="kanban-board">
           {[
-            { status: 'OPEN', label: 'Pendiente', bg: 'border-blue-200 dark:border-blue-900 bg-blue-50/30 dark:bg-blue-950/10' },
-            { status: 'ASSIGNED', label: 'Asignada', bg: 'border-amber-200 dark:border-amber-900 bg-amber-50/30 dark:bg-amber-950/10' },
-            { status: 'IN_PROGRESS', label: 'En Ejecución', bg: 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/30 dark:bg-emerald-950/10' },
-            { status: 'IN_REVIEW', label: 'En Revisión', bg: 'border-purple-200 dark:border-purple-900 bg-purple-50/30 dark:bg-purple-950/10' },
-            { status: 'COMPLETED', label: 'Completada', bg: 'border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/40' },
+            { status: 'OPEN', label: t('workOrders.kanban.OPEN'), bg: 'border-blue-200 dark:border-blue-900 bg-blue-50/30 dark:bg-blue-950/10' },
+            { status: 'ASSIGNED', label: t('workOrders.kanban.ASSIGNED'), bg: 'border-amber-200 dark:border-amber-900 bg-amber-50/30 dark:bg-amber-950/10' },
+            { status: 'IN_PROGRESS', label: t('workOrders.kanban.IN_PROGRESS'), bg: 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/30 dark:bg-emerald-950/10' },
+            { status: 'IN_REVIEW', label: t('workOrders.kanban.IN_REVIEW'), bg: 'border-purple-200 dark:border-purple-900 bg-purple-50/30 dark:bg-purple-950/10' },
+            { status: 'COMPLETED', label: t('workOrders.kanban.COMPLETED'), bg: 'border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/40' },
           ].map(col => {
             const colOrders = workOrders.filter(w => w.status === col.status);
             return (
@@ -664,7 +659,7 @@ export const WorkOrdersPage: React.FC = () => {
                 <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[600px]">
                   {colOrders.length === 0 ? (
                     <div className="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-                      Sin órdenes
+                      {t('workOrders.kanban.empty')}
                     </div>
                   ) : (
                     colOrders.map(wo => {
@@ -678,22 +673,22 @@ export const WorkOrdersPage: React.FC = () => {
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-xs text-blue-600 dark:text-blue-400">WO-{wo.id}</span>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${priorityColors[wo.priority]}`}>
-                              {wo.priority}
+                              {enumLabel(wo.priority)}
                             </span>
                           </div>
 
                           <div>
                             <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">
-                              {eq ? eq.name : `Equipo #${wo.equipment_id}`}
+                              {eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                             </p>
                             <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
-                              {wo.description || 'Sin descripción'}
+                              {wo.description || t('dashboard.noDescription')}
                             </p>
                           </div>
 
                           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
                             <span className="text-slate-500 font-medium">
-                              {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : 'Sin asignar'}
+                              {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : t('workOrders.unassigned')}
                             </span>
                             <div className="flex items-center gap-1">
                               <button
@@ -705,14 +700,14 @@ export const WorkOrdersPage: React.FC = () => {
                                   setRescheduleModalOpen(true);
                                 }}
                                 className="p-1 text-slate-400 hover:text-blue-600 rounded"
-                                title="Reprogramar"
+                                title={t('common.reschedule')}
                               >
                                 <RefreshCw className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => openViewModal(wo)}
                                 className="p-1 text-slate-400 hover:text-blue-600 rounded"
-                                title="Ver detalles"
+                                title={t('common.viewDetails')}
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
@@ -721,48 +716,39 @@ export const WorkOrdersPage: React.FC = () => {
 
                           {/* Quick State Transition Actions */}
                           <div className="pt-1 flex gap-1">
-                            {col.status === 'OPEN' && (
+                            {col.status === 'OPEN' && canEdit && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'ASSIGNED' });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'ASSIGNED' } : w));
-                                }}
+                                onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'ASSIGNED' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 rounded"
                               >
-                                Asignar
+                                {t('workOrders.actions.assign')}
                               </button>
                             )}
-                            {col.status === 'ASSIGNED' && (
+                            {col.status === 'ASSIGNED' && canEdit && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'IN_PROGRESS', start_date: new Date().toISOString() });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'IN_PROGRESS' } : w));
-                                }}
+                                onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'IN_PROGRESS' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded"
                               >
-                                Iniciar
+                                {t('workOrders.actions.start')}
                               </button>
                             )}
-                            {col.status === 'IN_PROGRESS' && (
+                            {col.status === 'IN_PROGRESS' && isAssignedTechnician(user, wo) && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'IN_REVIEW' });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'IN_REVIEW' } : w));
-                                }}
+                                onClick={() => runTransition(() => workOrdersApi.submit(wo.id), t('review.submitted'))}
                                 className="w-full py-1 text-[10px] font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 rounded"
+                                data-testid={`kanban-submit-${wo.id}`}
                               >
-                                A Revisión
+                                {t('review.submitAction')}
                               </button>
                             )}
-                            {col.status === 'IN_REVIEW' && (
+                            {col.status === 'IN_REVIEW' &&
+                              (canReviewOrder(user, wo, hasRole) || canCloseByException({ canViewAudit })) && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'COMPLETED', completion_date: new Date().toISOString() });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'COMPLETED' } : w));
-                                }}
+                                onClick={() => setReviewTarget(wo)}
                                 className="w-full py-1 text-[10px] font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded"
+                                data-testid={`kanban-review-${wo.id}`}
                               >
-                                Aprobar
+                                {t('review.reviewAction')}
                               </button>
                             )}
                           </div>
@@ -781,8 +767,9 @@ export const WorkOrdersPage: React.FC = () => {
       {rescheduleModalOpen && rescheduleTarget && (
         <Modal
           isOpen={rescheduleModalOpen}
+          dirty={rescheduleDirty}
           onClose={() => setRescheduleModalOpen(false)}
-          title={`Reprogramar Orden WO-${rescheduleTarget.id}`}
+          title={t('workOrders.reschedule.title', { id: rescheduleTarget.id })}
         >
           <div className="space-y-4" data-testid="reschedule-modal">
             <div>
@@ -801,14 +788,14 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Reasignar Técnico
+                {t('workOrders.reschedule.technician')}
               </label>
               <select
                 value={rescheduleTechId}
                 onChange={e => setRescheduleTechId(e.target.value)}
                 className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
               >
-                <option value="">Sin asignar</option>
+                <option value="">{t('workOrders.unassigned')}</option>
                 {technicians.map(tech => (
                   <option key={tech.id} value={tech.id}>
                     {tech.first_name} {tech.last_name || ''}
@@ -825,7 +812,7 @@ export const WorkOrdersPage: React.FC = () => {
                 rows={2}
                 value={rescheduleReason}
                 onChange={e => setRescheduleReason(e.target.value)}
-                placeholder="Indique el motivo del cambio de fecha o técnico..."
+                placeholder={t('workOrders.reschedule.reasonPlaceholder')}
                 className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
               />
             </div>
@@ -837,7 +824,8 @@ export const WorkOrdersPage: React.FC = () => {
               <Button
                 variant="primary"
                 data-testid="confirm-reschedule-btn"
-                onClick={async () => {
+                isLoading={busy}
+                onClick={guard(async () => {
                   try {
                     const updated = await workOrdersApi.update(rescheduleTarget.id, {
                       scheduled_date: rescheduleDate ? new Date(rescheduleDate).toISOString() : undefined,
@@ -847,12 +835,11 @@ export const WorkOrdersPage: React.FC = () => {
                     setWorkOrders(workOrders.map(w => w.id === rescheduleTarget.id ? updated : w));
                     setRescheduleModalOpen(false);
                   } catch (err) {
-                    console.error('Failed to reschedule', err);
-                    setRescheduleModalOpen(false);
+                    showApiError(err); // keep the modal open with the user's input
                   }
-                }}
+                })}
               >
-                Guardar Reprogramación
+                {t('workOrders.reschedule.save')}
               </Button>
             </div>
           </div>
@@ -862,6 +849,7 @@ export const WorkOrdersPage: React.FC = () => {
       {/* Work Order CRUD / Extended Modal */}
       <Modal
         isOpen={isModalOpen}
+        dirty={woDirty}
         onClose={() => setIsModalOpen(false)}
         dataTestId={
           modalMode === 'view'
@@ -872,10 +860,10 @@ export const WorkOrdersPage: React.FC = () => {
         }
         title={
           modalMode === 'view'
-            ? `Orden de Trabajo WO-${String(selectedWo?.id || 0).padStart(4, '0')}`
+            ? t('workOrders.modal.view', { code: String(selectedWo?.id || 0).padStart(4, '0') })
             : modalMode === 'edit'
-            ? 'Editar Orden de Trabajo'
-            : 'Crear Nueva Orden de Trabajo'
+            ? t('workOrders.modal.edit')
+            : t('workOrders.modal.create')
         }
       >
         {modalMode === 'view' && selectedWo ? (
@@ -889,7 +877,7 @@ export const WorkOrdersPage: React.FC = () => {
                 }`}
               >
                 <FileText className="w-4 h-4" />
-                Detalles
+                {t('workOrders.modal.details')}
               </button>
               <button
                 data-testid="wo-tab-activities"
@@ -901,6 +889,8 @@ export const WorkOrdersPage: React.FC = () => {
                 <ListTodo className="w-4 h-4" />
                 Actividades ({activities.length})
               </button>
+              {canSeeEvidence && (
+                <>
               <button
                 data-testid="wo-tab-evidences"
                 onClick={() => setViewTab('evidences')}
@@ -921,6 +911,8 @@ export const WorkOrdersPage: React.FC = () => {
                 <PenTool className="w-4 h-4" />
                 Firmas ({signatures.length})
               </button>
+                </>
+              )}
             </div>
 
             {/* Tab: Details */}
@@ -928,41 +920,41 @@ export const WorkOrdersPage: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <span className={`px-2 py-1 rounded text-xs font-bold ${statusColors[selectedWo.status]}`}>
-                    {selectedWo.status}
+                    {enumLabel(selectedWo.status)}
                   </span>
                   <span className="text-xs text-secondary font-mono">ID: #{selectedWo.id}</span>
                 </div>
                 <div>
-                  <h4 className="text-[11px] font-bold text-secondary uppercase">Equipo</h4>
+                  <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.table.equipment')}</h4>
                   <p className="text-xs font-semibold text-on-surface dark:text-white">
-                    {equipmentList.find((e) => e.id === selectedWo.equipment_id)?.name || `Equipo #${selectedWo.equipment_id}`}
+                    {equipmentList.find((e) => e.id === selectedWo.equipment_id)?.name || t('workOrders.equipmentNumber', { id: selectedWo.equipment_id })}
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <h4 className="text-[11px] font-bold text-secondary uppercase">Técnico Asignado</h4>
+                    <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.table.assignedTech')}</h4>
                     <p className="font-semibold text-on-surface dark:text-white">
                       {(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))
                         ? `${(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))?.first_name} ${(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))?.last_name || ''}`.trim()
-                        : 'Sin asignar'}
+                        : t('workOrders.unassigned')}
                     </p>
                   </div>
                   <div>
-                    <h4 className="text-[11px] font-bold text-secondary uppercase">Tipo de Mantenimiento</h4>
+                    <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.form.type')}</h4>
                     <p className="font-semibold text-on-surface dark:text-white">
-                      {maintTypes.find((m) => m.id === selectedWo.maintenance_type_id)?.name || 'General / Preventivo'}
+                      {maintTypes.find((m) => m.id === selectedWo.maintenance_type_id)?.name || t('workOrders.form.typeGeneral')}
                     </p>
                   </div>
                 </div>
                 <div>
-                  <h4 className="text-[11px] font-bold text-secondary uppercase">Descripción y Alcance</h4>
+                  <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.form.scope')}</h4>
                   <div className="p-2.5 bg-surface-container-low rounded text-xs text-on-surface leading-relaxed">
-                    {selectedWo.description || 'Sin descripción'}
+                    {selectedWo.description || t('dashboard.noDescription')}
                   </div>
                 </div>
                 {selectedWo.notes && (
                   <div>
-                    <h4 className="text-[11px] font-bold text-secondary uppercase">Observaciones</h4>
+                    <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.form.notes')}</h4>
                     <div className="p-2.5 bg-surface-container-low rounded text-xs text-secondary leading-relaxed">
                       {selectedWo.notes}
                     </div>
@@ -970,12 +962,12 @@ export const WorkOrdersPage: React.FC = () => {
                 )}
                 <div className="grid grid-cols-2 gap-3 text-xs border-t border-border-light pt-3">
                   <div>
-                    <span className="block text-[10px] uppercase font-bold text-secondary">Prioridad</span>
+                    <span className="block text-[10px] uppercase font-bold text-secondary">{t('workOrders.table.priority')}</span>
                     <span className="font-semibold">{selectedWo.priority}</span>
                   </div>
                   <div>
-                    <span className="block text-[10px] uppercase font-bold text-secondary">Fecha Programada</span>
-                    <span className="font-semibold">{selectedWo.scheduled_date || 'Sin programar'}</span>
+                    <span className="block text-[10px] uppercase font-bold text-secondary">{t('workOrders.form.scheduledDate')}</span>
+                    <span className="font-semibold">{selectedWo.scheduled_date ? formatDate(selectedWo.scheduled_date) : t('workOrders.form.notScheduled')}</span>
                   </div>
                 </div>
               </div>
@@ -988,17 +980,17 @@ export const WorkOrdersPage: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="Agregar tarea al checklist (ej: Cambiar junta tórica)..."
+                    placeholder={t('workOrders.activities.placeholder')}
                     value={newActivityDesc}
                     onChange={(e) => setNewActivityDesc(e.target.value)}
                     className="flex-1 border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
                   />
-                  <Button size="sm" variant="primary" type="submit">Agregar</Button>
+                  <Button size="sm" variant="primary" type="submit" isLoading={busy}>{t('workOrders.activities.add')}</Button>
                 </form>
 
                 <div className="space-y-1.5 max-h-60 overflow-y-auto">
                   {activities.length === 0 ? (
-                    <p className="text-xs text-secondary text-center py-4 italic">No hay actividades registradas en esta orden.</p>
+                    <p className="text-xs text-secondary text-center py-4 italic">{t('workOrders.activities.empty')}</p>
                   ) : (
                     activities.map((act) => (
                       <div
@@ -1018,7 +1010,7 @@ export const WorkOrdersPage: React.FC = () => {
                             {act.description}
                           </span>
                         </div>
-                        {act.completed && <span className="text-[10px] text-emerald-700 font-bold">Completada</span>}
+                        {act.completed && <span className="text-[10px] text-emerald-700 font-bold">{t('workOrders.activities.done')}</span>}
                       </div>
                     ))
                   )}
@@ -1029,49 +1021,14 @@ export const WorkOrdersPage: React.FC = () => {
             {/* Tab: Evidences with Mobile Camera Capture & Compression */}
             {viewTab === 'evidences' && (
               <div className="space-y-4">
-                {canWrite('WORK_ORDERS') && (
+                {canAddEvidence && selectedWo.status === 'IN_PROGRESS' && selectedWo.technician_id === user?.id && (
                   <CameraEvidenceCapture
-                    onCapture={handleCaptureEvidence}
+                    counts={evidenceCounts(evidences)}
+                    onUpload={handleUploadEvidences}
                     isLoading={isUploadingEvidence}
                   />
                 )}
-
-                <div className="space-y-2">
-                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    Evidencias Registradas ({evidences.length})
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-60 overflow-y-auto p-1">
-                    {evidences.length === 0 ? (
-                      <p className="col-span-2 text-xs text-secondary text-center py-6 italic bg-slate-50 dark:bg-slate-800/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
-                        No hay evidencias fotográficas registradas en esta orden.
-                      </p>
-                    ) : (
-                      evidences.map((ev) => (
-                        <div
-                          key={ev.id}
-                          className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm flex flex-col"
-                          data-testid="evidence-card-item"
-                        >
-                          <div className="h-32 bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                            <img
-                              src={ev.file_path}
-                              alt={ev.description || 'Evidencia'}
-                              className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                            />
-                          </div>
-                          <div className="p-3 text-xs flex-1 flex flex-col justify-between">
-                            <p className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">
-                              {ev.description || 'Fotografía de evidencia'}
-                            </p>
-                            <span className="text-[10px] text-slate-400 mt-2 block">
-                              {ev.uploaded_at?.split('T')[0] || 'Fecha reciente'}
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
+                <EvidenceGallery evidences={evidences} />
               </div>
             )}
 
@@ -1081,37 +1038,32 @@ export const WorkOrdersPage: React.FC = () => {
                 {!isSigning ? (
                   <>
                     <div className="flex justify-between items-center">
-                      <h4 className="font-bold text-on-surface">Firmas de Conformidad Registradas</h4>
+                      <h4 className="font-bold text-on-surface">{t('workOrders.signatures.title')}</h4>
                       <div className="flex gap-2 items-center">
-                        <select
-                          value={signRole}
-                          onChange={(e) => setSignRole(e.target.value as SignatureType)}
-                          className="border border-border-light rounded px-2 py-1 text-xs bg-surface"
-                        >
-                          <option value="TECHNICIAN">Firma Técnico</option>
-                          <option value="SUPERVISOR">Firma Supervisor</option>
-                          <option value="CLIENT">Firma Cliente</option>
-                        </select>
-                        <Button size="sm" variant="primary" onClick={() => setIsSigning(true)}>
-                          Firmar en Pantalla
-                        </Button>
+                        {canAddEvidence && selectedWo.status !== 'COMPLETED' && (
+                          <Button size="sm" variant="primary" onClick={() => setIsSigning(true)}>
+                            {t('workOrders.signatures.sign')}
+                          </Button>
+                        )}
                       </div>
                     </div>
 
+                    <ClosureSummary order={selectedWo} signatures={signatures} reviews={reviews} users={usersList} />
+
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
                       {signatures.length === 0 ? (
-                        <p className="col-span-3 text-xs text-secondary text-center py-6 italic">No hay firmas capturadas aún.</p>
+                        <p className="col-span-3 text-xs text-secondary text-center py-6 italic">{t('workOrders.signatures.empty')}</p>
                       ) : (
                         signatures.map((sig) => (
                           <div key={sig.id} className="border border-border-light rounded-lg p-2.5 bg-surface text-center space-y-1">
                             <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">
-                              {sig.type}
+                              {enumLabel(sig.type)}
                             </span>
                             <div className="h-16 flex items-center justify-center border border-dashed border-border-light rounded bg-white">
                               {sig.signature.startsWith('data:image') ? (
-                                <img src={sig.signature} alt="Firma" className="max-h-14 max-w-full" />
+                                <img src={sig.signature} alt={t('workOrders.signatures.imageAlt')} className="max-h-14 max-w-full" />
                               ) : (
-                                <span className="font-mono text-[10px] text-secondary">Firma Digital Validada</span>
+                                <span className="font-mono text-[10px] text-secondary">{t('workOrders.signatures.validated')}</span>
                               )}
                             </div>
                             <span className="text-[10px] text-secondary block">{sig.signed_at?.split('T')[0]}</span>
@@ -1122,7 +1074,7 @@ export const WorkOrdersPage: React.FC = () => {
                   </>
                 ) : (
                   <SignaturePad
-                    title={`Firma de ${signRole}`}
+                    title={t(signatureType === 'TECHNICIAN' ? 'review.signatureTechnician' : 'review.signatureClient')}
                     onSave={handleSaveSignature}
                     onCancel={() => setIsSigning(false)}
                   />
@@ -1132,10 +1084,10 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="flex justify-end gap-2 pt-3 border-t border-border-light">
               <Button variant="outline" onClick={() => setIsModalOpen(false)}>
-                Cerrar
+                {t('common.close')}
               </Button>
               <Button variant="primary" onClick={() => openEditModal(selectedWo)}>
-                Editar Orden
+                {t('workOrders.modal.editShort')}
               </Button>
             </div>
           </div>
@@ -1143,7 +1095,7 @@ export const WorkOrdersPage: React.FC = () => {
           <form onSubmit={handleSaveWorkOrder} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Equipo *</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.equipment')} *</label>
                 <select
                   required
                   data-testid="wo-form-equipment"
@@ -1151,7 +1103,7 @@ export const WorkOrdersPage: React.FC = () => {
                   onChange={(e) => setWoForm({ ...woForm, equipment_id: e.target.value })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="">Seleccionar equipo...</option>
+                  <option value="">{t('workOrders.form.selectEquipment')}</option>
                   {equipmentList.map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.code} - {eq.name}
@@ -1161,14 +1113,14 @@ export const WorkOrdersPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Técnico de Mantenimiento</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.technician')}</label>
                 <select
                   data-testid="wo-form-technician"
                   value={woForm.technician_id}
                   onChange={(e) => setWoForm({ ...woForm, technician_id: e.target.value })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="">Sin asignar / Seleccionar técnico...</option>
+                  <option value="">{t('workOrders.form.selectTechnician')}</option>
                   {technicians.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.first_name} {t.last_name || ''} ({t.email})
@@ -1180,14 +1132,14 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Tipo de Mantenimiento</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.type')}</label>
                 <select
                   data-testid="wo-form-maint-type"
                   value={woForm.maintenance_type_id}
                   onChange={(e) => setWoForm({ ...woForm, maintenance_type_id: e.target.value })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="">Seleccionar Tipo...</option>
+                  <option value="">{t('workOrders.form.selectType')}</option>
                   {maintTypes.map((mt) => (
                     <option key={mt.id} value={mt.id}>
                       {mt.name} ({mt.code})
@@ -1197,7 +1149,7 @@ export const WorkOrdersPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Fecha Programada *</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.scheduledDate')} *</label>
                 <input
                   type="date"
                   required
@@ -1210,53 +1162,55 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Prioridad</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.table.priority')}</label>
                 <select
                   value={woForm.priority}
                   onChange={(e) => setWoForm({ ...woForm, priority: e.target.value as Priority })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="LOW">BAJA</option>
-                  <option value="MEDIUM">MEDIA</option>
-                  <option value="HIGH">ALTA</option>
-                  <option value="CRITICAL">CRÍTICA</option>
+                  <option value="LOW">{t('common.status.LOW')}</option>
+                  <option value="MEDIUM">{t('common.status.MEDIUM')}</option>
+                  <option value="HIGH">{t('common.status.HIGH')}</option>
+                  <option value="CRITICAL">{t('common.status.CRITICAL')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Estado</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.table.status')}</label>
                 <select
                   value={woForm.status}
                   onChange={(e) => setWoForm({ ...woForm, status: e.target.value as WorkOrderStatus })}
+                  data-testid="wo-status-select"
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="OPEN">ABIERTO</option>
-                  <option value="ASSIGNED">ASIGNADO</option>
-                  <option value="IN_PROGRESS">EN PROGRESO</option>
-                  <option value="COMPLETED">COMPLETADO</option>
-                  <option value="CANCELLED">CANCELADO</option>
+                  {/* IN_REVIEW and COMPLETED only come from /submit and /approve (C-27). */}
+                  {woForm.status === 'IN_REVIEW' && <option value="IN_REVIEW" disabled>{t('common.status.IN_REVIEW')}</option>}
+                  <option value="OPEN">{t('common.status.OPEN')}</option>
+                  <option value="ASSIGNED">{t('common.status.ASSIGNED')}</option>
+                  <option value="IN_PROGRESS">{t('common.status.IN_PROGRESS')}</option>
+                  <option value="CANCELLED">{t('common.status.CANCELLED')}</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-on-surface mb-1.5">Descripción y Alcance *</label>
+              <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.scope')} *</label>
               <textarea
                 required
                 value={woForm.description}
                 onChange={(e) => setWoForm({ ...woForm, description: e.target.value })}
-                placeholder="Inspección detallada de rodamientos..."
+                placeholder={t('workOrders.form.scopePlaceholder')}
                 rows={2}
                 className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-on-surface mb-1.5">Observaciones Técnicas</label>
+              <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.technicalNotes')}</label>
               <textarea
                 data-testid="wo-form-notes"
                 value={woForm.notes}
                 onChange={(e) => setWoForm({ ...woForm, notes: e.target.value })}
-                placeholder="Herramientas especiales, repuestos necesarios..."
+                placeholder={t('workOrders.form.notesPlaceholder')}
                 rows={2}
                 className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
               />
@@ -1264,15 +1218,25 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
-                Cancelar
+                {t('common.cancel')}
               </Button>
-              <Button variant="primary" type="submit">
-                {modalMode === 'edit' ? 'Guardar Cambios' : 'Crear Orden'}
+              <Button variant="primary" type="submit" isLoading={busy}>
+                {modalMode === 'edit' ? t('workOrders.form.saveChanges') : t('workOrders.form.create')}
               </Button>
             </div>
           </form>
         )}
       </Modal>
+      {reviewTarget && (
+        <ReviewWorkOrderModal
+          order={reviewTarget}
+          onClose={() => setReviewTarget(null)}
+          onDone={(updated) => {
+            replaceOrder(updated);
+            setReviewTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -20,6 +20,17 @@ import { GlobalSearchModal } from '../components/common/GlobalSearchModal';
 
 // Mock API services for deterministic unit testing
 vi.mock('../lib/api/services', () => ({
+  // Explicit authenticated owner (C-03: the app no longer fabricates one from a demo token).
+  authApi: {
+    getMe: vi.fn().mockResolvedValue({
+      id: 1, company_id: 1, first_name: 'Carlos', last_name: 'Gómez', email: 'owner@test.local',
+      is_owner: true, active: true, created_at: '2026-08-01T10:00:00',
+    }),
+    logout: vi.fn().mockResolvedValue(undefined),
+  },
+  companyApi: {
+    getMe: vi.fn().mockResolvedValue({ id: 1, name: 'Empresa de Pruebas S.A.S.', active: true, created_at: '' }),
+  },
   reportsApi: {
     getDashboardMetrics: vi.fn().mockResolvedValue({
       total_equipment: 10,
@@ -69,7 +80,7 @@ vi.mock('../lib/api/services', () => ({
     create: vi.fn().mockResolvedValue({ id: 1 }),
   },
   auditApi: {
-    getAll: vi.fn().mockResolvedValue([]),
+    getPage: vi.fn().mockResolvedValue({ data: [], meta: { page: 1, size: 50, total: 0, pages: 1 }, links: { self: '', first: '', last: '', prev: null, next: null } }),
   },
   notificationsApi: {
     getAll: vi.fn().mockResolvedValue([
@@ -88,16 +99,18 @@ vi.mock('../lib/api/services', () => ({
   },
   maintenanceApi: {
     getTypes: vi.fn().mockResolvedValue([{ id: 1, name: 'Preventivo' }, { id: 2, name: 'Correctivo' }]),
+    getPlans: vi.fn().mockResolvedValue([]),
+    getCalendar: vi.fn().mockResolvedValue([]),
   },
 }));
 
 const renderWithProviders = (component: React.ReactNode) => {
-  localStorage.setItem('sm_access_token', 'demo-test-token');
+  localStorage.setItem('sm_access_token', 'test-access-token');
   return render(
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <BrowserRouter>
             {component}
           </BrowserRouter>
         </ToastProvider>

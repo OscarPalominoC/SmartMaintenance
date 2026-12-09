@@ -13,7 +13,7 @@ router = APIRouter(prefix="/search", tags=["Search"])
 async def search_all(
     actor: CurrentUser,
     session: SessionDep,
-    q: str = Query(default="", min_length=1),
+    q: str = Query(min_length=1, max_length=100),
 ) -> GlobalSearchResponse:
     """Perform global unified search across equipment, work orders, incidents, and users."""
     return await GlobalSearchService(session).search(q, actor)

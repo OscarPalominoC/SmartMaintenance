@@ -1,14 +1,14 @@
 """Integration tests for extended User Stories (HU-011 through HU-042)."""
 
 import asyncio
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.database.base import Base
 from app.database.session import engine
 from app.main import app
-from app.enums import WorkOrderStatus, EquipmentStatus, Priority
-import pytest
 
 
 async def reset_database() -> None:
@@ -60,7 +60,7 @@ def test_supervisor_dashboard_metrics_and_kpis() -> None:
             json={"code": "CNC", "name": "Mecanizado"},
         ).json()
 
-        eq1 = client.post(
+        client.post(
             "/api/v1/equipment",
             headers=headers,
             json={
@@ -72,7 +72,7 @@ def test_supervisor_dashboard_metrics_and_kpis() -> None:
             },
         ).json()
 
-        eq2 = client.post(
+        client.post(
             "/api/v1/equipment",
             headers=headers,
             json={
@@ -123,23 +123,22 @@ def test_workshop_manager_kanban_and_workload() -> None:
                 "description": "Cambio de rodamientos",
                 "estimated_hours": 3.5,
                 "notes": "Requiere kit SKF",
-                "scheduled_date": datetime.now(timezone.utc).isoformat(),
+                "scheduled_date": datetime.now(UTC).isoformat(),
             },
         ).json()
 
         assert wo["status"] == "OPEN"
 
-        # Check IN_REVIEW transition support in WorkOrderStatus
+        # Review is requested with POST /submit, never through PATCH (C-27).
         patch_res = client.patch(
             f"/api/v1/work-orders/{wo['id']}",
             headers=headers,
             json={"status": "IN_REVIEW"},
         )
-        assert patch_res.status_code == 200
-        assert patch_res.json()["status"] == "IN_REVIEW"
+        assert patch_res.status_code == 409
 
         # Reprogram Work Order
-        new_date = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+        new_date = (datetime.now(UTC) + timedelta(days=2)).isoformat()
         reprog_res = client.patch(
             f"/api/v1/work-orders/{wo['id']}",
             headers=headers,
@@ -190,7 +189,7 @@ def test_technician_workflow_start_evidence_signature() -> None:
         act = client.post(
             f"/api/v1/work-orders/{wo['id']}/activities",
             headers=headers,
-            json={"description": "Bloqueo y etiquetado LOTO", "completed": False},
+            json={"description": "Bloqueo y etiquetado LOTO"},  # new activities start pending (C-09)
         ).json()
 
         # Complete Activity
@@ -201,21 +200,27 @@ def test_technician_workflow_start_evidence_signature() -> None:
         ).json()
         assert act_done["completed"] is True
 
-        # Attach Evidence Photo
+        # External photo URLs are refused (C-15): evidences are uploaded files only.
         evi = client.post(
             f"/api/v1/work-orders/{wo['id']}/evidences",
             headers=headers,
             json={"file_path": "https://example.com/foto_antes.jpg", "description": "Estado inicial"},
-        ).json()
-        assert evi["file_path"] == "https://example.com/foto_antes.jpg"
+        )
+        assert evi.status_code == 422
 
-        # Attach Digital Signature
-        sig = client.post(
+        # A TECHNICIAN signature is the assigned technician's own (C-27); the client signs too.
+        own = client.post(
             f"/api/v1/work-orders/{wo['id']}/signatures",
             headers=headers,
             json={"type": "TECHNICIAN", "signature": "data:image/png;base64,mockSignature=="},
+        )
+        assert own.status_code == 403
+        sig = client.post(
+            f"/api/v1/work-orders/{wo['id']}/signatures",
+            headers=headers,
+            json={"type": "CLIENT", "signature": "data:image/png;base64,mockSignature=="},
         ).json()
-        assert sig["type"] == "TECHNICIAN"
+        assert sig["type"] == "CLIENT"
 
 
 # --- HU-038 & HU-040: Notificaciones y Búsqueda Global ---

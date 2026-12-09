@@ -14,6 +14,8 @@ import {
   Gauge
 } from 'lucide-react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
+import { formatDate, formatNumber, formatPercent, enumLabel } from '../../lib/utils/formatters';
+import { useNextMaintenance } from './useNextMaintenance';
 
 interface SupervisorDashboardProps {
   metrics: DashboardMetrics;
@@ -31,14 +33,16 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
   onNavigate,
 }) => {
   const { t } = useTranslation();
+  const nextByEquipment = useNextMaintenance();
 
   const operationalCount = metrics.operational_equipment ?? equipments.filter(e => e.status === 'ACTIVE').length;
   const inMaintCount = metrics.in_maintenance_equipment ?? equipments.filter(e => e.status === 'MAINTENANCE').length;
   const outOfServiceCount = metrics.out_of_service_equipment ?? equipments.filter(e => e.status === 'OUT_OF_SERVICE').length;
   const totalCount = metrics.total_equipment || equipments.length || 1;
 
-  const complianceRate = metrics.preventive_compliance_rate ?? 88.5;
-  const mttr = metrics.mttr_hours ?? 3.8;
+  // Server KPIs (C-25): null means "no data" and is shown as "—", never a placeholder.
+  const complianceRate = metrics.preventive_compliance_rate ?? null;
+  const mttr = metrics.mttr_hours ?? null;
 
   const statusPieData = [
     { name: t('supervisor.operating'), value: operationalCount, color: '#10B981' },
@@ -89,15 +93,12 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white" data-testid="kpi-compliance">
-              {complianceRate}%
-            </span>
-            <span className="text-xs font-medium text-emerald-600 flex items-center">
-              <TrendingUp className="w-3.5 h-3.5 mr-0.5" /> +2.4%
+            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white" data-testid="kpi-compliance">
+              {formatPercent(complianceRate == null ? null : complianceRate / 100)}
             </span>
           </div>
           <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
-            <div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${complianceRate}%` }} />
+            <div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${complianceRate ?? 0}%` }} />
           </div>
         </div>
 
@@ -112,13 +113,13 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">
+            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white">
               {operationalCount}
             </span>
             <span className="text-xs text-slate-500">/ {totalCount} {t('nav.equipment').toLowerCase()}</span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
-            {Math.round((operationalCount / totalCount) * 100)}% de disponibilidad de planta
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3" data-testid="kpi-plant-availability">
+            {t('supervisor.plantAvailability', { value: formatPercent(metrics.availability) })}
           </p>
         </div>
 
@@ -133,13 +134,12 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">
-              {mttr} h
+            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white" data-testid="kpi-mttr">
+              {mttr == null ? formatNumber(null) : t('supervisor.hoursValue', { value: formatNumber(mttr) })}
             </span>
-            <span className="text-xs text-emerald-600 font-medium">-18 min vs mes anterior</span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
-            Promedio de tiempo de resolución técnica
+            {t('supervisor.mttrHint')}
           </p>
         </div>
 
@@ -154,13 +154,13 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-red-600 dark:text-red-400">
+            <span className="tabular-nums text-3xl font-bold text-red-600 dark:text-red-400">
               {metrics.open_incidents}
             </span>
-            <span className="text-xs text-slate-500">incidencias abiertas</span>
+            <span className="text-xs text-slate-500">{t('supervisor.openIncidents')}</span>
           </div>
           <p className="text-xs text-red-500 font-medium mt-3">
-            {metrics.overdue_maintenances} mantenimiento(s) atrasado(s)
+            {t('supervisor.overdueCount', { count: metrics.overdue_maintenances })}
           </p>
         </div>
       </div>
@@ -215,10 +215,10 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
               <thead className="border-b border-slate-100 dark:border-slate-800 text-slate-500 uppercase tracking-wider">
                 <tr>
                   <th className="pb-3 font-semibold">Código / Equipo</th>
-                  <th className="pb-3 font-semibold">Ubicación</th>
-                  <th className="pb-3 font-semibold">Criticidad</th>
-                  <th className="pb-3 font-semibold">Estado</th>
-                  <th className="pb-3 font-semibold text-right">Próx. Mant.</th>
+                  <th className="pb-3 font-semibold">{t('supervisor.table.location')}</th>
+                  <th className="pb-3 font-semibold">{t('supervisor.table.criticality')}</th>
+                  <th className="pb-3 font-semibold">{t('supervisor.table.status')}</th>
+                  <th className="pb-3 font-semibold text-right">{t('supervisor.table.nextMaintenance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -228,14 +228,14 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
                       <p className="font-semibold text-slate-900 dark:text-white">{eq.code}</p>
                       <p className="text-slate-500">{eq.name}</p>
                     </td>
-                    <td className="py-3 text-slate-600 dark:text-slate-400">{eq.location || 'Planta Principal'}</td>
+                    <td className="py-3 text-slate-600 dark:text-slate-400">{eq.location || t('common.noLocation')}</td>
                     <td className="py-3">
                       <span className={`px-2 py-0.5 rounded-full font-medium ${
                         eq.criticality === 'HIGH' ? 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-400' :
                         eq.criticality === 'MEDIUM' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400' :
                         'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300'
                       }`}>
-                        {eq.criticality}
+                        {enumLabel(eq.criticality)}
                       </span>
                     </td>
                     <td className="py-3">
@@ -244,11 +244,11 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
                         eq.status === 'MAINTENANCE' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400' :
                         'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-400'
                       }`}>
-                        {eq.status}
+                        {enumLabel(eq.status)}
                       </span>
                     </td>
-                    <td className="py-3 text-right text-slate-600 dark:text-slate-400">
-                      En 4 días
+                    <td className="py-3 text-right text-slate-600 dark:text-slate-400" data-testid={`supervisor-next-${eq.id}`}>
+                      {nextByEquipment.has(eq.id) ? formatDate(nextByEquipment.get(eq.id) as string) : t('operator.nextStopNone')}
                     </td>
                   </tr>
                 ))}

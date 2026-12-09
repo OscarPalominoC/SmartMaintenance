@@ -4,6 +4,7 @@
     "equipment": "Equipos",
     "calendar": "Calendario",
     "workOrders": "Órdenes de Trabajo",
+    "incidents": "Incidentes",
     "technicians": "Técnicos",
     "alerts": "Alertas y Notificaciones",
     "inventory": "Alertas y Notificaciones",
@@ -12,7 +13,13 @@
     "helpCenter": "Centro de Ayuda",
     "signOut": "Cerrar Sesión",
     "newWorkOrder": "Nueva Orden de Trabajo",
-    "roles": "Roles y Permisos"
+    "roles": "Roles y Permisos",
+    "audit": "Auditoría",
+    "toggleLanguage": "Cambiar idioma",
+    "toggleTheme": "Cambiar tema",
+    "viewProfile": "Ver perfil",
+    "contextualHelp": "Ayuda contextual",
+    "help": "Ayuda"
   },
   "auth": {
     "login": {
@@ -36,7 +43,15 @@
         "footer": "© 2026 SmartMaintenance Lite.",
         "privacy": "Política de Privacidad",
         "support": "Soporte"
-      }
+      },
+      "errors": {
+        "invalidCredentials": "Correo o contraseña incorrectos.",
+        "generic": "No se pudo iniciar sesión. Verifica tu conexión e inténtalo de nuevo."
+      },
+      "togglePassword": "Mostrar u ocultar la contraseña",
+      "accountCreated": "Tu cuenta fue creada. Inicia sesión para continuar.",
+      "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo para continuar.",
+      "passwordReset": "Tu contraseña fue cambiada. Inicia sesión con la nueva."
     },
     "register": {
       "title": "Crear una Cuenta",
@@ -50,9 +65,7 @@
       "passwordLabel": "Contraseña",
       "passwordPlaceholder": "••••••••",
       "passwordHint": "Mínimo 8 caracteres.",
-      "termsText": "Acepto los",
-      "termsLink": "Términos de Servicio",
-      "andText": "y la",
+      "consentText": "Autorizo el tratamiento de mis datos personales según la",
       "privacyLink": "Política de Privacidad",
       "submit": "Crear Cuenta",
       "haveAccount": "¿Ya tienes una cuenta?",
@@ -62,7 +75,41 @@
         "subtitle": "Optimiza tus operaciones, gestiona órdenes de trabajo y mantén tus equipos funcionando al máximo rendimiento.",
         "badge": "SEGURIDAD EMPRESARIAL",
         "badgeSub": "Cumplimiento SOC2 Tipo II"
+      },
+      "errors": {
+        "emailTaken": "Ya existe una cuenta con ese correo.",
+        "invalidData": "Revisa los datos del formulario.",
+        "generic": "No se pudo crear la cuenta. Inténtalo de nuevo.",
+        "companyTaken": "Ya existe una empresa registrada con ese nombre o NIT.",
+        "terms": "Debes aceptar los términos y condiciones para crear la cuenta."
       }
+    },
+    "session": {
+      "unavailable": "No se pudo verificar tu sesión. El servidor no responde en este momento.",
+      "retry": "Reintentar",
+      "signOut": "Cerrar sesión e ingresar de nuevo"
+    },
+    "forgot": {
+      "title": "Recuperar contraseña",
+      "subtitle": "Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una nueva contraseña.",
+      "emailLabel": "Correo electrónico",
+      "submit": "Enviar enlace",
+      "sent": "Si el correo pertenece a una cuenta activa, en unos minutos recibirás un enlace. Vence en 30 minutos. Revisa también la carpeta de spam.",
+      "tooMany": "Hiciste demasiadas solicitudes. Espera un momento antes de intentarlo de nuevo.",
+      "error": "No se pudo enviar la solicitud. Inténtalo de nuevo.",
+      "backToLogin": "Volver a iniciar sesión"
+    },
+    "reset": {
+      "title": "Nueva contraseña",
+      "subtitle": "Elige una contraseña nueva. Se cerrarán todas tus sesiones abiertas.",
+      "passwordLabel": "Nueva contraseña",
+      "confirmLabel": "Confirmar contraseña",
+      "hint": "Mínimo 8 caracteres.",
+      "mismatch": "Las contraseñas no coinciden.",
+      "submit": "Cambiar contraseña",
+      "invalidLink": "El enlace no es válido, ya se usó o venció.",
+      "requestNew": "Pedir un nuevo enlace",
+      "error": "No se pudo cambiar la contraseña. Inténtalo de nuevo."
     }
   },
   "dashboard": {
@@ -73,7 +120,9 @@
       "totalEquipment": "Total Equipos",
       "activeRate": "{{active}} activos ({{rate}}%)",
       "activeEquipment": "Equipos Activos",
-      "availabilityRate": "{{rate}}% de disponibilidad",
+      "availability": "Disponibilidad operacional",
+      "reliabilityDetail": "MTBF {{mtbf}} h · MTTR {{mttr}} h · últimos {{days}} días",
+      "noReliabilityData": "Sin fallas ni reparaciones registradas en el periodo",
       "pendingMaintenance": "Mantenimientos Pendientes",
       "urgentCount": "{{count}} incidencias abiertas",
       "openWorkOrders": "Órdenes Activas",
@@ -99,7 +148,15 @@
       "status": "Estado",
       "dueDate": "Fecha Límite",
       "actions": "Acciones"
-    }
+    },
+    "noCriticalAlerts": "No hay alertas críticas pendientes",
+    "noRecentOrders": "No hay órdenes de trabajo recientes",
+    "incidentTitle": "Incidencia #{{id}} — {{equipment}}",
+    "unknownEquipment": "Equipo desconocido",
+    "noDescription": "Sin descripción.",
+    "incidentNumber": "Incidencia #{{id}}",
+    "roleLabel": "Rol: {{role}}",
+    "alertsUnavailable": "No se pudieron cargar las alertas."
   },
   "equipment": {
     "title": "Directorio de Equipos",
@@ -144,6 +201,112 @@
       "title": "Detalles del Equipo",
       "editDetails": "Editar Detalles",
       "assetId": "ID de Activo"
+    },
+    "empty": "No hay equipos registrados todavía.",
+    "history": {
+      "title": "Historial del equipo",
+      "subtitle": "{{code}} · {{name}}",
+      "back": "Volver a equipos",
+      "open": "Ver historial",
+      "filters": "Filtros",
+      "from": "Desde",
+      "to": "Hasta",
+      "type": "Tipo",
+      "allTypes": "Todo",
+      "workOrders": "Órdenes de trabajo",
+      "incidents": "Incidentes",
+      "rangeError": "La fecha final no puede ser anterior a la inicial.",
+      "empty": "Sin registros para estos filtros.",
+      "emptyHint": "Cambia o limpia los filtros para ver más.",
+      "clear": "Limpiar filtros",
+      "export": "Exportar PDF",
+      "exporting": "Generando…",
+      "exported": "Reporte generado.",
+      "workOrder": "OT #{{id}}",
+      "incident": "Incidente #{{id}}",
+      "activities": "Actividades {{done}}/{{total}}",
+      "evidences": "{{count}} fotos",
+      "noDescription": "Sin descripción",
+      "status": {
+        "OPEN": "Abierta",
+        "ASSIGNED": "Asignada",
+        "IN_PROGRESS": "En progreso",
+        "IN_REVIEW": "En revisión",
+        "COMPLETED": "Completada",
+        "CANCELLED": "Cancelada",
+        "CLOSED": "Cerrado"
+      },
+      "priority": {
+        "LOW": "Baja",
+        "MEDIUM": "Media",
+        "HIGH": "Alta",
+        "CRITICAL": "Crítica"
+      }
+    },
+    "categories": {
+      "button": "Categorías",
+      "title": "Gestión de categorías de equipos",
+      "addTitle": "Agregar nueva categoría",
+      "codePlaceholder": "Código (ej.: PUMP)",
+      "namePlaceholder": "Nombre (ej.: Bombas)",
+      "descriptionPlaceholder": "Descripción opcional...",
+      "save": "Guardar categoría",
+      "existing": "Categorías existentes"
+    },
+    "actions": {
+      "view": "Ver ficha y detalles",
+      "reactivate": "Reactivar",
+      "disable": "Inhabilitar"
+    },
+    "card": {
+      "serial": "Serie"
+    },
+    "spec": {
+      "modalTitle": "Ficha técnica — {{name}}",
+      "manufacturer": "Fabricante",
+      "manufacturerPlaceholder": "Ej.: Haas Automation Inc.",
+      "power": "Potencia",
+      "powerPlaceholder": "Ej.: 22,4 kW (30 hp)",
+      "voltage": "Voltaje operativo",
+      "voltagePlaceholder": "Ej.: 220 V / 380 V trifásico",
+      "current": "Corriente nominal",
+      "currentPlaceholder": "Ej.: 50 A",
+      "capacity": "Capacidad máxima",
+      "capacityPlaceholder": "Ej.: 1.500 kg de carga",
+      "weight": "Peso total",
+      "weightPlaceholder": "Ej.: 3.400 kg",
+      "notes": "Observaciones técnicas y recomendaciones",
+      "notesPlaceholder": "Mantenimiento preventivo especial, tipo de aceite...",
+      "save": "Guardar ficha técnica",
+      "title": "Ficha Técnica",
+      "edit": "Editar ficha",
+      "voltageShort": "Voltaje",
+      "currentShort": "Corriente",
+      "capacityShort": "Capacidad",
+      "weightShort": "Peso",
+      "empty": "Sin ficha técnica cargada."
+    },
+    "modal": {
+      "view": "Detalles del equipo",
+      "edit": "Editar equipo",
+      "create": "Registrar nuevo equipo",
+      "noCategory": "Sin categoría",
+      "acquisitionDate": "Fecha de adquisición"
+    },
+    "form": {
+      "code": "Código del equipo",
+      "name": "Nombre del equipo",
+      "codePlaceholder": "CNC-001",
+      "namePlaceholder": "Torno Haas",
+      "selectCategory": "Seleccionar categoría...",
+      "serialPlaceholder": "SN-99824",
+      "brand": "Marca",
+      "brandPlaceholder": "Haas",
+      "model": "Modelo",
+      "modelPlaceholder": "VF-2",
+      "locationPlaceholder": "Planta A",
+      "saveChanges": "Guardar cambios",
+      "create": "Registrar equipo"
     }
   },
   "workOrders": {
@@ -186,9 +349,68 @@
       "low": "Baja"
     },
     "pagination": {
-      "showing": "Mostrando 1 a 10 de 42 resultados"
+      "count": "{{count}} órdenes"
     },
-    "unassigned": "Sin Asignar"
+    "unassigned": "Sin Asignar",
+    "equipmentNumber": "Equipo #{{id}}",
+    "kanban": {
+      "OPEN": "Pendiente",
+      "ASSIGNED": "Asignada",
+      "IN_PROGRESS": "En Ejecución",
+      "IN_REVIEW": "En Revisión",
+      "COMPLETED": "Completada",
+      "empty": "Sin órdenes"
+    },
+    "actions": {
+      "assign": "Asignar",
+      "start": "Iniciar",
+      "reopen": "Reabrir",
+      "cancel": "Cancelar"
+    },
+    "reschedule": {
+      "title": "Reprogramar orden WO-{{id}}",
+      "technician": "Reasignar técnico",
+      "reasonPlaceholder": "Indique el motivo del cambio de fecha o técnico...",
+      "save": "Guardar reprogramación"
+    },
+    "modal": {
+      "view": "Orden de trabajo WO-{{code}}",
+      "edit": "Editar orden de trabajo",
+      "create": "Crear orden de trabajo",
+      "details": "Detalles",
+      "editShort": "Editar orden"
+    },
+    "form": {
+      "type": "Tipo de mantenimiento",
+      "typeGeneral": "General",
+      "scope": "Descripción y alcance",
+      "notes": "Observaciones",
+      "scheduledDate": "Fecha programada",
+      "notScheduled": "Sin programar",
+      "equipment": "Equipo",
+      "selectEquipment": "Seleccionar equipo...",
+      "technician": "Técnico de mantenimiento",
+      "selectTechnician": "Sin asignar / seleccionar técnico...",
+      "selectType": "Seleccionar tipo...",
+      "scopePlaceholder": "Inspección detallada de rodamientos...",
+      "technicalNotes": "Observaciones técnicas",
+      "notesPlaceholder": "Herramientas especiales, repuestos necesarios...",
+      "saveChanges": "Guardar cambios",
+      "create": "Crear orden"
+    },
+    "activities": {
+      "placeholder": "Agregar tarea al checklist (ej.: cambiar la junta tórica)...",
+      "add": "Agregar",
+      "empty": "No hay actividades registradas en esta orden.",
+      "done": "Completada"
+    },
+    "signatures": {
+      "title": "Firmas de conformidad registradas",
+      "sign": "Firmar en Pantalla",
+      "empty": "No hay firmas capturadas aún.",
+      "validated": "Firma digital validada",
+      "imageAlt": "Firma"
+    }
   },
   "alerts": {
     "title": "Alertas y Notificaciones",
@@ -197,7 +419,10 @@
     "filter": "Filtrar",
     "critical": "Crítica",
     "warning": "Advertencia",
-    "info": "Info"
+    "info": "Info",
+    "equipmentCode": "Código del equipo",
+    "equipmentName": "Nombre del equipo",
+    "detailTitle": "Detalle de la alerta"
   },
   "reports": {
     "title": "Reportes y Analítica",
@@ -213,6 +438,8 @@
     "generated": "Generado",
     "completed": "Completado",
     "download": "Descargar",
+    "fileGone": "El archivo de este reporte ya no está disponible. Genera el reporte de nuevo.",
+    "downloadError": "Error al descargar el archivo del reporte.",
     "recentReports": "Reportes de Mantenimiento Recientes",
     "kpi": {
       "totalEquipment": "Total Equipos",
@@ -222,8 +449,77 @@
       "criticalDown": "Críticos Caídos",
       "overdueMaintenances": "{{count}} vencidos",
       "compliance": "Cumplimiento %",
-      "complianceSub": "Ratio de disponibilidad"
-    }
+      "complianceSub": "Preventivos completados / vencidos"
+    },
+    "downloading": "Descargando reporte...",
+    "downloadTitle": "Descarga",
+    "generatedOk": "Reporte {{format}} generado con éxito",
+    "generatedTitle": "Listo",
+    "openStart": "Desde el inicio",
+    "openEnd": "Hoy",
+    "sections": {
+      "summary": "Resumen ejecutivo y KPIs",
+      "equipment": "Estado e inventario de equipos",
+      "maintenance": "Mantenimientos realizados y OTs",
+      "pending_maintenance": "Mantenimientos pendientes y atrasados",
+      "technicians": "Técnicos responsables",
+      "approvals_signatures": "Aprobaciones y firmas digitales",
+      "evidence": "Evidencias fotográficas",
+      "history": "Historial y línea de tiempo",
+      "metrics": "Indicadores y MTTR",
+      "charts": "Gráficos de tendencias",
+      "audit": "Trazabilidad y auditoría"
+    },
+    "modal": {
+      "errorNoEquipment": "Selecciona al menos un equipo para generar el reporte.",
+      "errorDates": "La fecha inicial no puede ser posterior a la fecha final.",
+      "title": "Generar reporte de mantenimiento",
+      "company": "Empresa",
+      "equipmentTitle": "Equipos / máquinas a incluir",
+      "selectedCount": "{{count}} equipos seleccionados",
+      "selectAll": "Seleccionar todos",
+      "deselectAll": "Deseleccionar todos",
+      "searchPlaceholder": "Buscar por código, nombre, ubicación...",
+      "allStatuses": "Todos los estados",
+      "allCriticalities": "Toda criticidad",
+      "loadingEquipment": "Cargando equipos...",
+      "noMatches": "No se encontraron equipos que coincidan con los filtros.",
+      "location": "Ubicación",
+      "brand": "Marca",
+      "periodTitle": "Período temporal del reporte",
+      "quick": "Rápido",
+      "last7": "Últimos 7 días",
+      "last30": "Últimos 30 días",
+      "last3m": "Últimos 3 meses",
+      "last6m": "Últimos 6 meses",
+      "thisYear": "Año actual",
+      "startDate": "Fecha inicial",
+      "endDate": "Fecha final",
+      "format": "Formato de exportación",
+      "sectionsTitle": "Secciones incluidas en el documento",
+      "sectionsCount": "{{selected}} de {{total}} seleccionadas",
+      "willProcess": "Se procesarán {{count}} equipos con sus datos reales.",
+      "selectToContinue": "Selecciona equipos para continuar",
+      "preview": "Vista previa",
+      "generate": "Generar {{format}}",
+      "previewTitle": "Vista previa del reporte de mantenimiento",
+      "scope": "Alcance",
+      "evaluated": "{{count}} equipos evaluados",
+      "kpis": "Indicadores clave",
+      "totalOrders": "Total de órdenes",
+      "completedOrders": "Completadas",
+      "compliance": "Cumplimiento prev.",
+      "mttr": "MTTR promedio",
+      "includedEquipment": "Equipos incluidos",
+      "code": "Código",
+      "equipment": "Equipo",
+      "criticality": "Criticidad",
+      "workOrders": "OTs",
+      "backToEdit": "Volver a editar",
+      "confirmGenerate": "Confirmar y generar {{format}}"
+    },
+    "generatedCount_one": "{{count}} reporte generado",
+    "generatedCount_other": "{{count}} reportes generados"
   },
   "calendar": {
     "title": "Calendario de Mantenimiento",
@@ -235,6 +531,8 @@
     "noScheduled": "No hay fechas de mantenimiento programadas",
     "dueDate": "Fecha Programada",
     "complete": "Completar",
+    "createWorkOrder": "Crear OT",
+    "workOrderCreated": "OT #{{id}} creada para este mantenimiento. Al aprobarla se programa el siguiente.",
     "activePlans": "Planes Periódicos Activos",
     "noPlans": "Sin planes configurados",
     "everyDays": "Cada {{count}} días",
@@ -243,7 +541,34 @@
       "week": "Semana",
       "day": "Día",
       "agenda": "Agenda"
-    }
+    },
+    "toast": {
+      "planCreated": "Plan periódico configurado",
+      "scheduled": "Fecha de mantenimiento agendada",
+      "statusUpdated": "Estado del evento actualizado"
+    },
+    "defaultPlanDescription": "Mantenimiento preventivo periódico",
+    "planForm": {
+      "title": "Crear plan de mantenimiento periódico",
+      "equipment": "Equipo",
+      "selectEquipment": "Seleccionar equipo...",
+      "type": "Tipo de mantenimiento",
+      "selectType": "Seleccionar tipo...",
+      "frequency": "Frecuencia de intervención (en días)",
+      "description": "Instrucciones y alcance del plan",
+      "descriptionPlaceholder": "Inspección de lubricación, balanceo...",
+      "submit": "Guardar Plan"
+    },
+    "scheduleForm": {
+      "title": "Agendar mantenimiento en el calendario",
+      "plan": "Plan de mantenimiento base",
+      "selectPlan": "Seleccionar plan...",
+      "date": "Fecha programada",
+      "submit": "Agendar",
+      "planOption": "{{equipment}} (cada {{count}} días)",
+      "unknownEquipment": "Plan"
+    },
+    "planNumber": "Equipo del plan #{{id}}"
   },
   "incidents": {
     "title": "Incidentes",
@@ -257,6 +582,22 @@
       "date": "Fecha",
       "severity": "Severidad",
       "status": "Estado"
+    },
+    "toast": {
+      "created": "Incidente reportado.",
+      "resolved": "Incidencia marcada como resuelta.",
+      "converted": "OT #{{wo}} creada e incidente #{{id}} cerrado."
+    },
+    "selectEquipment": "Selecciona el equipo...",
+    "convertAction": "Crear OT",
+    "workOrderLink": "OT #{{id}}",
+    "resolve": "Resolver",
+    "descriptionPlaceholder": "Describe lo que ocurrió...",
+    "urgency": {
+      "LOW": "Baja",
+      "MEDIUM": "Media",
+      "HIGH": "Alta",
+      "CRITICAL": "Crítica / paro total"
     }
   },
   "personnel": {
@@ -270,7 +611,10 @@
       "role": "Rol",
       "status": "Estado",
       "lastActive": "Última Actividad",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "phone": "Teléfono",
+      "accountType": "Tipo de cuenta",
+      "lastLogin": "Último ingreso"
     },
     "roles": {
       "admin": "Administrador",
@@ -280,7 +624,53 @@
     },
     "tabs": {
       "users": "Usuarios",
-      "roles": "Roles y Permisos"
+      "roles": "Roles y Permisos",
+      "usersCount": "Directorio de usuarios ({{count}})",
+      "rolesCount": "Roles y accesos ({{count}})"
+    },
+    "toast": {
+      "created": "Colaborador registrado",
+      "roleCreated": "Rol creado",
+      "enabled": "Colaborador habilitado",
+      "disabled": "Colaborador inhabilitado: ya no podrá iniciar sesión",
+      "updated": "Colaborador actualizado"
+    },
+    "pageTitle": "Personal, Roles y Matriz de Permisos",
+    "pageSubtitle": "Control de usuarios corporativos, roles de sistema y permisos modulares (RBAC)",
+    "newMember": "Nuevo Colaborador",
+    "newRole": "Nuevo Rol",
+    "owner": "Propietario",
+    "member": "Colaborador",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "disable": "Inhabilitar colaborador",
+    "enable": "Habilitar colaborador",
+    "systemRole": "Sistema",
+    "permissions": "Permisos",
+    "modal": {
+      "view": "Detalles del colaborador",
+      "edit": "Editar colaborador",
+      "create": "Registrar nuevo colaborador"
+    },
+    "form": {
+      "firstNamePlaceholder": "Andrés",
+      "lastNamePlaceholder": "Martínez",
+      "email": "Correo electrónico",
+      "initialPassword": "Contraseña inicial",
+      "role": "Rol y permisos",
+      "selectRole": "Seleccionar rol...",
+      "mobile": "Teléfono móvil",
+      "saveChanges": "Guardar cambios",
+      "saveUser": "Guardar usuario"
+    },
+    "roleForm": {
+      "title": "Crear rol personalizado",
+      "code": "Código único (mayúsculas, sin espacios)",
+      "name": "Nombre del rol",
+      "namePlaceholder": "Técnico especialista",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Funciones y alcance del rol...",
+      "submit": "Crear Rol"
     }
   },
   "audit": {
@@ -294,12 +684,28 @@
       "action": "Acción",
       "module": "Módulo",
       "ipAddress": "Dirección IP",
-      "status": "Estado"
+      "status": "Estado",
+      "event": "# Evento",
+      "recordId": "ID de registro",
+      "details": "Detalle",
+      "requestId": "Ref.:"
     },
     "tabs": {
       "overview": "Resumen",
       "auditLog": "Bitácora",
       "userPermissions": "Permisos de Usuarios"
+    },
+    "actions": {
+      "INSERT": "Creación",
+      "UPDATE": "Actualización",
+      "DELETE": "Eliminación",
+      "LOGIN": "Inicio de sesión",
+      "LOGOUT": "Cierre de sesión",
+      "DOWNLOAD": "Descarga de reporte",
+      "PERMISSION_CHANGE": "Cambio de permisos",
+      "DEACTIVATE": "Desactivación de usuario",
+      "REACTIVATE": "Reactivación de usuario",
+      "STATUS_CHANGE": "Cambio de estado de OT"
     }
   },
   "settings": {
@@ -365,6 +771,17 @@
       "success": "Contraseña actualizada con éxito",
       "mismatchError": "La nueva contraseña y su confirmación no coinciden",
       "updateError": "Error al actualizar contraseña. Verifique su clave actual."
+    },
+    "alertEmails": {
+      "title": "Alertas por correo",
+      "description": "Un correo diario con los mantenimientos vencidos y los de los próximos 7 días de tu empresa.",
+      "toggle": "Recibir el correo diario de alertas",
+      "on": "Activado",
+      "off": "Desactivado",
+      "language": "Idioma de los correos",
+      "saved": "Preferencia guardada.",
+      "languageEs": "Español",
+      "languageEn": "English"
     }
   },
   "landing": {
@@ -454,6 +871,28 @@
     "footer": "© 2026 SmartMaintenance Lite. Todos los derechos reservados."
   },
   "common": {
+    "status": {
+      "ACTIVE": "Activo",
+      "MAINTENANCE": "En mantenimiento",
+      "OUT_OF_SERVICE": "Fuera de servicio",
+      "DECOMMISSIONED": "Dado de baja",
+      "OPEN": "Abierto",
+      "ASSIGNED": "Asignada",
+      "IN_PROGRESS": "En progreso",
+      "IN_REVIEW": "En revisión",
+      "COMPLETED": "Completado",
+      "CANCELLED": "Cancelado",
+      "CLOSED": "Cerrado",
+      "PENDING": "Pendiente",
+      "OVERDUE": "Vencido",
+      "LOW": "Baja",
+      "MEDIUM": "Media",
+      "HIGH": "Alta",
+      "CRITICAL": "Crítica",
+      "TECHNICIAN": "Técnico",
+      "SUPERVISOR": "Supervisor",
+      "CLIENT": "Cliente"
+    },
     "search": "Buscar",
     "quickAdd": "Agregar Rápido",
     "save": "Guardar",
@@ -482,7 +921,57 @@
     "evidence": "Evidencia",
     "checklist": "Lista de Verificación",
     "signature": "Firma Digital",
-    "reportAnomaly": "Reportar Anomalía"
+    "reportAnomaly": "Reportar Anomalía",
+    "errors": {
+      "unauthorized": "Tu sesión expiró. Inicia sesión de nuevo.",
+      "forbidden": "No tienes permiso para realizar esta acción.",
+      "notFound": "El recurso no existe o ya no está disponible.",
+      "conflict": "La operación entra en conflicto con datos existentes.",
+      "validation": "Revisa los datos ingresados.",
+      "server": "Error del servidor. Inténtalo de nuevo en unos minutos.",
+      "network": "No se pudo conectar con el servidor. Verifica tu conexión.",
+      "loadFailed": "No se pudo cargar la información.",
+      "loadFailedDetail": "Ocurrió un error al consultar el servidor. Inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "tooLarge": "El archivo o los datos enviados son demasiado grandes.",
+      "tooManyRequests": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
+      "unexpected": "El servidor rechazó la solicitud. Inténtalo de nuevo.",
+      "reference": "Código de referencia: {{id}}"
+    },
+    "searchNoResults": "No se encontraron resultados para \"{{query}}\"",
+    "searchModal": {
+      "placeholder": "Buscar equipos, órdenes de trabajo, incidencias, personas…",
+      "label": "Búsqueda global",
+      "hint": "Escribe al menos un carácter. Usa #12 para buscar la OT o la incidencia número 12.",
+      "clear": "Borrar búsqueda",
+      "close": "Cerrar",
+      "incidents": "Incidencias",
+      "users": "Personas",
+      "navigate": "↑ ↓ para moverte",
+      "select": "Enter para abrir",
+      "escape": "Esc para cerrar",
+      "results": "{{count}} resultados"
+    },
+    "close": "Cerrar",
+    "noLocation": "Sin ubicación",
+    "forbiddenPage": {
+      "code": "Error 403: acceso prohibido",
+      "title": "Acceso Denegado",
+      "body": "No tienes permisos suficientes para acceder a este recurso. La navegación y las acciones dependen de los permisos de tu rol.",
+      "back": "Volver al panel"
+    },
+    "unsaved": {
+      "title": "¿Descartar los cambios?",
+      "body": "Hay cambios sin guardar en este formulario. Si cierras, se perderán.",
+      "keep": "Seguir editando",
+      "discard": "Descartar"
+    },
+    "pagination": {
+      "label": "Paginación",
+      "status": "Página {{page}} de {{pages}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente"
+    }
   },
   "roles": {
     "owner": "Propietario / Director General",
@@ -502,7 +991,19 @@
     "recentActivity": "Bitácora de Actividad Reciente",
     "operating": "Operativos",
     "inMaint": "En Mantenimiento",
-    "outOfService": "Fuera de Servicio"
+    "outOfService": "Fuera de Servicio",
+    "openIncidents": "incidencias abiertas",
+    "table": {
+      "location": "Ubicación",
+      "criticality": "Criticidad",
+      "status": "Estado",
+      "nextMaintenance": "Próx. mant."
+    },
+    "mttrHint": "Promedio de tiempo de resolución técnica",
+    "plantAvailability": "{{value}} de disponibilidad operacional",
+    "hoursValue": "{{value}} h",
+    "overdueCount_one": "{{count}} mantenimiento atrasado",
+    "overdueCount_other": "{{count}} mantenimientos atrasados"
   },
   "workshop": {
     "title": "Centro de Control del Taller",
@@ -517,7 +1018,22 @@
     "newDate": "Nueva Fecha Programada",
     "reason": "Motivo de la Reprogramación",
     "reviewWork": "Revisar Trabajo Técnico",
-    "approveAndClose": "Aprobar y Completar Orden"
+    "approveAndClose": "Aprobar y Completar Orden",
+    "kpi": {
+      "pending": "Pendientes",
+      "pendingHint": "Sin asignar",
+      "assigned": "Asignadas",
+      "assignedHint": "Listas para iniciar",
+      "inProgress": "En ejecución",
+      "inProgressHint": "Requiere aprobación",
+      "completed": "Terminadas",
+      "completedHint": "Cerradas con firma"
+    },
+    "noTechnicians": "No hay técnicos registrados",
+    "manage": "Gestionar",
+    "todayAndReview": "Órdenes de trabajo del día y en revisión",
+    "supervise": "Supervisar",
+    "estimatedTime": "Tiempo estimado: {{hours}} h"
   },
   "technician": {
     "title": "Mis Órdenes de Trabajo",
@@ -529,7 +1045,15 @@
     "signAndComplete": "Firmar y Cerrar Orden",
     "finalEquipmentState": "Estado Final del Equipo",
     "technicianSignature": "Firma del Técnico",
-    "resolutionNotes": "Observaciones de Cierre"
+    "resolutionNotes": "Observaciones de Cierre",
+    "resolutionPlaceholder": "Detalles del trabajo efectuado...",
+    "checklist": {
+      "loto": "Bloqueo y etiquetado LOTO del equipo",
+      "inspection": "Inspección visual de componentes y fugas",
+      "consumables": "Reemplazo de consumibles / lubricación",
+      "test": "Prueba de funcionamiento y calibración"
+    },
+    "executionTitle": "Ejecución técnica - OT #{{id}}"
   },
   "operator": {
     "title": "Panel del Operario",
@@ -538,10 +1062,25 @@
     "reportFailure": "Reportar Falla / Anomalía",
     "severity": "Nivel de Severidad",
     "failureDesc": "Descripción del Problema",
-    "attachPhoto": "Foto del Problema",
     "sendReport": "Enviar Reporte al Taller",
     "reportStatus": "Trazabilidad de Reportes",
-    "nextStop": "Próxima Parada Programada"
+    "nextStop": "Próxima Parada Programada",
+    "nextStopNone": "Sin programar",
+    "operationalStatus": "Estado operativo",
+    "urgency": {
+      "LOW": "BAJA (baja urgencia)",
+      "MEDIUM": "MEDIA (atención en el turno regular)",
+      "HIGH": "ALTA / CRÍTICA (requiere parada inmediata)"
+    },
+    "noRecentReports": "No hay reportes recientes para esta máquina",
+    "noModel": "Sin modelo",
+    "reportSent": "¡Reporte enviado al equipo de mantenimiento!",
+    "failurePlaceholder": "Describa el ruido, fuga, sobrecalentamiento o falla observada en la máquina...",
+    "incidentStatus": {
+      "OPEN": "Reportado / recibido",
+      "IN_PROGRESS": "En atención",
+      "CLOSED": "Resuelto"
+    }
   },
   "executiveAudit": {
     "title": "Dashboard de Auditoría y Cumplimiento",
@@ -549,7 +1088,18 @@
     "history": "Historial de Intervenciones",
     "digitalSignatures": "Firmas Digitales",
     "evidenceGallery": "Galería de Evidencias",
-    "exportAudit": "Exportar Paquete de Auditoría (PDF)"
+    "exportAudit": "Exportar Paquete de Auditoría (PDF)",
+    "compliance": "Cumplimiento de auditoría",
+    "signedOrders": "Órdenes certificadas con firma",
+    "signedOrdersHint": "Con evidencia fotográfica y trazabilidad",
+    "auditedEquipment": "Total de equipos auditados",
+    "auditedEquipmentHint": "Hojas de vida e historial completo",
+    "trail": "Trazabilidad e historial inmutable",
+    "assetRecords": "Hojas de vida de equipos",
+    "viewAudit": "Ver auditoría",
+    "viewRecord": "Consultar hoja de vida",
+    "criticality": "Criticidad {{level}}",
+    "complianceHint": "Preventivos completados / vencidos, últimos {{days}} días"
   },
   "notificationsCenter": {
     "title": "Centro de Notificaciones",
@@ -557,7 +1107,9 @@
     "empty": "No tienes notificaciones pendientes",
     "criticalAlert": "Alerta Crítica",
     "orderAssigned": "Orden Asignada",
-    "incidentReported": "Nueva Incidencia"
+    "incidentReported": "Nueva Incidencia",
+    "unread": "{{count}} no leídas",
+    "markRead": "Marcar leídas"
   },
   "rolesPage": {
     "badge": "Exclusivo de Propietario",
@@ -613,7 +1165,8 @@
       "allOff": "Todos",
       "cancel": "Cancelar",
       "saveMatrix": "Guardar Matriz de Permisos",
-      "saveSuccess": "Matriz de permisos para \"{{name}}\" guardada exitosamente"
+      "saveSuccess": "Matriz de permisos para \"{{name}}\" guardada exitosamente",
+      "loadError": "No se pudieron cargar los permisos del rol. No es posible guardar cambios hasta recargarlos."
     },
     "actions": {
       "read": "Lectura",
@@ -642,5 +1195,136 @@
     "contactSupport": "Contactar soporte",
     "contextualHelp": "Ayuda Contextual",
     "openFull": "Abrir Centro de Ayuda Completo"
+  },
+  "evidences": {
+    "title": "Fotos de inicio y fin",
+    "stage": "Etapa",
+    "stageBefore": "Inicio",
+    "stageAfter": "Fin",
+    "takePhoto": "Tomar foto",
+    "fromGallery": "Elegir de la galería",
+    "formats": "JPG, PNG o WebP. El servidor las convierte a WebP sin metadatos.",
+    "counter": "{{count}}/{{max}}",
+    "counterLabel": "Fotos de la etapa (subidas y en cola)",
+    "limitReached": "Máximo {{max}} fotos por etapa: se ignoraron {{count}}.",
+    "tooLarge": "«{{name}}» pesa más de {{mb}} MB y no se agregó.",
+    "notImage": "«{{name}}» no es JPG, PNG ni WebP: no se agregó.",
+    "queued": "Fotos en cola",
+    "queuedAlt": "Foto en cola {{index}}",
+    "removeQueued": "Quitar foto {{index}}",
+    "upload": "Subir fotos ({{count}})",
+    "clearQueue": "Vaciar cola",
+    "uploading": "Subiendo {{count}} fotos…",
+    "emptyStage": "Aún no hay fotos de esta etapa.",
+    "photoAlt": "Foto de {{stage}} {{index}}",
+    "loadError": "No se pudo cargar la foto",
+    "open": "Ver foto {{index}} de {{stage}}",
+    "delete": "Eliminar foto",
+    "requirement": "Sube al menos una foto de inicio y una de fin para indicar que terminaste.",
+    "viewer": {
+      "title": "Visor de evidencias",
+      "previous": "Foto anterior",
+      "next": "Foto siguiente",
+      "close": "Cerrar visor",
+      "position": "{{current}} / {{total}}"
+    }
+  },
+  "review": {
+    "title": "Revisión del cierre",
+    "subtitle": "OT #{{id}}",
+    "evidences": "Fotos de inicio y fin",
+    "activities": "Actividades",
+    "noActivities": "Sin actividades registradas.",
+    "chooseApprove": "Aceptar",
+    "chooseReject": "Rechazar",
+    "signature": "Firma del revisor",
+    "signatureDone": "Firma capturada",
+    "clearSignature": "Borrar firma",
+    "selfie": "Selfie del revisor",
+    "notes": "Observaciones (opcional)",
+    "approve": "Aprobar y cerrar la OT",
+    "reject": "Rechazar y devolver al técnico",
+    "reasonLabel": "Motivo del rechazo",
+    "reasonHint": "Entre 10 y 500 caracteres. El técnico lo verá.",
+    "approveHint": "Firma, toma la selfie y autoriza su tratamiento para habilitar la aprobación.",
+    "consent": "Tu selfie se guarda como prueba de la aprobación. Solo la ven el propietario, los administradores, los supervisores y los jefes de taller, y se conserva de forma indefinida.",
+    "exceptionToggle": "Cierre excepcional sin cámara",
+    "exceptionHelp": "Si ninguna cámara funciona, el propietario o un administrador puede cerrar la OT con su firma y una justificación. Queda resaltado en la auditoría.",
+    "noCameraHelp": "¿Sin cámara? Pide al propietario o a un administrador el cierre excepcional.",
+    "justification": "Justificación (mínimo 20 caracteres)",
+    "exceptionApprove": "Cerrar sin selfie",
+    "approved": "OT aprobada y cerrada.",
+    "approvedNext": "OT aprobada y cerrada. Próximo mantenimiento programado para {{date}}.",
+    "rejected": "OT devuelta al técnico.",
+    "submitted": "OT enviada a revisión.",
+    "reviewAction": "Revisar",
+    "submitAction": "Indicar que terminé",
+    "history": "Historial de revisiones",
+    "decisionApproved": "Aprobada",
+    "decisionRejected": "Rechazada",
+    "lastRejection": "Motivo del último rechazo",
+    "closureSummary": "Cierre de la OT",
+    "closedBy": "Aprobada por",
+    "closedAt": "Fecha de cierre",
+    "exceptional": "Cierre excepcional (sin selfie)",
+    "approverSelfie": "Selfie del aprobador",
+    "userFallback": "Usuario #{{id}}",
+    "signatureTechnician": "Firma del técnico",
+    "signatureClient": "Firma del cliente",
+    "consentAccept": "Autorizo el tratamiento de mi selfie como se describe en la"
+  },
+  "selfie": {
+    "start": "Activar cámara frontal",
+    "take": "Tomar selfie",
+    "retake": "Repetir",
+    "denied": "No diste permiso para usar la cámara. Actívalo en los ajustes del navegador (el candado junto a la dirección) y vuelve a intentarlo, o abre la cámara del dispositivo con el botón de abajo.",
+    "unavailable": "La cámara del navegador no está disponible: usa la cámara del dispositivo.",
+    "useDeviceCamera": "Abrir la cámara del dispositivo",
+    "previewAlt": "Vista previa de la selfie",
+    "videoLabel": "Cámara frontal"
+  },
+  "profile": {
+    "title": "Mi Perfil y Preferencias",
+    "firstName": "Nombre",
+    "lastName": "Apellidos",
+    "phone": "Teléfono",
+    "currentPassword": "Contraseña actual",
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Confirmar nueva contraseña",
+    "subtitle": "Gestiona tu información personal, tu seguridad y las preferencias de la aplicación",
+    "updatePassword": "Actualizar contraseña"
+  },
+  "signaturePad": {
+    "title": "Firmar conformidad",
+    "clear": "Limpiar trazo",
+    "hint": "Firme con el cursor o el dedo dentro del recuadro.",
+    "save": "Guardar firma"
+  },
+  "privacy": {
+    "title": "Política de Privacidad",
+    "linkText": "Política de Privacidad",
+    "version": "Versión del {{date}}",
+    "intro": "SmartMaintenance Lite trata datos personales para gestionar el mantenimiento de los equipos de tu empresa. Este aviso resume cómo lo hace, conforme a la Ley 1581 de 2012.",
+    "responsible": {
+      "title": "Responsable",
+      "body": "La empresa que te registró en SmartMaintenance es la responsable de tus datos. El proveedor de la plataforma los trata por encargo suyo."
+    },
+    "data": {
+      "title": "Datos que tratamos",
+      "body": "Nombre, correo, teléfono y rol; registros de actividad con fecha y dirección IP; firmas; fotos de evidencia de los trabajos y, si apruebas cierres de órdenes de trabajo, una selfie."
+    },
+    "selfie": {
+      "title": "La selfie del aprobador (dato sensible)",
+      "body": "Al aprobar el cierre de una orden de trabajo se toma una foto de tu rostro con la cámara frontal para demostrar que la aprobación fue tuya. Es un dato sensible: solo se toma con tu autorización expresa, que es facultativa; sin ella, el propietario o un administrador pueden cerrar la orden sin selfie. Se guarda sin metadatos, solo la ven el propietario, los administradores, los supervisores y los jefes de taller, y se conserva de forma indefinida. No se usa para reconocimiento facial ni para ningún otro fin."
+    },
+    "purposes": {
+      "title": "Para qué los usamos",
+      "body": "Administrar tu cuenta y tu sesión, ejecutar y cerrar órdenes de trabajo e incidentes, enviarte correos operativos (alertas y recuperación de contraseña), auditar las acciones sensibles y generar reportes. No enviamos publicidad."
+    },
+    "rights": {
+      "title": "Tus derechos",
+      "body": "Puedes conocer, actualizar y rectificar tus datos, pedir su supresión o revocar tu autorización cuando no exista un deber legal de conservarlos, y presentar quejas ante la Superintendencia de Industria y Comercio. Para ejercerlos, escribe al administrador de tu empresa. Tus datos de contacto e idioma los actualizas en Mi perfil."
+    },
+    "back": "Volver al inicio"
   }
 }

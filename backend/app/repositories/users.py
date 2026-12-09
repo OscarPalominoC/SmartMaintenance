@@ -2,10 +2,22 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import User
+from app.models import (
+    AuditLog,
+    DigitalSignature,
+    Evidence,
+    Incident,
+    Notification,
+    Report,
+    Role,
+    User,
+    UserRole,
+    WorkOrder,
+    WorkOrderReview,
+)
 from app.repositories.base import Repository
 
 
@@ -46,3 +58,40 @@ class UserRepository(Repository[User]):
         return (
             await self.session.scalars(select(User).where(User.company_id == company_id))
         ).all()
+
+    async def has_history(self, user_id: int) -> bool:
+        """
+        True when the user appears in the audit log or in operational records (work
+        orders, evidences, signatures, incidents, reports). Such a user is deactivated,
+        never deleted: the trail must keep its actor (C-19).
+        """
+        checks = (
+            exists().where(AuditLog.user_id == user_id),
+            exists().where(or_(
+                WorkOrder.technician_id == user_id, WorkOrder.requester_id == user_id, WorkOrder.closed_by == user_id
+            )),
+            exists().where(WorkOrderReview.reviewer_id == user_id),
+            exists().where(Evidence.user_id == user_id),
+            exists().where(DigitalSignature.user_id == user_id),
+            exists().where(Incident.reporter_id == user_id),
+            exists().where(Report.user_id == user_id),
+        )
+        for check in checks:
+            if await self.session.scalar(select(check)):
+                return True
+        return False
+
+    async def active_with_roles(self, company_id: int, role_codes: Sequence[str]) -> Sequence[User]:
+        """Active users of a company holding one of these roles, active too (e.g. reviewers)."""
+        stmt = (
+            select(User)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(User.company_id == company_id, User.active.is_(True), Role.active.is_(True), Role.code.in_(role_codes))
+            .distinct()
+        )
+        return (await self.session.scalars(stmt)).all()
+
+    async def delete_notifications(self, user_id: int) -> None:
+        """Personal notifications go away with the user."""
+        await self.session.execute(delete(Notification).where(Notification.user_id == user_id))

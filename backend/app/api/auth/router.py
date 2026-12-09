@@ -1,51 +1,30 @@
 """Authentication routes without direct persistence access."""
 
-from datetime import timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 
-from app.core.config import get_settings
-from app.core.dependencies import CurrentUser, SessionDep
-from app.core.security import create_token
+from app.core.dependencies import ClientIP, CurrentUser, SessionDep
+from app.core.rate_limit import FORGOT_BY_EMAIL, FORGOT_BY_IP, RESET_BY_IP
 from app.schemas import (
+    ForgotPasswordRequest,
     LoginRequest,
+    LogoutRequest,
+    MessageResponse,
     RefreshRequest,
     RegisterRequest,
-    RoleRead,
+    ResetPasswordRequest,
     TokenPair,
+    UserPreferencesUpdate,
     UserRead,
 )
-from app.services.auth import AuthService
+from app.services.auth import AuthService, issue_tokens
+from app.services.email import EmailSender, provide_email_sender
+from app.services.password_reset import PasswordResetService, issue_reset_link
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-
-def issue_tokens(user_id: int, company_id: int) -> TokenPair:
-    """
-    Generate access and refresh JWT pair.
-
-    Args:
-        user_id: User identifier.
-        company_id: Tenant company ID.
-
-    Returns:
-        TokenPair model.
-    """
-    settings = get_settings()
-    return TokenPair(
-        access_token=create_token(
-            user_id,
-            company_id,
-            "access",
-            timedelta(minutes=settings.jwt_access_token_expire_minutes),
-        ),
-        refresh_token=create_token(
-            user_id,
-            company_id,
-            "refresh",
-            timedelta(days=settings.jwt_refresh_token_expire_days),
-        ),
-    )
+EmailSenderDep = Annotated[EmailSender, Depends(provide_email_sender)]
 
 
 @router.post("/register", response_model=TokenPair, status_code=status.HTTP_201_CREATED)
@@ -91,7 +70,7 @@ async def login(payload: LoginRequest, session: SessionDep) -> TokenPair:
 @router.post("/refresh", response_model=TokenPair)
 async def refresh_tokens(payload: RefreshRequest, session: SessionDep) -> TokenPair:
     """
-    Issue fresh token pair using valid refresh token.
+    Rotate a refresh token: the presented one is revoked and a new pair is issued.
 
     Args:
         payload: Refresh token payload.
@@ -100,38 +79,29 @@ async def refresh_tokens(payload: RefreshRequest, session: SessionDep) -> TokenP
     Returns:
         TokenPair model.
     """
-    from app.core.security import decode_token
-
-    try:
-        data = decode_token(payload.refresh_token)
-        if data.get("type") != "refresh":
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token type",
-            )
-        user_id = int(str(data["sub"]))
-        company_id = int(str(data["company_id"]))
-    except Exception as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token",
-        ) from error
-
-    return issue_tokens(user_id, company_id)
+    return await AuthService(session).rotate_refresh_token(payload.refresh_token)
 
 
-@router.post("/logout", status_code=status.HTTP_200_OK)
-async def logout(actor: CurrentUser) -> dict[str, str]:
+@router.post("/logout", response_model=MessageResponse, status_code=status.HTTP_200_OK)
+async def logout(session: SessionDep, payload: LogoutRequest | None = None) -> MessageResponse:
     """
-    Logout current user session.
+    End the session: revoke the given refresh token (C-04).
+
+    No access token is required: it may already be expired, and the refresh token
+    is the credential being given up. Idempotent.
 
     Args:
-        actor: Active user model.
+        session: Async database session.
+        payload: Optional refresh token to revoke.
 
     Returns:
-        Status message dict.
+        Confirmation message.
     """
-    return {"message": "Successfully logged out"}
+    if payload and payload.refresh_token:
+        await AuthService(session).revoke_refresh_token(
+            payload.refresh_token, end_family=not payload.only_this_token
+        )
+    return MessageResponse(message="Successfully logged out")
 
 
 @router.get("/me", response_model=UserRead)
@@ -146,25 +116,76 @@ async def me(actor: CurrentUser, session: SessionDep) -> UserRead:
     Returns:
         UserRead schema.
     """
-    from app.repositories.roles import RoleRepository
-    from app.services.permissions import SYSTEM_MODULES
+    return await AuthService(session).profile(actor)
 
-    role_repo = RoleRepository(session)
-    roles = await role_repo.get_user_roles(actor.id)
-    role_ids = [r.id for r in roles]
 
-    if actor.is_owner:
-        permissions = {
-            mod_code: {"read": True, "write": True, "delete": True, "approve": True}
-            for mod_code, _ in SYSTEM_MODULES
-        }
-    else:
-        permissions = await role_repo.get_user_permissions(actor.id)
+@router.patch("/me/preferences", response_model=UserRead)
+async def update_my_preferences(
+    payload: UserPreferencesUpdate, actor: CurrentUser, session: SessionDep
+) -> UserRead:
+    """
+    Change the signed-in user's own preferences: alert emails and their language (C-14).
 
-    user_read = UserRead.model_validate(actor)
-    user_read.role_ids = role_ids
-    user_read.role_id = role_ids[0] if role_ids else None
-    user_read.roles = [RoleRead.model_validate(r) for r in roles]
-    user_read.permissions = permissions
-    return user_read
+    Args:
+        payload: Fields to change; omitted fields keep their value.
+        actor: Current active user model.
+        session: Active database session.
 
+    Returns:
+        UserRead schema with the new values.
+    """
+    return await AuthService(session).update_preferences(actor, payload)
+
+
+
+FORGOT_PASSWORD_ANSWER = "If the address belongs to an active account, a recovery link is on its way"
+
+
+@router.post("/forgot-password", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    ip: ClientIP,
+    sender: EmailSenderDep,
+) -> MessageResponse:
+    """
+    Send a password recovery link (C-13).
+
+    Always 202 with the same message, whether or not the address exists. The lookup,
+    the token and the email all run after the response, so its timing reveals nothing
+    either. Rate limited by client address and by email (429 with Retry-After).
+
+    Args:
+        payload: The account email.
+        background: Runs the lookup and the delivery after responding.
+        ip: Client address.
+        sender: Outgoing email.
+
+    Returns:
+        A message that does not say whether the account exists.
+    """
+    FORGOT_BY_IP.check(ip or "unknown")
+    FORGOT_BY_EMAIL.check(str(payload.email).lower())
+    background.add_task(issue_reset_link, str(payload.email), sender)
+    return MessageResponse(message=FORGOT_PASSWORD_ANSWER)
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+async def reset_password(payload: ResetPasswordRequest, session: SessionDep, ip: ClientIP) -> MessageResponse:
+    """
+    Set a new password with the token of a recovery link (C-13).
+
+    The link works once and for 30 minutes; every session of the user ends. 400 when the
+    link is unknown, used or expired; rate limited by client address.
+
+    Args:
+        payload: Token and new password.
+        session: Async database session.
+        ip: Client address.
+
+    Returns:
+        Confirmation; the user signs in again with the new password.
+    """
+    RESET_BY_IP.check(ip or "unknown")
+    await PasswordResetService(session).reset(payload.token, payload.new_password, ip)
+    return MessageResponse(message="Password changed; sign in with the new password")

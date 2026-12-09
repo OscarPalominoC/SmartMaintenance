@@ -1,7 +1,7 @@
 """Comprehensive integration tests for all SmartMaintenance modules and endpoints."""
 
 import asyncio
-from datetime import date
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -167,6 +167,8 @@ def test_users_crud_and_password_change() -> None:
             json={"current_password": "SecurePassword123!", "new_password": "NewSecurePassword123!"},
         )
         assert pass_res.status_code == 200
+        # Earlier tokens are cut off (C-04): continue with the fresh pair for this device.
+        headers = {"Authorization": f"Bearer {pass_res.json()['access_token']}"}
 
         # Delete / deactivate user
         del_res = client.delete(f"/api/v1/users/{user_id}", headers=headers)
@@ -328,7 +330,7 @@ def test_maintenance_types_plans_and_calendar() -> None:
         cal_res = client.post(
             "/api/v1/maintenance/calendar",
             headers=headers,
-            json={"plan_id": plan_id, "scheduled_date": str(date.today())},
+            json={"plan_id": plan_id, "scheduled_date": str(datetime.now(UTC).date())},
         )
         assert cal_res.status_code == 201
         cal_id = cal_res.json()["id"]
@@ -398,37 +400,32 @@ def test_work_orders_full_lifecycle() -> None:
         assert act_upd.status_code == 200
         assert act_upd.json()["completed"] is True
 
-        # Attach Evidence
+        # Evidence references in JSON are gone (C-15): photos are multipart uploads by the
+        # assigned technician (see test_evidence_stages.py).
         ev_res = client.post(
             f"/api/v1/work-orders/{wo_id}/evidences",
             headers=headers,
             json={"file_path": "/uploads/photo1.jpg", "description": "New valve photo"},
         )
-        assert ev_res.status_code == 201
-        ev_id = ev_res.json()["id"]
-
-        ev_list = client.get(f"/api/v1/work-orders/{wo_id}/evidences", headers=headers)
-        assert len(ev_list.json()) == 1
-
-        client.delete(f"/api/v1/work-orders/{wo_id}/evidences/{ev_id}", headers=headers)
+        assert ev_res.status_code == 422
+        assert client.get(f"/api/v1/work-orders/{wo_id}/evidences", headers=headers).json() == []
 
         # Digital Signature
         sig_res = client.post(
             f"/api/v1/work-orders/{wo_id}/signatures",
             headers=headers,
-            json={"type": "TECHNICIAN", "signature": "data:image/svg+xml;base64,sample"},
+            json={"type": "CLIENT", "signature": "data:image/svg+xml;base64,sample"},
         )
         assert sig_res.status_code == 201
-        assert sig_res.json()["type"] == "TECHNICIAN"
+        assert sig_res.json()["type"] == "CLIENT"
 
-        # Complete Work Order
+        # PATCH never completes a work order (C-27): only the review approval does.
         comp_res = client.patch(
             f"/api/v1/work-orders/{wo_id}",
             headers=headers,
             json={"status": "COMPLETED", "notes": "Job finished cleanly"},
         )
-        assert comp_res.status_code == 200
-        assert comp_res.json()["status"] == "COMPLETED"
+        assert comp_res.status_code == 409
 
 
 # --- 8. Incidents Module Tests ---
@@ -504,7 +501,7 @@ def test_audit_logs_read_only() -> None:
 
         audit_res = client.get("/api/v1/audit", headers=headers)
         assert audit_res.status_code == 200
-        assert isinstance(audit_res.json(), list)
+        assert isinstance(audit_res.json()["data"], list)
 
 
 def test_decommissioned_equipment_rules() -> None:
@@ -600,7 +597,7 @@ def test_automatic_audit_event_logging() -> None:
 
         audit_res = client.get("/api/v1/audit", headers=headers)
         assert audit_res.status_code == 200
-        logs = audit_res.json()
+        logs = audit_res.json()["data"]
         assert len(logs) >= 2
         actions = {l["action"] for l in logs}
         assert "LOGIN" in actions or "INSERT" in actions

@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Equipment, Incident } from '../../types/domain';
 import { incidentsApi } from '../../lib/api/services';
+import { useApiErrorToast } from '../../lib/api/apiErrors';
+import { useNextMaintenance } from './useNextMaintenance';
+import { formatDate, enumLabel } from '../../lib/utils/formatters';
 import {
   Cpu,
   AlertTriangle,
@@ -27,14 +30,21 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
   onRefresh,
 }) => {
   const { t } = useTranslation();
-  const [selectedEqId, setSelectedEqId] = useState<number>(equipments[0]?.id || 1);
+  const showApiError = useApiErrorToast();
+  // No invented id: preselect only a real equipment from the list (C-05).
+  const [selectedEqId, setSelectedEqId] = useState<number | null>(equipments[0]?.id ?? null);
+  useEffect(() => {
+    if (selectedEqId === null && equipments.length > 0) setSelectedEqId(equipments[0].id);
+  }, [equipments, selectedEqId]);
+  // The machine's next pending maintenance, from the real calendar (no invented date).
+  const nextByEquipment = useNextMaintenance();
+  const nextStop = selectedEqId === null ? undefined : nextByEquipment.get(selectedEqId);
   const [urgency, setUrgency] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
   const [description, setDescription] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
 
-  const currentMachine = equipments.find(e => e.id === Number(selectedEqId)) || equipments[0];
+  const currentMachine = equipments.find((e) => e.id === selectedEqId);
 
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,16 +55,14 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
         equipment_id: currentMachine.id,
         urgency,
         description,
-        photo: photoUrl || undefined,
       });
       setIsSubmitting(false);
       setDescription('');
-      setPhotoUrl('');
       setSuccessMsg(true);
       onRefresh();
       setTimeout(() => setSuccessMsg(false), 5000);
     } catch (err) {
-      console.error('Failed to submit failure report', err);
+      showApiError(err);
       setIsSubmitting(false);
     }
   };
@@ -87,7 +95,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
               {t('operator.myMachine')}
             </h3>
             <select
-              value={selectedEqId}
+              value={selectedEqId ?? ''}
               onChange={e => setSelectedEqId(Number(e.target.value))}
               className="text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2 font-medium"
             >
@@ -102,26 +110,28 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
           {currentMachine && (
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">Estado Operativo</span>
+                <span className="text-xs text-slate-500">{t('operator.operationalStatus')}</span>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   currentMachine.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400' :
                   currentMachine.status === 'MAINTENANCE' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400' :
                   'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-400'
                 }`}>
-                  {currentMachine.status}
+                  {enumLabel(currentMachine.status)}
                 </span>
               </div>
 
               <div>
                 <p className="text-lg font-bold text-slate-900 dark:text-white">{currentMachine.name}</p>
-                <p className="text-xs text-slate-500">{currentMachine.brand} • {currentMachine.model || 'Modelo Estándar'}</p>
+                <p className="text-xs text-slate-500">{currentMachine.brand} • {currentMachine.model || t('operator.noModel')}</p>
               </div>
 
               <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
                 <span className="text-slate-500 flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-blue-500" /> {t('operator.nextStop')}
                 </span>
-                <span className="font-semibold text-slate-900 dark:text-white">En 5 días</span>
+                <span className="font-semibold text-slate-900 dark:text-white" data-testid="operator-next-stop">
+                  {nextStop ? formatDate(nextStop) : t('operator.nextStopNone')}
+                </span>
               </div>
             </div>
           )}
@@ -137,7 +147,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
           {successMsg && (
             <div className="p-3 mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
-              ¡Reporte enviado exitosamente al equipo de mantenimiento!
+              {t('operator.reportSent')}
             </div>
           )}
 
@@ -149,27 +159,15 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
                 </label>
                 <select
                   value={urgency}
-                  onChange={e => setUrgency(e.target.value as any)}
+                  onChange={e => setUrgency(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
                 >
-                  <option value="LOW">BAJA (Baja urgencia)</option>
-                  <option value="MEDIUM">MEDIA (Atención turno regular)</option>
-                  <option value="HIGH">ALTA / CRÍTICA (Parada inmediata requerida)</option>
+                  <option value="LOW">{t('operator.urgency.LOW')}</option>
+                  <option value="MEDIUM">{t('operator.urgency.MEDIUM')}</option>
+                  <option value="HIGH">{t('operator.urgency.HIGH')}</option>
                 </select>
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  {t('operator.attachPhoto')}
-                </label>
-                <input
-                  type="text"
-                  value={photoUrl}
-                  onChange={e => setPhotoUrl(e.target.value)}
-                  placeholder="URL o captura de foto..."
-                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
-                />
-              </div>
             </div>
 
             <div>
@@ -181,7 +179,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
                 rows={3}
                 value={description}
                 onChange={e => setDescription(e.target.value)}
-                placeholder="Describa el ruido, fuga, sobrecalentamiento o falla observada en la máquina..."
+                placeholder={t('operator.failurePlaceholder')}
                 className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
               />
             </div>
@@ -209,7 +207,7 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
 
         <div className="space-y-3">
           {machineIncidents.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4 text-center">No hay reportes recientes para esta máquina</p>
+            <p className="text-xs text-slate-400 py-4 text-center">{t('operator.noRecentReports')}</p>
           ) : (
             machineIncidents.map(inc => (
               <div
@@ -224,13 +222,13 @@ export const MachineOperatorDashboard: React.FC<MachineOperatorDashboardProps> =
                       inc.status === 'IN_PROGRESS' ? 'bg-blue-100 text-blue-800' :
                       'bg-emerald-100 text-emerald-800'
                     }`}>
-                      {inc.status === 'OPEN' ? 'Reportado / Recibido' : inc.status === 'IN_PROGRESS' ? 'En Atención' : 'Resuelto'}
+                      {inc.status === 'OPEN' ? t('operator.incidentStatus.OPEN') : inc.status === 'IN_PROGRESS' ? t('operator.incidentStatus.IN_PROGRESS') : t('operator.incidentStatus.CLOSED')}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{inc.description}</p>
                 </div>
                 <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                  {new Date(inc.reported_at).toLocaleDateString()}
+                  {formatDate(inc.reported_at)}
                 </span>
               </div>
             ))
