@@ -1,11 +1,11 @@
 # Deployment guide (C-21)
 
-SmartMaintenance runs on a VPS with Docker under a sub-path (`https://www.example.com/smartmaintenance`). The app container listens only on `127.0.0.1:8000`. The reverse proxy on the VPS handles HTTPS.
+SmartMaintenance runs on a VPS with Docker under a sub-path (`https://www.example.com/smartmaintenance`). The app container listens only on `127.0.0.1:8005`. The reverse proxy on the VPS handles HTTPS.
 
 ## 1. Prerequisites on the VPS
 
 - Docker Engine and the Compose plugin.
-- Ports 80 and 443 open. Port 8000 and the database port must **not** be open to the internet: compose already publishes them only on `127.0.0.1`.
+- Ports 80 and 443 open. Port 8005 and the database port must **not** be open to the internet: compose already publishes them only on `127.0.0.1`.
 - A DNS record for the domain pointing to the VPS.
 
 ## 2. First deployment
@@ -27,7 +27,7 @@ Set these variables in `.env` for the sub-path:
 
 ```bash
 docker compose up -d --build
-curl -fsS http://127.0.0.1:8000/health/ready
+curl -fsS http://127.0.0.1:8005/health/ready
 ```
 
 On startup the image runs `alembic upgrade head`.
@@ -42,7 +42,7 @@ Pick **one** option:
 Both configurations:
 
 - redirect HTTP to HTTPS and send HSTS (`max-age=31536000`);
-- strip the `/smartmaintenance` prefix before forwarding to `127.0.0.1:8000`;
+- strip the `/smartmaintenance` prefix before forwarding to `127.0.0.1:8005`;
 - overwrite `X-Forwarded-*`.
 
 Uvicorn trusts those headers only from `FORWARDED_ALLOW_IPS` (the Docker gateway). That way the audit log and the rate limits see the real client IP.

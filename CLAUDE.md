@@ -36,7 +36,7 @@ Docker (desde la **raíz**; `Dockerfile`, `docker-compose.yml`, `.dockerignore` 
 
 ```powershell
 Copy-Item .env.example .env       # editar POSTGRES_PASSWORD y JWT_SECRET_KEY
-docker compose up -d --build      # db + app (SPA + API en una sola imagen) en http://localhost:8000
+docker compose up -d --build      # db + app (SPA + API en una sola imagen) en http://localhost:8005
 docker compose logs -f app
 ```
 

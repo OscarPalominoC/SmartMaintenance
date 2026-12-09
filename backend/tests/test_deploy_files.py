@@ -45,10 +45,10 @@ def test_the_proxies_force_https_with_hsts_and_strip_the_prefix() -> None:
     for config in (caddy, nginx):
         assert "Strict-Transport-Security" in config
         assert "max-age=31536000" in config
-        assert "127.0.0.1:8000" in config
+        assert "127.0.0.1:8005" in config
         assert "/smartmaintenance" in config
     assert "handle_path /smartmaintenance/*" in caddy
-    assert "proxy_pass http://127.0.0.1:8000/;" in nginx
+    assert "proxy_pass http://127.0.0.1:8005/;" in nginx
     assert "return 301 https://" in nginx
     for header in ("X-Forwarded-For", "X-Forwarded-Proto"):
         assert header in nginx

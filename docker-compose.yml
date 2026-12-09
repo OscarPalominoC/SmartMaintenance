@@ -2,7 +2,7 @@
 # Usage, from the repository root:
 #   cp .env.example .env   # edit the secrets
 #   docker compose up -d --build
-# App: http://localhost:8000 (or behind the VPS reverse proxy, see .env.example).
+# App: http://localhost:8005 (or behind the VPS reverse proxy, see .env.example).
 name: smartmaintenance
 
 services:
@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD in .env}
     # Loopback only: reachable from the host (local backend development) but never from the internet.
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5435}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -40,7 +40,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartmaintenance}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-smartmaintenance}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY in .env (32+ characters)}
       ROOT_PATH: ${ROOT_PATH:-}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8005}
       # Only the host (reverse proxy) reaches the app through the network gateway:
       # trust X-Forwarded-* from it alone, never from other containers.
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.28.0.1}
@@ -51,12 +51,12 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
-      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8000}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8005}
       ALERT_EMAIL_DAILY_LIMIT: ${ALERT_EMAIL_DAILY_LIMIT:-450}
       ALERT_EMAIL_HOUR_UTC: ${ALERT_EMAIL_HOUR_UTC:-}
     # Loopback only: the VPS reverse proxy (TLS) is the public entry point.
     ports:
-      - "127.0.0.1:${APP_PORT:-8000}:8000"
+      - "127.0.0.1:${APP_PORT:-8005}:8000"
     volumes:
       - exports_data:/app/exports
       - evidence_data:/app/evidence

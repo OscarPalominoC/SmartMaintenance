@@ -234,7 +234,7 @@ El esquema de PostgreSQL (`smartmaintenance`) es una constante de `app/models.py
 | Variable | Descripción | Valor por Defecto / Ejemplo |
 | :--- | :--- | :--- |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Base de datos del contenedor `db`; la contraseña solo admite letras, dígitos, `-` y `_` | `smartmaintenance` |
-| `POSTGRES_PORT`, `APP_PORT` | Puertos publicados en `127.0.0.1` | `5432`, `8000` |
+| `POSTGRES_PORT`, `APP_PORT` | Puertos publicados en `127.0.0.1` | `5435`, `8005` |
 | `PUBLIC_BASE_PATH` | Subruta de la SPA, fijada al compilar la imagen (reconstruir al cambiarla) | `/` (`/smartmaintenance/` en el VPS) |
 | `DOCKER_SUBNET`, `DOCKER_GATEWAY`, `FORWARDED_ALLOW_IPS` | Red de Docker y única IP de la que se aceptan `X-Forwarded-*` | `172.28.0.0/24`, `172.28.0.1` |
 

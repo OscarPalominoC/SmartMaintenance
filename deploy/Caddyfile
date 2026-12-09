@@ -2,7 +2,7 @@
 # Let's Encrypt certificate by itself and redirects HTTP to HTTPS.
 #
 # Replace example.com with the real domain. The app container listens only on
-# 127.0.0.1:8000 (docker-compose.yml); the image is built with
+# 127.0.0.1:8005 (docker-compose.yml); the image is built with
 # PUBLIC_BASE_PATH=/smartmaintenance/ and runs with ROOT_PATH=/smartmaintenance.
 
 www.example.com {
@@ -20,7 +20,7 @@ www.example.com {
 
 	# handle_path strips the prefix: the app receives /api/v1/..., /assets/..., /.
 	handle_path /smartmaintenance/* {
-		reverse_proxy 127.0.0.1:8000 {
+		reverse_proxy 127.0.0.1:8005 {
 			# Caddy sends X-Forwarded-For/-Proto/-Host; uvicorn trusts them only from
 			# FORWARDED_ALLOW_IPS (the Docker gateway).
 			header_up X-Forwarded-Prefix /smartmaintenance
