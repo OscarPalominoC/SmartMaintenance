@@ -64,6 +64,7 @@ import {
   AuditLog,
   AuthTokens,
   UserPreferencesPayload,
+  GlobalSearchResult,
 } from '../../types/domain';
 
 // --- AUTH API ---
@@ -340,11 +341,6 @@ export const notificationsApi = {
 
 // --- GLOBAL SEARCH API ---
 export const searchApi = {
-  search: (q: string) => apiClient<{
-    equipments: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-    work_orders: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-    incidents: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-    users: Array<{ id: number; title: string; subtitle?: string; type: string; url: string }>;
-  }>(`/search?q=${encodeURIComponent(q)}`),
+  search: (q: string) => apiClient<GlobalSearchResult>(`/search?q=${encodeURIComponent(q)}`),
 };
 

@@ -623,7 +623,20 @@
       "unexpected": "The server rejected the request. Please try again.",
       "reference": "Reference code: {{id}}"
     },
-    "searchNoResults": "No results found for \"{{query}}\""
+    "searchNoResults": "No results found for \"{{query}}\"",
+    "searchModal": {
+      "placeholder": "Search equipment, work orders, incidents, people…",
+      "label": "Global search",
+      "hint": "Type at least one character. Use #12 to find work order or incident number 12.",
+      "clear": "Clear search",
+      "close": "Close",
+      "incidents": "Incidents",
+      "users": "People",
+      "navigate": "↑ ↓ to move",
+      "select": "Enter to open",
+      "escape": "Esc to close",
+      "results": "{{count}} results"
+    }
   },
   "roles": {
     "owner": "Owner / General Manager",

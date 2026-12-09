@@ -623,7 +623,20 @@
       "unexpected": "El servidor rechazó la solicitud. Inténtalo de nuevo.",
       "reference": "Código de referencia: {{id}}"
     },
-    "searchNoResults": "No se encontraron resultados para \"{{query}}\""
+    "searchNoResults": "No se encontraron resultados para \"{{query}}\"",
+    "searchModal": {
+      "placeholder": "Buscar equipos, órdenes de trabajo, incidencias, personas…",
+      "label": "Búsqueda global",
+      "hint": "Escribe al menos un carácter. Usa #12 para buscar la OT o la incidencia número 12.",
+      "clear": "Borrar búsqueda",
+      "close": "Cerrar",
+      "incidents": "Incidencias",
+      "users": "Personas",
+      "navigate": "↑ ↓ para moverte",
+      "select": "Enter para abrir",
+      "escape": "Esc para cerrar",
+      "results": "{{count}} resultados"
+    }
   },
   "roles": {
     "owner": "Propietario / Director General",

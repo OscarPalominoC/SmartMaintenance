@@ -1,11 +1,16 @@
-"""Global search service across equipment, work orders, incidents, and users."""
+"""Global search service across equipment, work orders, incidents, and users (C-16)."""
 
-from sqlalchemy import select, or_
+import re
+
+from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Equipment, WorkOrder, Incident, User
+from app.models import User
 from app.repositories.roles import RoleRepository
+from app.repositories.search import SearchRepository
 from app.schemas import GlobalSearchItem, GlobalSearchResponse
+
+_NUMBER = re.compile(r"#?(\d{1,9})")
 
 
 class GlobalSearchService:
@@ -13,54 +18,34 @@ class GlobalSearchService:
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+        self.search_repo = SearchRepository(session)
 
     async def search(self, query: str, actor: User) -> GlobalSearchResponse:
-        """Search query across multiple entities within tenant."""
-        q = f"%{query.strip()}%"
-        cid = actor.company_id
-        # Only query modules the actor may read (C-07): an OPERATOR without USERS:read
-        # must not get the user directory, and the query is not even executed.
-        can_read = await self._readable_modules(actor)
+        """
+        Search the actor's company, only in the modules the actor may read (C-07).
 
-        # 1. Equipments
-        eq_stmt = (
-            select(Equipment)
-            .where(
-                Equipment.company_id == cid,
-                or_(
-                    Equipment.code.ilike(q),
-                    Equipment.name.ilike(q),
-                    Equipment.location.ilike(q),
-                    Equipment.brand.ilike(q),
-                ),
-            )
-            .limit(10)
-        )
-        eq_res = (await self.session.scalars(eq_stmt)).all() if "EQUIPMENT" in can_read else []
+        Text matches are case-insensitive substrings (%, _ are literal); "12" or "#12"
+        also finds work order and incident number 12.
+        """
+        text = query.strip()
+        if not text:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The search text is empty")
+        number_match = _NUMBER.fullmatch(text)
+        number = int(number_match.group(1)) if number_match else None
+        cid = actor.company_id
+        can_read = await self._readable_modules(actor)
+        repo = self.search_repo
+
         equipments = [
             GlobalSearchItem(
                 id=e.id,
                 title=f"{e.code} - {e.name}",
                 subtitle=f"Ubicación: {e.location or 'N/A'} | Estado: {e.status}",
                 type="EQUIPMENT",
-                url=f"/equipment?id={e.id}",
+                url=f"/equipment/{e.id}/history",
             )
-            for e in eq_res
+            for e in (await repo.equipments(cid, text) if "EQUIPMENT" in can_read else [])
         ]
-
-        # 2. Work Orders
-        wo_stmt = (
-            select(WorkOrder)
-            .where(
-                WorkOrder.company_id == cid,
-                or_(
-                    WorkOrder.description.ilike(q),
-                    WorkOrder.notes.ilike(q),
-                ),
-            )
-            .limit(10)
-        )
-        wo_res = (await self.session.scalars(wo_stmt)).all() if "WORK_ORDERS" in can_read else []
         work_orders = [
             GlobalSearchItem(
                 id=w.id,
@@ -69,19 +54,8 @@ class GlobalSearchService:
                 type="WORK_ORDER",
                 url=f"/work-orders?id={w.id}",
             )
-            for w in wo_res
+            for w in (await repo.work_orders(cid, text, number) if "WORK_ORDERS" in can_read else [])
         ]
-
-        # 3. Incidents
-        inc_stmt = (
-            select(Incident)
-            .where(
-                Incident.company_id == cid,
-                Incident.description.ilike(q),
-            )
-            .limit(10)
-        )
-        inc_res = (await self.session.scalars(inc_stmt)).all() if "INCIDENTS" in can_read else []
         incidents = [
             GlobalSearchItem(
                 id=i.id,
@@ -90,23 +64,8 @@ class GlobalSearchService:
                 type="INCIDENT",
                 url=f"/incidents?id={i.id}",
             )
-            for i in inc_res
+            for i in (await repo.incidents(cid, text, number) if "INCIDENTS" in can_read else [])
         ]
-
-        # 4. Users
-        u_stmt = (
-            select(User)
-            .where(
-                User.company_id == cid,
-                or_(
-                    User.first_name.ilike(q),
-                    User.last_name.ilike(q),
-                    User.email.ilike(q),
-                ),
-            )
-            .limit(10)
-        )
-        u_res = (await self.session.scalars(u_stmt)).all() if "USERS" in can_read else []
         users = [
             GlobalSearchItem(
                 id=u.id,
@@ -115,14 +74,10 @@ class GlobalSearchService:
                 type="USER",
                 url=f"/personnel?id={u.id}",
             )
-            for u in u_res
+            for u in (await repo.users(cid, text) if "USERS" in can_read else [])
         ]
-
         return GlobalSearchResponse(
-            equipments=equipments,
-            work_orders=work_orders,
-            incidents=incidents,
-            users=users,
+            equipments=equipments, work_orders=work_orders, incidents=incidents, users=users
         )
 
     async def _readable_modules(self, actor: User) -> set[str]:

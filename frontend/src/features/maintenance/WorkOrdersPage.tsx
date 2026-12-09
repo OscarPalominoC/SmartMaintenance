@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { workOrdersApi, equipmentApi, usersApi, maintenanceApi } from '../../lib/api/services';
 import {
   WorkOrder,
@@ -192,6 +193,21 @@ export const WorkOrdersPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // A search result links to /work-orders?id=N (C-16): open that order once it is loaded,
+  // then drop the parameter so closing the modal does not reopen it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedId = Number(searchParams.get('id')) || null;
+  useEffect(() => {
+    if (!linkedId || isLoading) return;
+    const linked = workOrders.find((w) => w.id === linkedId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('id');
+    setSearchParams(next, { replace: true });
+    if (linked) void openViewModal(linked);
+    // openViewModal is recreated every render; the effect only reacts to the link and the load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedId, isLoading, workOrders]);
 
   const filtered = workOrders.filter((wo) => {
     if (statusFilter && wo.status !== statusFilter) return false;

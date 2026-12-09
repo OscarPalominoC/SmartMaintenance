@@ -2118,3 +2118,18 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
   }
 ]
 ```
+
+---
+
+## 15. Búsqueda Global (`/api/v1/search`)
+
+### `GET /api/v1/search`
+- **Descripción:** Busca en equipos (código, nombre, ubicación, marca), órdenes de trabajo (descripción, notas), incidencias (descripción) y personas (nombre, apellido, correo) de la empresa del usuario (C-16). Solo consulta los módulos que el usuario puede leer (`EQUIPMENT`, `WORK_ORDERS`, `INCIDENTS`, `USERS`); el propietario los ve todos.
+- **Autenticación:** Requerida (`Bearer Token`); sin token, `401`.
+- **Query:** `q` (*string*, 1–100 caracteres, requerido). Se recorta; vacío o solo espacios → `422`. La coincidencia es por subcadena sin distinguir mayúsculas; `%` y `_` se buscan literalmente. `12` o `#12` también encuentran la OT y la incidencia número 12.
+- **Salida:** `200 OK` con `equipments`, `work_orders`, `incidents` y `users`, hasta 10 por grupo, cada uno con `id`, `title`, `subtitle`, `type` y `url`:
+  - equipo → `/equipment/{id}/history`
+  - OT → `/work-orders?id={id}` (la pantalla abre esa OT)
+  - incidencia → `/incidents?id={id}`
+  - persona → `/personnel?id={id}`
+
