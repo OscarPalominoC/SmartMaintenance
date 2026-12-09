@@ -15,7 +15,6 @@ from app.api.categories.router import router as category_router
 from app.api.companies.router import router as company_router
 from app.api.equipments.router import router as equipment_router
 from app.api.evidences.router import router as evidence_router
-from app.api.signatures.router import router as signature_router
 from app.api.health.router import router as health_router
 from app.api.incidents.router import router as incident_router
 from app.api.maintenance.router import router as maintenance_router
@@ -24,6 +23,7 @@ from app.api.permissions.router import router as permission_router
 from app.api.reports.router import router as report_router
 from app.api.roles.router import router as role_router
 from app.api.search.router import router as search_router
+from app.api.signatures.router import router as signature_router
 from app.api.users.router import router as user_router
 from app.api.work_orders.router import router as work_order_router
 from app.core.config import get_settings
@@ -78,7 +78,15 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
         await seed_issue_clock(session)
 
-    yield
+    # Daily alert emails (C-14), only when ALERT_EMAIL_HOUR_UTC is set.
+    from app.jobs.daily_alerts import start_scheduler
+
+    digest_task = start_scheduler()
+    try:
+        yield
+    finally:
+        if digest_task is not None:
+            digest_task.cancel()
 
 
 settings = get_settings()

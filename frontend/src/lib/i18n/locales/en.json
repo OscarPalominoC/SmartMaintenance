@@ -455,6 +455,17 @@
       "success": "Password updated successfully",
       "mismatchError": "New password and confirmation do not match",
       "updateError": "Error updating password. Please verify your current password."
+    },
+    "alertEmails": {
+      "title": "Email alerts",
+      "description": "A daily email with your company's overdue maintenances and those due in the next 7 days.",
+      "toggle": "Receive the daily alert email",
+      "on": "On",
+      "off": "Off",
+      "language": "Email language",
+      "saved": "Preference saved.",
+      "languageEs": "Español",
+      "languageEn": "English"
     }
   },
   "landing": {

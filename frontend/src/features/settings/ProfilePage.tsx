@@ -5,6 +5,7 @@ import { useTheme } from '../../app/providers/ThemeProvider';
 import { usersApi } from '../../lib/api/services';
 import { User, Mail, Phone, Lock, Globe, Moon, Sun, Shield, Save, CheckCircle2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { AlertEmailPreferences } from './components/AlertEmailPreferences';
 
 export const ProfilePage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -253,6 +254,8 @@ export const ProfilePage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        <AlertEmailPreferences />
       </div>
     </div>
   );

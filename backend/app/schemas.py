@@ -238,10 +238,21 @@ class UserRead(ORMModel):
     active: bool
     last_login: datetime | None
     created_at: datetime
+    email_alerts: bool = True
+    language: Literal["es", "en"] = "es"
     role_id: int | None = None
     role_ids: list[int] = []
     roles: list[RoleRead] = Field(default_factory=list)
     permissions: dict[str, dict[str, bool]] = Field(default_factory=dict)
+
+
+class UserPreferencesUpdate(StrictModel):
+    """The signed-in user's own preferences (C-14). Omit a field to keep it."""
+
+    email_alerts: bool | None = None
+    language: Literal["es", "en"] | None = None
+
+    check_not_null = not_null("email_alerts", "language")
 
 
 # --- Module & Permission Schemas ---

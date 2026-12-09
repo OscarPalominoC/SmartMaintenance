@@ -51,6 +51,7 @@ describe('SettingsPage Bilingual i18n Translations (ES & EN)', () => {
       sessionError: false,
       sessionExpired: false,
       retrySession: vi.fn(),
+    replaceUser: vi.fn(),
     });
   });
 

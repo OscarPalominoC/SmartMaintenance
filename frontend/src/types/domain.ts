@@ -42,10 +42,19 @@ export interface User {
   active: boolean;
   last_login: string | null;
   created_at: string;
+  /** Daily alert email on/off (C-14); true when absent. */
+  email_alerts?: boolean;
+  /** Language of the emails the user receives. */
+  language?: 'es' | 'en';
   role_id?: number;
   role_ids?: number[];
   roles?: Role[];
   permissions?: Record<string, { read: boolean; write: boolean; delete: boolean; approve: boolean }>;
+}
+
+export interface UserPreferencesPayload {
+  email_alerts?: boolean;
+  language?: 'es' | 'en';
 }
 
 export interface Role {

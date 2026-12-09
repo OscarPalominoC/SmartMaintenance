@@ -169,6 +169,9 @@ La documentación interactiva estará disponible en:
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `int` | Expiración del Refresh Token | `7` |
 | `UPLOAD_DIR` | `str` | Carpeta de almacenamiento de evidencias | `uploads` |
 | `ENVIRONMENT` | `str` | Ambiente de ejecución | `development` / `production` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` | `str`/`int`/`bool` | Correo saliente (Gmail: `smtp.gmail.com`, 587, STARTTLS y contraseña de aplicación). `SMTP_HOST` vacío desactiva el envío | `smtp.gmail.com` |
+| `ALERT_EMAIL_DAILY_LIMIT` | `int` | Máximo de correos de alertas al día | `450` |
+| `ALERT_EMAIL_HOUR_UTC` | `int` | Hora UTC del correo diario de alertas; vacío = ejecutarlo con cron (`python -m app.jobs.daily_alerts`) | `6` |
 
 ---
 
@@ -273,6 +276,7 @@ Al arrancar la aplicación en `app/main.py`:
 1. Con PostgreSQL, comprueba que la BD esté en la última revisión; si no, se niega a arrancar. Con SQLite (pruebas), crea las tablas con `create_all`.
 2. Con un advisory lock (varios procesos a la vez), llama a `PermissionService.ensure_system_catalog()` para que existan los 8 módulos y sus permisos.
 3. Sincroniza las matrices de permisos por defecto de los roles del sistema y los tipos de mantenimiento base.
+4. Si `ALERT_EMAIL_HOUR_UTC` tiene valor, arranca la tarea del correo diario de alertas (C-14): se ejecuta al arrancar y luego cada día a esa hora. Es idempotente: cada usuario recibe el resumen de un día una sola vez.
 
 ---
 

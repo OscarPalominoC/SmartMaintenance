@@ -198,9 +198,25 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
   "is_owner": true,
   "active": true,
   "last_login": "2026-08-16T18:30:00",
-  "created_at": "2026-08-01T10:00:00"
+  "created_at": "2026-08-01T10:00:00",
+  "email_alerts": true,
+  "language": "es"
 }
 ```
+
+`email_alerts` y `language` (C-14) son las preferencias del correo diario de alertas.
+
+### `PATCH /api/v1/auth/me/preferences`
+- **Descripción:** Cambia las preferencias del propio usuario: recibir o no el correo diario de alertas y el idioma de los correos (C-14). Cada usuario solo cambia las suyas, así que no hay 403 ni 404.
+- **Método HTTP:** `PATCH`
+- **Autenticación:** Requerida (`Bearer Token`); sin token, `401`.
+- **Entrada (JSON):** `email_alerts` (*boolean*, opcional) y `language` (`es` | `en`, opcional). Un campo omitido no cambia; `null`, otro idioma o un campo desconocido responden `422`.
+- **Salida:** `200 OK` con el usuario actualizado (misma forma que `GET /auth/me`).
+
+### Correo diario de alertas (C-14)
+- Un correo al día por usuario activo con `email_alerts = true` y permiso `MAINTENANCE:read` (o propietario), con los mantenimientos vencidos y los de los próximos 7 días **de su empresa**, en su idioma. Si la empresa no tiene alertas, no se envía nada.
+- La tabla `envios_alertas_correo` (único por usuario y día) evita duplicados aunque la tarea se ejecute varias veces o en varios procesos; si el envío falla, se reintenta en la siguiente ejecución.
+- Se ejecuta con `python -m app.jobs.daily_alerts` (cron) o dentro de la app a la hora `ALERT_EMAIL_HOUR_UTC`. `ALERT_EMAIL_DAILY_LIMIT` (450 por defecto) limita los correos diarios de la cuenta SMTP.
 
 ---
 

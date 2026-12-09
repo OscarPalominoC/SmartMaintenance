@@ -455,6 +455,17 @@
       "success": "Contraseña actualizada con éxito",
       "mismatchError": "La nueva contraseña y su confirmación no coinciden",
       "updateError": "Error al actualizar contraseña. Verifique su clave actual."
+    },
+    "alertEmails": {
+      "title": "Alertas por correo",
+      "description": "Un correo diario con los mantenimientos vencidos y los de los próximos 7 días de tu empresa.",
+      "toggle": "Recibir el correo diario de alertas",
+      "on": "Activado",
+      "off": "Desactivado",
+      "language": "Idioma de los correos",
+      "saved": "Preferencia guardada.",
+      "languageEs": "Español",
+      "languageEn": "English"
     }
   },
   "landing": {

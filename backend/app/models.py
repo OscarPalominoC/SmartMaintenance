@@ -18,6 +18,7 @@ from sqlalchemy import (
     false,
     func,
     text,
+    true,
 )
 from sqlalchemy import (
     Enum as SqlEnum,
@@ -93,6 +94,26 @@ class User(Base, TimestampedModel):
     is_owner: Mapped[bool] = mapped_column("es_propietario", Boolean, default=False)
     active: Mapped[bool] = mapped_column("activo", Boolean, default=True)
     last_login: Mapped[datetime | None] = mapped_column("ultimo_acceso", DateTime(timezone=True))
+    # C-14: daily alert email on/off and the language of emails ("es" or "en").
+    email_alerts: Mapped[bool] = mapped_column(
+        "alertas_correo", Boolean, default=True, server_default=true()
+    )
+    language: Mapped[str] = mapped_column("idioma", String(2), default="es", server_default="es")
+
+
+class AlertEmailLog(Base):
+    """One daily alert email per user and day: the row is the idempotency key (C-14)."""
+
+    __tablename__ = "envios_alertas_correo"
+    __table_args__ = (UniqueConstraint("usuario_id", "fecha", name="uq_envios_alertas_correo_usuario_fecha"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
+    user_id: Mapped[int] = mapped_column("usuario_id", ForeignKey("usuarios.id", ondelete="CASCADE"))
+    sent_on: Mapped[date] = mapped_column("fecha", Date)
+    items: Mapped[int] = mapped_column("cantidad", Integer)
+    sent_at: Mapped[datetime] = mapped_column(
+        "enviado_en", DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class Role(Base, TimestampedModel):

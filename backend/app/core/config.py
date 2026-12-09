@@ -60,9 +60,20 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_use_tls: bool = True
+    # Daily alert digest (C-14): at most this many emails a day (Gmail allows about 500),
+    # and the UTC hour at which the app sends it. Unset: run `python -m app.jobs.daily_alerts`
+    # from cron instead.
+    alert_email_daily_limit: int = Field(default=450, ge=1)
+    alert_email_hour_utc: int | None = Field(default=None, ge=0, le=23)
 
     # hide_input_in_errors: a startup error must never print the secrets it rejects.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    @field_validator("alert_email_hour_utc", mode="before")
+    @classmethod
+    def _empty_hour_is_none(cls, value: object) -> object:
+        """ALERT_EMAIL_HOUR_UTC= (empty, as docker compose passes it) disables the scheduler."""
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("environment", mode="before")
     @classmethod

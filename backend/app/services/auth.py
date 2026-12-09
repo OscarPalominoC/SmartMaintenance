@@ -15,7 +15,7 @@ from app.core.security import create_token, hash_password, next_issue_us, verify
 from app.models import Company, Role, User, UserRole
 from app.repositories.companies import CompanyRepository
 from app.repositories.users import UserRepository
-from app.schemas import TokenPair
+from app.schemas import RoleRead, TokenPair, UserPreferencesUpdate, UserRead
 
 # Stable 409 details: the frontend maps them to specific messages (authErrors.ts).
 EMAIL_TAKEN_DETAIL = "Email already registered"
@@ -93,6 +93,38 @@ class AuthService:
         self.session = session
         self.users = UserRepository(session)
         self.companies = CompanyRepository(session)
+
+    async def profile(self, actor: User) -> UserRead:
+        """The signed-in user with roles and computed permissions."""
+        from app.repositories.roles import RoleRepository
+        from app.services.permissions import SYSTEM_MODULES
+
+        role_repo = RoleRepository(self.session)
+        roles = await role_repo.get_user_roles(actor.id)
+        role_ids = [r.id for r in roles]
+        if actor.is_owner:
+            permissions = {
+                mod_code: {"read": True, "write": True, "delete": True, "approve": True}
+                for mod_code, _ in SYSTEM_MODULES
+            }
+        else:
+            permissions = await role_repo.get_user_permissions(actor.id)
+
+        user_read = UserRead.model_validate(actor)
+        user_read.role_ids = role_ids
+        user_read.role_id = role_ids[0] if role_ids else None
+        user_read.roles = [RoleRead.model_validate(r) for r in roles]
+        user_read.permissions = permissions
+        return user_read
+
+    async def update_preferences(self, actor: User, payload: UserPreferencesUpdate) -> UserRead:
+        """Store the user's own alert-email and language preferences (C-14)."""
+        changes = payload.model_dump(exclude_unset=True)
+        for field, value in changes.items():
+            setattr(actor, field, value)
+        await self.session.commit()
+        await self.session.refresh(actor)
+        return await self.profile(actor)
 
     async def authenticate(self, email: str, password: str) -> User:
         """

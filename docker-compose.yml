@@ -51,6 +51,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      ALERT_EMAIL_DAILY_LIMIT: ${ALERT_EMAIL_DAILY_LIMIT:-450}
+      ALERT_EMAIL_HOUR_UTC: ${ALERT_EMAIL_HOUR_UTC:-}
     # Loopback only: the VPS reverse proxy (TLS) is the public entry point.
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"

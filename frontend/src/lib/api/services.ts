@@ -62,7 +62,8 @@ import {
   ReportGenerateRequest,
   ReportPreviewData,
   AuditLog,
-  AuthTokens
+  AuthTokens,
+  UserPreferencesPayload,
 } from '../../types/domain';
 
 // --- AUTH API ---
@@ -81,6 +82,9 @@ export const authApi = {
   revokePair: (refreshToken: string) => revokeOrphanPair(refreshToken),
 
   getMe: () => apiClient<User>('/auth/me'),
+  /** The signed-in user's own preferences (C-14): alert emails and their language. */
+  updatePreferences: (data: UserPreferencesPayload) =>
+    apiClient<User>('/auth/me/preferences', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
 // --- COMPANY API ---

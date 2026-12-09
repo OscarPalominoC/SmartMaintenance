@@ -23,6 +23,8 @@ interface AuthContextType {
   login: (tokens: { access_token: string; refresh_token?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUserData: () => Promise<void>;
+  /** Store a fresh copy of the signed-in user returned by the API (same id only). */
+  replaceUser: (fresh: User) => void;
   retrySession: () => Promise<void>;
 }
 
@@ -189,6 +191,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchUserAndCompany();
   };
 
+  const replaceUser = (fresh: User) => {
+    setUser((current) => (current && current.id === fresh.id ? { ...current, ...fresh } : current));
+  };
+
   const retrySession = async () => {
     setIsLoading(true);
     await fetchUserAndCompany();
@@ -206,6 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         logout,
         refreshUserData,
+        replaceUser,
         retrySession,
       }}
     >
