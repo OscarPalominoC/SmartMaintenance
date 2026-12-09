@@ -39,19 +39,46 @@ def test_ci_runs_every_quality_gate() -> None:
     assert "permissions:\n  contents: read" in ci
 
 
-def test_the_proxies_force_https_with_hsts_and_strip_the_prefix() -> None:
+def test_the_proxies_force_https_with_hsts_and_split_frontend_and_api() -> None:
     caddy = _read(DEPLOY / "Caddyfile")
     nginx = _read(DEPLOY / "nginx" / "smartmaintenance.conf")
     for config in (caddy, nginx):
         assert "Strict-Transport-Security" in config
         assert "max-age=31536000" in config
-        assert "127.0.0.1:8005" in config
         assert "/smartmaintenance" in config
-    assert "handle_path /smartmaintenance/*" in caddy
-    assert "proxy_pass http://127.0.0.1:8005/;" in nginx
+        # The browser reaches the frontend container; the API goes straight to the backend,
+        # so the backend sees the client address set by this proxy.
+        assert "127.0.0.1:5178" in config
+        assert "127.0.0.1:8005" in config
+    assert "handle_path /smartmaintenance/api/*" in caddy
+    assert "location /smartmaintenance/api/" in nginx
+    assert "proxy_pass http://127.0.0.1:8005/api/;" in nginx
+    assert "proxy_pass http://127.0.0.1:5178;" in nginx
     assert "return 301 https://" in nginx
     for header in ("X-Forwarded-For", "X-Forwarded-Proto"):
         assert header in nginx
+
+
+def test_compose_runs_separate_backend_and_frontend_containers() -> None:
+    compose = _read(ROOT / "docker-compose.yml")
+    dockerfile = _read(ROOT / "Dockerfile")
+    for stage in ("AS frontend-build", "AS frontend", "AS backend"):
+        assert stage in dockerfile, stage
+    assert "target: backend" in compose and "target: frontend" in compose
+    # Loopback only: the VPS proxy is the public entry point.
+    assert '"127.0.0.1:${APP_PORT:-8005}:8000"' in compose
+    assert '"127.0.0.1:${FRONTEND_PORT:-5178}:5173"' in compose
+    # The API image no longer carries the SPA build.
+    backend_stage = dockerfile[dockerfile.index("AS backend"):]
+    assert "/build/dist" not in backend_stage.split("AS frontend")[0]
+
+
+def test_the_frontend_container_serves_the_spa_and_proxies_the_api() -> None:
+    conf = _read(DEPLOY / "frontend" / "nginx.conf.template")
+    assert "listen 5173" in conf
+    assert "__BASE__index.html" in conf  # client-side routes fall back to the SPA
+    assert "http://backend:8000" in conf  # one URL for local use without the VPS proxy
+    assert "client_max_body_size 110m" in conf  # evidence uploads
 
 
 def test_backups_cover_the_database_and_the_photos_with_rotation() -> None:

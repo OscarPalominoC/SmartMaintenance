@@ -1,13 +1,15 @@
-# SmartMaintenance Lite: full stack (PostgreSQL + application).
+# SmartMaintenance Lite: PostgreSQL + backend (FastAPI API) + frontend (React on nginx).
 # Usage, from the repository root:
 #   cp .env.example .env   # edit the secrets
 #   docker compose up -d --build
-# App: http://localhost:8005 (or behind the VPS reverse proxy, see .env.example).
+# Frontend: http://localhost:5178 (it also forwards /api to the backend).
+# Backend API: http://localhost:8005 (behind the VPS reverse proxy, see deploy/README.md).
 name: smartmaintenance
 
 services:
   db:
     image: postgres:17-alpine
+    container_name: smartmaintenance_db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-smartmaintenance}
@@ -24,12 +26,13 @@ services:
       timeout: 5s
       retries: 10
 
-  app:
+  backend:
     build:
       context: .
-      args:
-        PUBLIC_BASE_PATH: ${PUBLIC_BASE_PATH:-/}
-    image: smartmaintenance-app:latest
+      dockerfile: Dockerfile
+      target: backend
+    image: smartmaintenance-backend:latest
+    container_name: smartmaintenance_backend
     restart: unless-stopped
     depends_on:
       db:
@@ -40,7 +43,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartmaintenance}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-smartmaintenance}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY in .env (32+ characters)}
       ROOT_PATH: ${ROOT_PATH:-}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8005}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5178}
       # Only the host (reverse proxy) reaches the app through the network gateway:
       # trust X-Forwarded-* from it alone, never from other containers.
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.28.0.1}
@@ -51,7 +54,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
-      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8005}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:5178}
       ALERT_EMAIL_DAILY_LIMIT: ${ALERT_EMAIL_DAILY_LIMIT:-450}
       ALERT_EMAIL_HOUR_UTC: ${ALERT_EMAIL_HOUR_UTC:-}
       # Public demo accounts (empty = disabled); restore them with: python -m app.jobs.demo
@@ -66,6 +69,38 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend
+      args:
+        # Baked into the build: rebuild after changing it.
+        PUBLIC_BASE_PATH: ${PUBLIC_BASE_PATH:-/}
+    image: smartmaintenance-frontend:latest
+    container_name: smartmaintenance_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Loopback only: the VPS reverse proxy (TLS) is the public entry point.
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5178}:5173"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/healthz > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    # Hardening: read-only root filesystem; nginx writes only its cache, pid and temp files.
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:rw,size=64m
+      - /var/run:rw,size=1m
+      - /tmp:rw,noexec,nosuid,size=16m
     security_opt:
       - no-new-privileges:true
 

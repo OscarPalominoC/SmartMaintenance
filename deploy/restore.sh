@@ -36,9 +36,9 @@ if [ "${CONFIRM:-}" != "RESTORE" ]; then
 fi
 
 # The app stays down while its data changes underneath it.
-if "${COMPOSE[@]}" ps --services --status running | grep -qx app; then
+if "${COMPOSE[@]}" ps --services --status running | grep -qx backend; then
   log "stopping the app"
-  "${COMPOSE[@]}" stop app
+  "${COMPOSE[@]}" stop frontend backend
 fi
 
 log "restoring the database from $db_file"
@@ -60,6 +60,6 @@ done
 # START_APP=0 leaves it stopped (rehearsals on a database-only stack).
 if [ "${START_APP:-1}" = "1" ]; then
   log "starting the app"
-  "${COMPOSE[@]}" up -d app
+  "${COMPOSE[@]}" up -d backend frontend
 fi
 log "restore of $STAMP done; check /health/ready and sign in"

@@ -36,11 +36,11 @@ Docker (desde la **raíz**; `Dockerfile`, `docker-compose.yml`, `.dockerignore` 
 
 ```powershell
 Copy-Item .env.example .env       # editar POSTGRES_PASSWORD y JWT_SECRET_KEY
-docker compose up -d --build      # db + app (SPA + API en una sola imagen) en http://localhost:8005
-docker compose logs -f app
+docker compose up -d --build      # db + backend (API, :8005) + frontend (React en nginx, :5178)
+docker compose logs -f backend
 ```
 
-- **Una sola imagen (ADR-010):** la etapa Node compila el frontend y FastAPI lo sirve (`app/core/spa.py`) junto con la API. La SPA debe registrarse **después** de todos los routers.
+- **Dos contenedores:** el `Dockerfile` tiene los targets `frontend` (build de Vite servido por nginx, `deploy/frontend/nginx.conf.template`, que también reenvía `<base>api/` al backend) y `backend` (solo la API). `app/core/spa.py` sigue disponible si `static/` existe, pero la imagen del backend ya no lo incluye; si se usa, la SPA se registra **después** de todos los routers.
 - **Subruta de producción:** `PUBLIC_BASE_PATH=/smartmaintenance/` y `ROOT_PATH=/smartmaintenance`. `PUBLIC_BASE_PATH` se fija al compilar el frontend, así que hay que reconstruir tras cambiarlo. El proxy del VPS recorta el prefijo.
 - **Sondas:** `/health/live` y `/health/ready` (verifica la BD). Los puertos se publican solo en `127.0.0.1`.
 - **Despliegue y CI (C-21):** `deploy/` contiene el proxy (Caddy o Nginx con HTTPS y HSTS), `backup.sh` y `restore.sh` y el manual. `.github/workflows/ci.yml` ejecuta ruff, mypy, bandit, pip-audit, pytest (con PostgreSQL), npm audit, tsc, vitest, el build y la imagen. mypy usa una lista de deuda en `backend/pyproject.toml`, que solo puede reducirse.

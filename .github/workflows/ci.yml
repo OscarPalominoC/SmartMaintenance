@@ -93,5 +93,7 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - name: Build the production image (same sub-path as production)
-        run: docker build --build-arg PUBLIC_BASE_PATH=/smartmaintenance/ -t smartmaintenance-app:ci .
+      - name: Build the backend image
+        run: docker build --target backend -t smartmaintenance-backend:ci .
+      - name: Build the frontend image (same sub-path as production)
+        run: docker build --target frontend --build-arg PUBLIC_BASE_PATH=/smartmaintenance/ -t smartmaintenance-frontend:ci .

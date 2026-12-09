@@ -1,0 +1,46 @@
+# nginx of the frontend container. The Dockerfile replaces __BASE__ with PUBLIC_BASE_PATH
+# ("/" or e.g. "/smartmaintenance/") at build time.
+server {
+    listen 5173;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    # Evidence photos are up to 10 MB each and up to 10 per upload (C-15).
+    client_max_body_size 110m;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # The API, for local use without the VPS proxy (one URL for everything). On the VPS the
+    # proxy sends <base>api/ straight to the backend, so the backend sees the client address.
+    location __BASE__api/ {
+        # Docker DNS, resolved per request: a recreated backend container gets a new address.
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set $backend http://backend:8000;
+        rewrite ^__BASE__api/(.*)$ /api/$1 break;
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+
+    # Hashed build files: cache them for a year.
+    location __BASE__assets/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Client-side routes (/login, /work-orders/12...) fall back to the SPA.
+    location __BASE__ {
+        try_files $uri $uri/ __BASE__index.html;
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    }
+}

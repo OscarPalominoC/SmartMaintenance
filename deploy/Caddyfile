@@ -1,9 +1,9 @@
 # SmartMaintenance behind Caddy on the VPS (C-21). Caddy obtains and renews the
 # Let's Encrypt certificate by itself and redirects HTTP to HTTPS.
 #
-# Replace example.com with the real domain. The app container listens only on
-# 127.0.0.1:8005 (docker-compose.yml); the image is built with
-# PUBLIC_BASE_PATH=/smartmaintenance/ and runs with ROOT_PATH=/smartmaintenance.
+# Replace example.com with the real domain. docker-compose.yml publishes the backend API
+# on 127.0.0.1:8005 and the frontend (nginx) on 127.0.0.1:5178; the frontend is built with
+# PUBLIC_BASE_PATH=/smartmaintenance/ and the backend runs with ROOT_PATH=/smartmaintenance.
 
 www.example.com {
 	encode zstd gzip
@@ -18,12 +18,24 @@ www.example.com {
 	# /smartmaintenance without the trailing slash.
 	redir /smartmaintenance /smartmaintenance/ 308
 
-	# handle_path strips the prefix: the app receives /api/v1/..., /assets/..., /.
-	handle_path /smartmaintenance/* {
+	# API: straight to the backend; handle_path strips /smartmaintenance/api, so put /api back.
+	handle_path /smartmaintenance/api/* {
+		rewrite * /api{uri}
 		reverse_proxy 127.0.0.1:8005 {
 			# Caddy sends X-Forwarded-For/-Proto/-Host; uvicorn trusts them only from
 			# FORWARDED_ALLOW_IPS (the Docker gateway).
 			header_up X-Forwarded-Prefix /smartmaintenance
 		}
+	}
+
+	# Readiness probe for the external uptime monitor.
+	handle /smartmaintenance/health/ready {
+		rewrite * /health/ready
+		reverse_proxy 127.0.0.1:8005
+	}
+
+	# Frontend container: the path keeps its prefix, where the build lives.
+	handle /smartmaintenance/* {
+		reverse_proxy 127.0.0.1:5178
 	}
 }

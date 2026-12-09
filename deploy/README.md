@@ -1,11 +1,11 @@
 # Deployment guide (C-21)
 
-SmartMaintenance runs on a VPS with Docker under a sub-path (`https://www.example.com/smartmaintenance`). The app container listens only on `127.0.0.1:8005`. The reverse proxy on the VPS handles HTTPS.
+SmartMaintenance runs on a VPS with Docker under a sub-path (`https://www.example.com/smartmaintenance`). Two containers listen only on loopback: the backend API on `127.0.0.1:8005` and the frontend (React on nginx) on `127.0.0.1:5178`. The reverse proxy on the VPS handles HTTPS.
 
 ## 1. Prerequisites on the VPS
 
 - Docker Engine and the Compose plugin.
-- Ports 80 and 443 open. Port 8005 and the database port must **not** be open to the internet: compose already publishes them only on `127.0.0.1`.
+- Ports 80 and 443 open. Ports 8005, 5178 and the database port must **not** be open to the internet: compose already publishes them only on `127.0.0.1`.
 - A DNS record for the domain pointing to the VPS.
 
 ## 2. First deployment
@@ -27,7 +27,8 @@ Set these variables in `.env` for the sub-path:
 
 ```bash
 docker compose up -d --build
-curl -fsS http://127.0.0.1:8005/health/ready
+curl -fsS http://127.0.0.1:8005/health/ready   # backend
+curl -fsS http://127.0.0.1:5178/healthz        # frontend
 ```
 
 On startup the image runs `alembic upgrade head`.
@@ -42,7 +43,8 @@ Pick **one** option:
 Both configurations:
 
 - redirect HTTP to HTTPS and send HSTS (`max-age=31536000`);
-- strip the `/smartmaintenance` prefix before forwarding to `127.0.0.1:8005`;
+- send `/smartmaintenance/api/` to the backend (`127.0.0.1:8005`, prefix stripped) and the rest of `/smartmaintenance/` to the frontend (`127.0.0.1:5178`, prefix kept: the build lives there);
+- expose `/smartmaintenance/health/ready` for the uptime monitor;
 - overwrite `X-Forwarded-*`.
 
 Uvicorn trusts those headers only from `FORWARDED_ALLOW_IPS` (the Docker gateway). That way the audit log and the rate limits see the real client IP.
@@ -55,9 +57,9 @@ For client demos the sign-in page can list one login per role of a fictitious co
 (`Metalmecánica Demo S.A.S.`, accounts `*@demo.example.com`). It is off by default.
 
 1. Set `DEMO_PASSWORD` in `.env` (8+ characters; it is shown publicly, never reuse a real one) and run `docker compose up -d`.
-2. Create the demo: `docker compose exec app python -m app.jobs.demo`.
+2. Create the demo: `docker compose exec backend python -m app.jobs.demo`.
 3. Restore it every night, because visitors may change the passwords or deactivate users. In the host crontab:
-   `0 6 * * * cd /opt/smartmaintenance && docker compose exec -T app python -m app.jobs.demo`
+   `0 6 * * * cd /opt/smartmaintenance && docker compose exec -T backend python -m app.jobs.demo`
 
 The command never drops data and never touches other companies: the first run creates the demo
 company with sample equipment, a preventive plan, open work orders and incidents; later runs only

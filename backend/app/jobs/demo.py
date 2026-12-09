@@ -1,6 +1,6 @@
 """Create or restore the public demo tenant.
 
-    docker compose exec app python -m app.jobs.demo
+    docker compose exec backend python -m app.jobs.demo
 
 Needs DEMO_PASSWORD. Safe to repeat (e.g. from cron every night): it never drops data
 and never touches other companies; it only puts the demo logins back to the published
