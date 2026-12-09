@@ -21,6 +21,7 @@ from app.enums import (
     EvidenceStage,
     IncidentStatus,
     Priority,
+    ReviewDecision,
     SignatureType,
     Urgency,
     WorkOrderStatus,
@@ -549,6 +550,27 @@ class WorkOrderRead(ORMModel):
     scheduled_date: datetime | None
     start_date: datetime | None
     completion_date: datetime | None
+    closed_by: int | None = None
+    exceptional_close: bool = False
+
+
+class WorkOrderRejectRequest(StrictModel):
+    """Rejection of a closure request (C-27): the technician reads the reason."""
+
+    reason: str = Field(min_length=10, max_length=500)
+
+    strip_reason = field_validator("reason", mode="before")(_strip)
+
+
+class WorkOrderReviewRead(ORMModel):
+    """A closure decision kept in the history of a work order (C-27)."""
+
+    id: int
+    order_id: int
+    reviewer_id: int
+    decision: ReviewDecision
+    reason: str | None
+    created_at: datetime
 
 
 class ActivityCreate(StrictModel):
@@ -600,14 +622,17 @@ class EvidenceRead(ORMModel):
 
 
 class SignatureCreate(StrictModel):
-    """Payload to register a digital signature on a work order."""
+    """
+    Payload to register a digital signature on a work order. The SUPERVISOR signature
+    only comes from the closure approval (C-27), never from this payload.
+    """
 
-    type: SignatureType
+    type: Literal[SignatureType.TECHNICIAN, SignatureType.CLIENT]
     signature: str = Field(min_length=1)
 
 
 class SignatureRead(ORMModel):
-    """Digital signature response representation."""
+    """Digital signature response representation (the selfie is served apart, C-27)."""
 
     id: int
     order_id: int
@@ -615,6 +640,7 @@ class SignatureRead(ORMModel):
     type: SignatureType
     signature: str
     signed_at: datetime
+    has_selfie: bool = False
 
 
 # --- Incidents Schemas ---

@@ -87,7 +87,7 @@ npm run build    # tsc && vite build
    - **Evidencias:** de 1 a 10 fotos de inicio (`BEFORE`) y de 1 a 10 de fin (`AFTER`). El dispositivo envía la foto original y el servidor la convierte a WebP sin EXIF.
    - **Solicitud de cierre:** solo el técnico asignado pasa la OT a `IN_REVIEW`, y solo si hay fotos de inicio y de fin.
    - **Aprobación o rechazo:** solo `SUPERVISOR` o `WORKSHOP_MANAGER`, distinto del técnico asignado. Aprobar exige firma en pantalla y selfie, y deja la OT en `COMPLETED`; rechazar exige un motivo y la devuelve a `IN_PROGRESS`.
-   - Nunca se llega a `COMPLETED` por `PATCH` ni desde el Kanban.
+   - Nunca se llega a `COMPLETED` por `PATCH` ni desde el Kanban. Endpoints: `POST /work-orders/{id}/submit`, `/approve` (multipart: `signature` PNG + `selfie`), `/reject` (`reason`), `/approve-exception` (propietario o ADMIN, sin cámara, con justificación). `PATCH` solo hace las transiciones de `_PATCH_TRANSITIONS` (`services/work_orders.py`); una OT `COMPLETED` es de solo lectura y las OT se cancelan, no se borran.
    - **Usuarios con historial** (auditoría, incluido un LOGIN, u OT, evidencias, firmas, incidentes o reportes): no se borran (409); se desactivan.
    - **Empresas:** nombre (sin distinguir mayúsculas) y NIT únicos. **Tipos de mantenimiento:** los globales (`company_id` nulo) y los de cada empresa; un tipo propio no puede repetir un código global.
    - En los `*Update`, un `null` explícito en un campo NOT NULL es 422 (`not_null(...)` en `schemas.py`); para no cambiarlo, se omite.

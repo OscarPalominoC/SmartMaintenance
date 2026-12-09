@@ -15,6 +15,7 @@ from app.api.categories.router import router as category_router
 from app.api.companies.router import router as company_router
 from app.api.equipments.router import router as equipment_router
 from app.api.evidences.router import router as evidence_router
+from app.api.signatures.router import router as signature_router
 from app.api.health.router import router as health_router
 from app.api.incidents.router import router as incident_router
 from app.api.maintenance.router import router as maintenance_router
@@ -120,6 +121,7 @@ app.include_router(equipment_router, prefix="/api/v1")
 app.include_router(maintenance_router, prefix="/api/v1")
 app.include_router(work_order_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
+app.include_router(signature_router, prefix="/api/v1")
 app.include_router(incident_router, prefix="/api/v1")
 app.include_router(report_router, prefix="/api/v1")
 app.include_router(audit_router, prefix="/api/v1")

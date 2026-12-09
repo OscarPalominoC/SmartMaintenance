@@ -12,8 +12,11 @@ from app.models import (
     Incident,
     Notification,
     Report,
+    Role,
     User,
+    UserRole,
     WorkOrder,
+    WorkOrderReview,
 )
 from app.repositories.base import Repository
 
@@ -64,7 +67,10 @@ class UserRepository(Repository[User]):
         """
         checks = (
             exists().where(AuditLog.user_id == user_id),
-            exists().where(or_(WorkOrder.technician_id == user_id, WorkOrder.requester_id == user_id)),
+            exists().where(or_(
+                WorkOrder.technician_id == user_id, WorkOrder.requester_id == user_id, WorkOrder.closed_by == user_id
+            )),
+            exists().where(WorkOrderReview.reviewer_id == user_id),
             exists().where(Evidence.user_id == user_id),
             exists().where(DigitalSignature.user_id == user_id),
             exists().where(Incident.reporter_id == user_id),
@@ -74,6 +80,17 @@ class UserRepository(Repository[User]):
             if await self.session.scalar(select(check)):
                 return True
         return False
+
+    async def active_with_roles(self, company_id: int, role_codes: Sequence[str]) -> Sequence[User]:
+        """Active users of a company holding one of these roles, active too (e.g. reviewers)."""
+        stmt = (
+            select(User)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(User.company_id == company_id, User.active.is_(True), Role.active.is_(True), Role.code.in_(role_codes))
+            .distinct()
+        )
+        return (await self.session.scalars(stmt)).all()
 
     async def delete_notifications(self, user_id: int) -> None:
         """Personal notifications go away with the user."""

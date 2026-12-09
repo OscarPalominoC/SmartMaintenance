@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -31,6 +32,7 @@ from app.enums import (
     EvidenceStage,
     IncidentStatus,
     Priority,
+    ReviewDecision,
     SignatureType,
     Urgency,
     WorkOrderStatus,
@@ -297,6 +299,29 @@ class WorkOrder(Base, TimestampedModel):
     completion_date: Mapped[datetime | None] = mapped_column(
         "fecha_cierre", DateTime(timezone=True)
     )
+    # C-27: who approved the closure, and whether it was the camera-less exception.
+    closed_by: Mapped[int | None] = mapped_column("cerrada_por", ForeignKey("usuarios.id"))
+    exceptional_close: Mapped[bool] = mapped_column(
+        "cierre_excepcional", Boolean, default=False, server_default=false()
+    )
+
+
+class WorkOrderReview(Base):
+    """Closure decision on a work order: approvals and rejections are both kept (C-27)."""
+
+    __tablename__ = "revisiones_ot"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        "orden_id", ForeignKey("ordenes_trabajo.id", ondelete="CASCADE"), index=True
+    )
+    reviewer_id: Mapped[int] = mapped_column("revisor_id", ForeignKey("usuarios.id"))
+    decision: Mapped[ReviewDecision] = mapped_column(
+        "decision", SqlEnum(ReviewDecision, name="decision_revision", schema=DATABASE_SCHEMA)
+    )
+    reason: Mapped[str | None] = mapped_column("motivo", Text())
+    created_at: Mapped[datetime] = mapped_column(
+        "fecha", DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class WorkOrderActivity(Base):
@@ -353,6 +378,26 @@ class DigitalSignature(Base):
     signature: Mapped[str] = mapped_column("firma", Text())
     signed_at: Mapped[datetime] = mapped_column(
         "fecha_firma", DateTime(timezone=True), server_default=func.now()
+    )
+    # C-27: the approver's selfie (EVIDENCE_DIR/<company>/selfies/<uuid>.webp), kept
+    # indefinitely, and where the approval came from.
+    selfie_path: Mapped[str | None] = mapped_column("selfie_archivo", Text())
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+
+    @property
+    def has_selfie(self) -> bool:
+        return self.selfie_path is not None
+
+    __table_args__ = (
+        # One approval signature per work order.
+        Index(
+            "uq_firmas_digitales_supervisor_por_orden",
+            "orden_id",
+            unique=True,
+            postgresql_where=text("tipo = 'SUPERVISOR'"),
+            sqlite_where=text("tipo = 'SUPERVISOR'"),
+        ),
     )
 
 

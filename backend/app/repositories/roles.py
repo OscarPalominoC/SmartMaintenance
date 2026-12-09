@@ -178,6 +178,10 @@ class RoleRepository(Repository[Role]):
             return True
         return any(role.code == "ADMIN" and role.active for role in await self.get_user_roles(user.id))
 
+    async def active_role_codes(self, user_id: int) -> set[str]:
+        """Codes of the user's roles that are active (a deactivated role grants nothing)."""
+        return {role.code for role in await self.get_user_roles(user_id) if role.active}
+
     async def get_user_roles(self, user_id: int) -> Sequence[Role]:
         """
         Get all Role entities assigned to a user.

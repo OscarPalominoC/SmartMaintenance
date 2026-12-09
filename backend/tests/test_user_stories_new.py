@@ -129,13 +129,13 @@ def test_workshop_manager_kanban_and_workload() -> None:
 
         assert wo["status"] == "OPEN"
 
-        # Only the assigned technician requests review, with start and end photos (C-15).
+        # Review is requested with POST /submit, never through PATCH (C-27).
         patch_res = client.patch(
             f"/api/v1/work-orders/{wo['id']}",
             headers=headers,
             json={"status": "IN_REVIEW"},
         )
-        assert patch_res.status_code == 403
+        assert patch_res.status_code == 409
 
         # Reprogram Work Order
         new_date = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
@@ -208,13 +208,19 @@ def test_technician_workflow_start_evidence_signature() -> None:
         )
         assert evi.status_code == 422
 
-        # Attach Digital Signature
-        sig = client.post(
+        # A TECHNICIAN signature is the assigned technician's own (C-27); the client signs too.
+        own = client.post(
             f"/api/v1/work-orders/{wo['id']}/signatures",
             headers=headers,
             json={"type": "TECHNICIAN", "signature": "data:image/png;base64,mockSignature=="},
+        )
+        assert own.status_code == 403
+        sig = client.post(
+            f"/api/v1/work-orders/{wo['id']}/signatures",
+            headers=headers,
+            json={"type": "CLIENT", "signature": "data:image/png;base64,mockSignature=="},
         ).json()
-        assert sig["type"] == "TECHNICIAN"
+        assert sig["type"] == "CLIENT"
 
 
 # --- HU-038 & HU-040: Notificaciones y Búsqueda Global ---

@@ -86,6 +86,8 @@ class AuditAction(StrEnum):
     DEACTIVATE = "DEACTIVATE"
     REACTIVATE = "REACTIVATE"
     STATUS_CHANGE = "STATUS_CHANGE"
+    # Closure without selfie by an owner or admin (C-27): highlighted in the audit trail.
+    EXCEPTIONAL_CLOSE = "EXCEPTIONAL_CLOSE"
 
 
 class EvidenceStage(StrEnum):
@@ -93,3 +95,10 @@ class EvidenceStage(StrEnum):
 
     BEFORE = "BEFORE"
     AFTER = "AFTER"
+
+
+class ReviewDecision(StrEnum):
+    """Outcome of a work order closure review (C-27)."""
+
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"

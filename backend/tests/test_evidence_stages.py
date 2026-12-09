@@ -168,10 +168,10 @@ def test_review_requires_start_and_end_photos() -> None:
     with TestClient(app) as client:
         _, tech, order_id = _order_in_progress(client)
         _upload(client, tech, order_id, "BEFORE", _files(_jpeg(320, 240)))
-        res = client.patch(f"/api/v1/work-orders/{order_id}", headers=tech, json={"status": "IN_REVIEW"})
+        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech)
         assert res.status_code == 409, res.text
         _upload(client, tech, order_id, "AFTER", _files(_jpeg(320, 240)))
-        ok = client.patch(f"/api/v1/work-orders/{order_id}", headers=tech, json={"status": "IN_REVIEW"})
+        ok = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech)
         assert ok.status_code == 200, ok.text
 
 
@@ -247,7 +247,7 @@ def test_evidences_are_deleted_only_while_the_order_is_in_progress() -> None:
         owner, tech, order_id = _order_in_progress(client)
         before = _upload(client, tech, order_id, "BEFORE", _files(_jpeg(320, 240))).json()[0]
         _upload(client, tech, order_id, "AFTER", _files(_jpeg(320, 240)))
-        assert client.patch(f"/api/v1/work-orders/{order_id}", headers=tech, json={"status": "IN_REVIEW"}).status_code == 200
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech).status_code == 200
         res = client.delete(f"/api/v1/work-orders/{order_id}/evidences/{before['id']}", headers=owner)
         assert res.status_code == 409, res.text
         assert client.get(f"/api/v1{before['url']}", headers=owner).status_code == 200
@@ -258,9 +258,9 @@ def test_only_the_assigned_technician_requests_review() -> None:
         owner, tech, order_id = _order_in_progress(client)
         _upload(client, tech, order_id, "BEFORE", _files(_jpeg(320, 240)))
         _upload(client, tech, order_id, "AFTER", _files(_jpeg(320, 240)))
-        res = client.patch(f"/api/v1/work-orders/{order_id}", headers=owner, json={"status": "IN_REVIEW"})
+        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=owner)
         assert res.status_code == 403, res.text
-        assert client.patch(f"/api/v1/work-orders/{order_id}", headers=tech, json={"status": "IN_REVIEW"}).status_code == 200
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech).status_code == 200
 
 
 def test_the_photo_needs_signatures_read() -> None:
@@ -288,7 +288,9 @@ def test_requesting_review_while_reassigning_is_checked_against_the_new_technici
         _upload(client, tech, order_id, "AFTER", _files(_jpeg(320, 240)))
         res = client.patch(f"/api/v1/work-orders/{order_id}", headers=tech,
                            json={"technician_id": other_id, "status": "IN_REVIEW"})
-        assert res.status_code == 403, res.text
+        assert res.status_code == 409, res.text  # review only through POST /submit (C-27)
+        order = client.get(f"/api/v1/work-orders/{order_id}", headers=owner).json()
+        assert (order["status"], order["technician_id"]) != ("IN_REVIEW", other_id)
 
 
 def test_an_oversized_request_body_is_refused_before_parsing(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -5,10 +5,26 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import AuditAction, EquipmentStatus, EvidenceStage, WorkOrderStatus
-from app.models import DigitalSignature, Evidence, User, WorkOrder, WorkOrderActivity
+from app.enums import (
+    AuditAction,
+    EquipmentStatus,
+    EvidenceStage,
+    ReviewDecision,
+    SignatureType,
+    WorkOrderStatus,
+)
+from app.models import (
+    DigitalSignature,
+    Evidence,
+    Notification,
+    User,
+    WorkOrder,
+    WorkOrderActivity,
+    WorkOrderReview,
+)
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.users import UserRepository
 from app.repositories.work_orders import (
@@ -16,6 +32,7 @@ from app.repositories.work_orders import (
     EvidenceRepository,
     WorkOrderActivityRepository,
     WorkOrderRepository,
+    WorkOrderReviewRepository,
 )
 from app.schemas import (
     ActivityCreate,
@@ -27,6 +44,21 @@ from app.schemas import (
 
 # C-15: 1 to 10 photos per stage (start and end).
 MAX_EVIDENCES_PER_STAGE = 10
+
+# C-27: who decides a closure request, and who may see the approver's selfie.
+REVIEWER_ROLES = ("SUPERVISOR", "WORKSHOP_MANAGER")
+SELFIE_VIEWER_ROLES = frozenset({"ADMIN", "SUPERVISOR", "WORKSHOP_MANAGER"})
+
+# Status changes a PATCH may make. IN_REVIEW and COMPLETED only come from
+# /submit and /approve; COMPLETED and CANCELLED are final.
+_PATCH_TRANSITIONS: dict[WorkOrderStatus, frozenset[WorkOrderStatus]] = {
+    WorkOrderStatus.OPEN: frozenset({WorkOrderStatus.ASSIGNED, WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.CANCELLED}),
+    WorkOrderStatus.ASSIGNED: frozenset({WorkOrderStatus.OPEN, WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.CANCELLED}),
+    WorkOrderStatus.IN_PROGRESS: frozenset({WorkOrderStatus.ASSIGNED, WorkOrderStatus.CANCELLED}),
+    WorkOrderStatus.IN_REVIEW: frozenset({WorkOrderStatus.CANCELLED}),
+    WorkOrderStatus.COMPLETED: frozenset(),
+    WorkOrderStatus.CANCELLED: frozenset(),
+}
 
 
 class WorkOrderService:
@@ -44,6 +76,7 @@ class WorkOrderService:
         self.activities = WorkOrderActivityRepository(session)
         self.evidences = EvidenceRepository(session)
         self.signatures = DigitalSignatureRepository(session)
+        self.reviews = WorkOrderReviewRepository(session)
         self.equipment = EquipmentRepository(session)
         self.users = UserRepository(session)
 
@@ -187,35 +220,32 @@ class WorkOrderService:
         """
         order = await self.get(order_id, actor)
         previous_status = order.status
+        self._ensure_editable(order)
+        target = payload.status
+        if target is not None and target != order.status:
+            if target == WorkOrderStatus.IN_REVIEW:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Request review with POST /work-orders/{order.id}/submit",
+                )
+            if target == WorkOrderStatus.COMPLETED:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Only a reviewer closes a work order, with POST /work-orders/{order.id}/approve",
+                )
+            if target not in _PATCH_TRANSITIONS[order.status]:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"A work order cannot go from {order.status} to {target}",
+                )
 
         if payload.technician_id:
             await self._validate_technician(payload.technician_id, actor.company_id)
             if order.status == WorkOrderStatus.OPEN and not payload.status:
                 order.status = WorkOrderStatus.ASSIGNED
 
-        if payload.status == WorkOrderStatus.IN_REVIEW and order.status != WorkOrderStatus.IN_REVIEW:
-            # Hold the row: uploads and deletes of evidences wait, so the count stays true.
-            await self.orders.lock(order.id)
-            technician_id = (
-                payload.technician_id if "technician_id" in payload.model_fields_set else order.technician_id
-            )
-            if order.technician_id != actor.id or technician_id != actor.id:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Only the assigned technician can request review",
-                )
-            counts = await self.evidences.count_by_stage(order.id)
-            if not counts[EvidenceStage.BEFORE] or not counts[EvidenceStage.AFTER]:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Upload at least one start photo and one end photo before requesting review",
-                )
-
-        if payload.status:
-            if payload.status == WorkOrderStatus.IN_PROGRESS and not order.start_date:
-                order.start_date = datetime.now(UTC)
-            elif payload.status == WorkOrderStatus.COMPLETED and not order.completion_date:
-                order.completion_date = datetime.now(UTC)
+        if payload.status == WorkOrderStatus.IN_PROGRESS and not order.start_date:
+            order.start_date = datetime.now(UTC)
 
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(order, field, value)
@@ -229,6 +259,239 @@ class WorkOrderService:
             )
         await self.orders.save()
         return await self.orders.refresh(order)
+
+    # --- Closure review (C-27) ---
+
+    @staticmethod
+    def _ensure_editable(order: WorkOrder) -> None:
+        """A completed work order is the record of the work: read-only (409)."""
+        if order.status == WorkOrderStatus.COMPLETED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A completed work order is read-only",
+            )
+
+    async def _locked_in_review(self, order: WorkOrder) -> WorkOrder:
+        """Hold the order row and check it still awaits a decision (409 otherwise)."""
+        locked = await self.orders.lock(order.id)
+        if locked is None or locked.status != WorkOrderStatus.IN_REVIEW:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The work order is not awaiting review",
+            )
+        return locked
+
+    async def _require_reviewer(self, order: WorkOrder, actor: User) -> None:
+        """Only an active SUPERVISOR or WORKSHOP_MANAGER, never the assigned technician."""
+        from app.repositories.roles import RoleRepository
+
+        codes = await RoleRepository(self.session).active_role_codes(actor.id)
+        if not codes.intersection(REVIEWER_ROLES) or order.technician_id == actor.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only a supervisor or workshop manager other than the technician reviews this work order",
+            )
+
+    def _notify(self, order: WorkOrder, user_id: int, title: str, message: str, kind: str = "INFO") -> None:
+        """In-app notification written in the same transaction as the decision."""
+        self.session.add(
+            Notification(company_id=order.company_id, user_id=user_id, title=title, message=message, type=kind, read=False)
+        )
+
+    async def _record_status(
+        self, actor: User, order: WorkOrder, previous: WorkOrderStatus, ip: str | None, details: str,
+        action: AuditAction = AuditAction.STATUS_CHANGE,
+    ) -> None:
+        from app.services.audit import AuditService
+
+        await AuditService(self.session).record(
+            actor, "ordenes_trabajo", order.id, action, ip=ip, details=f"{previous} -> {order.status}: {details}"
+        )
+
+    async def submit(self, order_id: int, actor: User, ip: str | None = None) -> WorkOrder:
+        """
+        The assigned technician says the work is done: IN_PROGRESS -> IN_REVIEW, with at
+        least one start and one end photo (C-15). The reviewers of the company are notified.
+        """
+        order = await self.get(order_id, actor)
+        if order.technician_id != actor.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the assigned technician can request review",
+            )
+        # Hold the row: uploads and deletes of evidences wait, so the count stays true.
+        locked = await self.orders.lock(order.id)
+        if locked is None or locked.status != WorkOrderStatus.IN_PROGRESS or locked.technician_id != actor.id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Only a work order in progress can be sent to review",
+            )
+        counts = await self.evidences.count_by_stage(order.id)
+        if not counts[EvidenceStage.BEFORE] or not counts[EvidenceStage.AFTER]:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Upload at least one start photo and one end photo before requesting review",
+            )
+        previous = locked.status
+        locked.status = WorkOrderStatus.IN_REVIEW
+        await self._record_status(actor, locked, previous, ip, "closure requested")
+        for reviewer in await self.users.active_with_roles(locked.company_id, REVIEWER_ROLES):
+            if reviewer.id != actor.id:
+                self._notify(locked, reviewer.id, "Orden de trabajo para revisar",
+                             f"La OT #{locked.id} espera tu revisión de cierre.", "WORK_ORDER_REVIEW")
+        await self.orders.save()
+        return await self.orders.refresh(locked)
+
+    async def approve(
+        self, order_id: int, signature_png: bytes, selfie: bytes, notes: str | None, actor: User,
+        ip: str | None = None, user_agent: str | None = None,
+    ) -> WorkOrder:
+        """
+        A reviewer accepts the closure with an on-screen signature and a selfie:
+        IN_REVIEW -> COMPLETED, in one transaction (signature, selfie, review, audit).
+        """
+        from app.core.config import get_settings
+        from app.services import evidence_files
+        from app.services.images import InvalidImageError, signature_data_uri, to_webp
+
+        order = await self.get(order_id, actor)
+        await self._require_reviewer(order, actor)
+        if order.status != WorkOrderStatus.IN_REVIEW:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The work order is not awaiting review")
+        settings = get_settings()
+        if len(selfie) > settings.evidence_max_bytes:
+            raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="The selfie is too large")
+        try:
+            signature = signature_data_uri(signature_png)
+        except InvalidImageError as error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+        try:
+            image = await asyncio.to_thread(
+                to_webp, selfie, max_side=settings.image_max_side, quality=settings.webp_quality
+            )
+        except InvalidImageError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"Selfie: {error}"
+            ) from error
+
+        stored: str | None = None
+        try:
+            locked = await self._locked_in_review(order)
+            stored = await asyncio.to_thread(evidence_files.save, actor.company_id, image.data, subdir="selfies")
+            await self._close(locked, actor, signature, notes, ip, user_agent, selfie_path=stored)
+            await self._record_status(actor, locked, WorkOrderStatus.IN_REVIEW, ip, "approved with signature and selfie")
+            await self.orders.save()
+        except BaseException as error:
+            try:
+                await self.session.rollback()
+            finally:
+                if stored is not None:
+                    evidence_files.delete(stored)
+            if isinstance(error, IntegrityError):  # a concurrent approval won
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT, detail="The work order is not awaiting review"
+                ) from error
+            raise
+        return await self.orders.refresh(locked)
+
+    async def approve_exception(
+        self, order_id: int, signature_png: bytes, justification: str, actor: User,
+        ip: str | None = None, user_agent: str | None = None,
+    ) -> WorkOrder:
+        """
+        Closure without a selfie when no camera works: only the owner or an active ADMIN,
+        with a signature and a justification, flagged in the order and the audit trail.
+        """
+        from app.repositories.roles import RoleRepository
+        from app.services.images import InvalidImageError, signature_data_uri
+
+        order = await self.get(order_id, actor)
+        if not await RoleRepository(self.session).can_view_audit(actor):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the owner or an administrator closes a work order without a selfie",
+            )
+        try:
+            signature = signature_data_uri(signature_png)
+        except InvalidImageError as error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+        try:
+            locked = await self._locked_in_review(order)
+            locked.exceptional_close = True
+            await self._close(locked, actor, signature, justification, ip, user_agent, selfie_path=None)
+            await self._record_status(
+                actor, locked, WorkOrderStatus.IN_REVIEW, ip, f"exceptional closure without selfie: {justification}",
+                action=AuditAction.EXCEPTIONAL_CLOSE,
+            )
+            await self.orders.save()
+        except IntegrityError as error:
+            await self.session.rollback()
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The work order is not awaiting review") from error
+        return await self.orders.refresh(locked)
+
+    async def _close(
+        self, order: WorkOrder, actor: User, signature: str, reason: str | None,
+        ip: str | None, user_agent: str | None, *, selfie_path: str | None,
+    ) -> None:
+        """Signature, COMPLETED state, review row and the technician's notification."""
+        self.session.add(
+            DigitalSignature(
+                order_id=order.id, user_id=actor.id, type=SignatureType.SUPERVISOR, signature=signature,
+                selfie_path=selfie_path, ip=ip, user_agent=(user_agent or "")[:300] or None,
+            )
+        )
+        order.status = WorkOrderStatus.COMPLETED
+        order.completion_date = datetime.now(UTC)
+        order.closed_by = actor.id
+        self.session.add(
+            WorkOrderReview(order_id=order.id, reviewer_id=actor.id, decision=ReviewDecision.APPROVED, reason=reason)
+        )
+        if order.technician_id:
+            self._notify(order, order.technician_id, "Orden de trabajo aprobada",
+                         f"La OT #{order.id} fue aprobada y quedó cerrada.", "WORK_ORDER_APPROVED")
+        await self.session.flush()
+
+    async def reject(self, order_id: int, reason: str, actor: User, ip: str | None = None) -> WorkOrder:
+        """A reviewer returns the work to the technician with a reason: IN_REVIEW -> IN_PROGRESS."""
+        order = await self.get(order_id, actor)
+        await self._require_reviewer(order, actor)
+        locked = await self._locked_in_review(order)
+        locked.status = WorkOrderStatus.IN_PROGRESS
+        self.session.add(
+            WorkOrderReview(order_id=locked.id, reviewer_id=actor.id, decision=ReviewDecision.REJECTED, reason=reason)
+        )
+        await self._record_status(actor, locked, WorkOrderStatus.IN_REVIEW, ip, f"rejected: {reason}")
+        if locked.technician_id:
+            self._notify(locked, locked.technician_id, "Orden de trabajo rechazada",
+                         f"La OT #{locked.id} volvió a ejecución: {reason}", "WORK_ORDER_REJECTED")
+        await self.orders.save()
+        return await self.orders.refresh(locked)
+
+    async def list_reviews(self, order_id: int, actor: User) -> Sequence[WorkOrderReview]:
+        """Closure decisions of a work order of the actor's company."""
+        order = await self.get(order_id, actor)
+        return await self.reviews.list_by_order(order.id)
+
+    async def get_selfie(self, signature_id: int, actor: User) -> tuple[bytes, str]:
+        """
+        The approver's selfie: same company only (404), and only for the owner, ADMIN,
+        SUPERVISOR or WORKSHOP_MANAGER (403).
+        """
+        from app.repositories.roles import RoleRepository
+        from app.services import evidence_files
+
+        signature = await self.signatures.get(signature_id)
+        order = await self.orders.get(signature.order_id) if signature is not None else None
+        if signature is None or order is None or order.company_id != actor.company_id or not signature.selfie_path:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selfie not found")
+        if not actor.is_owner and not (
+            await RoleRepository(self.session).active_role_codes(actor.id)
+        ).intersection(SELFIE_VIEWER_ROLES):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to view selfies")
+        content = await asyncio.to_thread(evidence_files.read, signature.selfie_path)
+        if content is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selfie not found")
+        return content
 
     # --- Checklist Activities ---
 
@@ -247,6 +510,7 @@ class WorkOrderService:
             Created WorkOrderActivity model.
         """
         order = await self.get(order_id, actor)
+        self._ensure_editable(order)
         activity = WorkOrderActivity(
             order_id=order.id,
             description=payload.description,
@@ -291,7 +555,7 @@ class WorkOrderService:
         Returns:
             Updated WorkOrderActivity entity.
         """
-        await self.get(order_id, actor)
+        self._ensure_editable(await self.get(order_id, actor))
         act = await self.activities.get(activity_id)
         if not act or act.order_id != order_id:
             raise HTTPException(
@@ -476,6 +740,12 @@ class WorkOrderService:
             Created DigitalSignature entity.
         """
         order = await self.get(order_id, actor)
+        self._ensure_editable(order)
+        if payload.type == SignatureType.TECHNICIAN and order.technician_id != actor.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="A technician signature belongs to the assigned technician",
+            )
         sig = DigitalSignature(
             order_id=order.id,
             user_id=actor.id,

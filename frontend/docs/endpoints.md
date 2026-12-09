@@ -1724,14 +1724,48 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 
 ---
 
+### Revisión del cierre (C-27)
+
+Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CANCELLED` desde cualquier estado salvo `COMPLETED`. `PATCH /work-orders/{id}` solo hace `OPEN ↔ ASSIGNED`, `→ IN_PROGRESS`, `IN_PROGRESS → ASSIGNED` y `→ CANCELLED`; pedir `IN_REVIEW` o `COMPLETED` por `PATCH` responde 409 indicando el endpoint correcto. Una OT `COMPLETED` es de solo lectura (409 al editarla, al tocar sus actividades, firmas o evidencias). Las OT no se eliminan: se cancelan.
+
+#### `POST /api/v1/work-orders/{order_id}/submit`
+- **Quién:** el técnico asignado (`WORK_ORDERS:write`); cualquier otro → 403.
+- **Regla:** `IN_PROGRESS → IN_REVIEW` con al menos una foto de inicio y una de fin; en otro estado o sin fotos → 409. Notifica a los `SUPERVISOR` y `WORKSHOP_MANAGER` activos de la empresa.
+- **Salida:** `200 OK` con la OT.
+
+#### `POST /api/v1/work-orders/{order_id}/approve`
+- **Quién:** un `SUPERVISOR` o `WORKSHOP_MANAGER` activo (`SIGNATURES:approve`) distinto del técnico asignado; cualquier otro (incluidos el propietario y ADMIN) → 403.
+- **Entrada (`multipart/form-data`):** `signature` (PNG del pad, máx. 512 KB), `selfie` (foto tomada en el momento, JPEG/PNG/WebP) y `notes` opcional (≤ 1000). Falta alguna o no es válida → 422 sin cambiar nada.
+- **Regla:** la OT debe estar `IN_REVIEW` (bloqueada durante la operación; otra aprobación simultánea → 409). En una transacción: firma `SUPERVISOR` con IP y user-agent, selfie WebP sin metadatos en `EVIDENCE_DIR/<company_id>/selfies/`, `COMPLETED` con `completion_date` y `closed_by`, fila en el historial de revisiones, auditoría y notificación al técnico.
+- **Salida:** `200 OK` con la OT (`status`, `closed_by`, `exceptional_close`).
+
+#### `POST /api/v1/work-orders/{order_id}/reject`
+- **Quién:** como en `approve`.
+- **Entrada (JSON):** `{"reason": "..."}` de 10 a 500 caracteres (422 si no).
+- **Regla:** `IN_REVIEW → IN_PROGRESS`; guarda el motivo en el historial, audita y notifica al técnico con el motivo.
+
+#### `POST /api/v1/work-orders/{order_id}/approve-exception`
+- **Quién:** el propietario o un rol `ADMIN` activo; otro → 403.
+- **Entrada (`multipart/form-data`):** `signature` (PNG) y `justification` (20 a 1000 caracteres). Sin selfie: para cuando no hay cámara.
+- **Regla:** como `approve`, pero marca `exceptional_close = true` y registra la auditoría `EXCEPTIONAL_CLOSE` con la justificación.
+
+#### `GET /api/v1/work-orders/{order_id}/reviews`
+- **Salida:** historial de decisiones (`decision` `APPROVED`/`REJECTED`, `reason`, `reviewer_id`, `created_at`), del más antiguo al más reciente.
+
+#### `GET /api/v1/signatures/{signature_id}/selfie`
+- **Quién:** propietario, `ADMIN`, `SUPERVISOR` o `WORKSHOP_MANAGER` de la misma empresa; otro rol → 403; otra empresa → 404.
+- **Salida:** `image/webp` con `Cache-Control: private, no-store`. Las selfies se conservan indefinidamente. `SignatureRead` expone `has_selfie`, nunca la ruta.
+
+---
+
 ### `POST /api/v1/work-orders/{order_id}/signatures`
-- **Descripción:** Registra una firma digital de conformidad para la orden (técnico, supervisor o cliente).
+- **Descripción:** Registra una firma de conformidad: `TECHNICIAN` (solo el técnico asignado; otro → 403) o `CLIENT`. La firma `SUPERVISOR` solo nace de `approve` (enviarla aquí → 422). OT completada → 409.
 - **Método HTTP:** `POST`
 - **Autenticación:** Requerida (`Bearer Token`).
 - **Parámetros de Entrada:**
   - **Path:** `order_id` (*integer*, requerido): ID de la orden.
   - **Body (JSON):**
-    - `type` (*SignatureType*, requerido): `TECHNICIAN`, `SUPERVISOR`, `CLIENT`.
+    - `type` (requerido): `TECHNICIAN` o `CLIENT`.
     - `signature` (*string*, min: 1, requerido): Representación en Base64 o identificador criptográfico de la firma.
 
 **Ejemplo de Solicitud:**

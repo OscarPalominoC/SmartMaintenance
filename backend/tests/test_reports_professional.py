@@ -50,6 +50,21 @@ def get_headers(tokens: dict[str, str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
+def _force_completed(order_id: int) -> None:
+    from app.database.session import SessionLocal
+    from app.models import WorkOrder
+
+    async def complete() -> None:
+        async with SessionLocal() as session:
+            order = await session.get(WorkOrder, order_id)
+            assert order is not None
+            order.status = WorkOrderStatus.COMPLETED
+            order.completion_date = datetime.now(timezone.utc)
+            await session.commit()
+
+    asyncio.run(complete())
+
+
 def setup_sample_maintenance_data(client: TestClient, headers: dict[str, str]) -> dict:
     """Seed comprehensive operational maintenance data."""
     # 1. Create a Technician user
@@ -160,12 +175,9 @@ def setup_sample_maintenance_data(client: TestClient, headers: dict[str, str]) -
         },
     )
 
-    # Mark WO1 completed
-    client.patch(
-        f"/api/v1/work-orders/{wo1_id}",
-        headers=headers,
-        json={"status": "COMPLETED"},
-    )
+    # Mark WO1 completed. PATCH no longer closes orders (C-27) and the approval flow is
+    # tested in test_work_order_review.py: here the sample data is written directly.
+    _force_completed(wo1_id)
 
     # 6. Create Work Order 2 on EQ2 (In Progress)
     wo2_res = client.post(

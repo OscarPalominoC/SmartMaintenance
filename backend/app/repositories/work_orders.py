@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums import EvidenceStage
-from app.models import DigitalSignature, Evidence, WorkOrder, WorkOrderActivity
+from app.models import DigitalSignature, Evidence, WorkOrder, WorkOrderActivity, WorkOrderReview
 from app.repositories.base import Repository
 
 
@@ -138,5 +138,20 @@ class DigitalSignatureRepository(Repository[DigitalSignature]):
         return (
             await self.session.scalars(
                 select(DigitalSignature).where(DigitalSignature.order_id == order_id)
+            )
+        ).all()
+
+
+class WorkOrderReviewRepository(Repository[WorkOrderReview]):
+    """Closure decisions of work orders (C-27)."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        super().__init__(session, WorkOrderReview)
+
+    async def list_by_order(self, order_id: int) -> Sequence[WorkOrderReview]:
+        """Approvals and rejections of a work order, oldest first."""
+        return (
+            await self.session.scalars(
+                select(WorkOrderReview).where(WorkOrderReview.order_id == order_id).order_by(WorkOrderReview.id)
             )
         ).all()

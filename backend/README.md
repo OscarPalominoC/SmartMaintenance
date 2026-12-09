@@ -294,6 +294,7 @@ Al arrancar la aplicación en `app/main.py`:
 - Almacenamiento fuera del web root en `EVIDENCE_DIR/<company_id>/<uuid>.webp` (`app/services/evidence_files.py`); al borrar la evidencia se borra el archivo.
 - Lectura solo con sesión y filtrada por empresa: `GET /api/v1/evidences/{id}/file` (`Cache-Control: private`). Las respuestas JSON nunca incluyen el contenido ni la ruta.
 - Solo el técnico asignado pasa una OT a `IN_REVIEW` (403) y solo con al menos una foto de inicio y una de fin (409). Las evidencias se borran únicamente con la OT `IN_PROGRESS`.
+- Revisión del cierre (C-27): `POST /work-orders/{id}/submit` (técnico asignado), `/approve` (firma + selfie, `SUPERVISOR` o `WORKSHOP_MANAGER` distinto del técnico), `/reject` (motivo) y `/approve-exception` (propietario o ADMIN, sin selfie, con justificación). `PATCH` nunca lleva a `IN_REVIEW` ni a `COMPLETED`; una OT completada es de solo lectura. Las selfies (`EVIDENCE_DIR/<company_id>/selfies/`) solo las ven propietario, ADMIN, SUPERVISOR y WORKSHOP_MANAGER (`GET /signatures/{id}/selfie`).
 - La conversión corre en un hilo aparte (no bloquea el event loop) y la subida bloquea la fila de la OT antes de volver a contar, así que dos subidas simultáneas no superan las 10 fotos por etapa.
 
 ---

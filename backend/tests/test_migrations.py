@@ -339,3 +339,61 @@ def test_existing_evidences_get_their_stage_from_the_old_prefix() -> None:
     )
     assert stages == ["BEFORE", "AFTER", "BEFORE", "BEFORE"]
     assert _with_connection(_schema_diff) == []
+
+
+def _company_user_and_order(conn: Connection) -> None:
+    s = f'"{DATABASE_SCHEMA}"'
+    conn.execute(text(f"INSERT INTO {s}.empresas (nombre, activo) VALUES ('E', true)"))
+    conn.execute(text(
+        f"INSERT INTO {s}.usuarios (empresa_id, nombres, correo, password_hash, es_propietario, activo, fecha_creacion) "
+        f"SELECT id, 'U', 'u@e.co', 'x', true, true, now() FROM {s}.empresas"
+    ))
+    conn.execute(text(
+        f"INSERT INTO {s}.equipos (empresa_id, codigo, nombre, estado, criticidad, fecha_creacion) "
+        f"SELECT id, 'EQ', 'Pump', 'ACTIVE', 'MEDIUM', now() FROM {s}.empresas"
+    ))
+    conn.execute(text(
+        f"INSERT INTO {s}.ordenes_trabajo (empresa_id, equipo_id, prioridad, estado, fecha_creacion) "
+        f"SELECT e.id, q.id, 'MEDIUM', 'COMPLETED', now() FROM {s}.empresas e JOIN {s}.equipos q ON true"
+    ))
+
+
+@needs_postgres
+def test_several_supervisor_signatures_stop_the_review_upgrade() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0003")
+
+    def two_supervisor_signatures(conn: Connection) -> None:
+        _company_user_and_order(conn)
+        for _ in range(2):
+            conn.execute(text(
+                f'INSERT INTO "{DATABASE_SCHEMA}".firmas_digitales (orden_id, usuario_id, tipo, firma) '
+                f"SELECT o.id, u.id, 'SUPERVISOR', 'data:image/png;base64,AA==' "
+                f'FROM "{DATABASE_SCHEMA}".ordenes_trabajo o JOIN "{DATABASE_SCHEMA}".usuarios u ON true'
+            ))
+
+    _with_connection(two_supervisor_signatures)
+    with pytest.raises(RuntimeError, match="SUPERVISOR signatures"):
+        command.upgrade(_alembic_config(), "head")
+
+
+@needs_postgres
+def test_review_upgrade_keeps_completed_orders_and_logs_exceptional_closures() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0003")
+    _with_connection(_company_user_and_order)
+    command.upgrade(_alembic_config(), "head")
+    rows = _with_connection(
+        lambda conn: conn.execute(
+            text(f'SELECT estado, cierre_excepcional, cerrada_por FROM "{DATABASE_SCHEMA}".ordenes_trabajo')
+        ).all()
+    )
+    assert [tuple(r) for r in rows] == [("COMPLETED", False, None)]
+    labels = _with_connection(
+        lambda conn: [r[0] for r in conn.execute(text(
+            "SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
+            "WHERE t.typname = 'accion_auditoria'"
+        ))]
+    )
+    assert "EXCEPTIONAL_CLOSE" in labels
+    assert _with_connection(_schema_diff) == []

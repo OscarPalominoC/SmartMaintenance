@@ -414,19 +414,18 @@ def test_work_orders_full_lifecycle() -> None:
         sig_res = client.post(
             f"/api/v1/work-orders/{wo_id}/signatures",
             headers=headers,
-            json={"type": "TECHNICIAN", "signature": "data:image/svg+xml;base64,sample"},
+            json={"type": "CLIENT", "signature": "data:image/svg+xml;base64,sample"},
         )
         assert sig_res.status_code == 201
-        assert sig_res.json()["type"] == "TECHNICIAN"
+        assert sig_res.json()["type"] == "CLIENT"
 
-        # Complete Work Order
+        # PATCH never completes a work order (C-27): only the review approval does.
         comp_res = client.patch(
             f"/api/v1/work-orders/{wo_id}",
             headers=headers,
             json={"status": "COMPLETED", "notes": "Job finished cleanly"},
         )
-        assert comp_res.status_code == 200
-        assert comp_res.json()["status"] == "COMPLETED"
+        assert comp_res.status_code == 409
 
 
 # --- 8. Incidents Module Tests ---

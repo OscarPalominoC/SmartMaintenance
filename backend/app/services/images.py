@@ -7,6 +7,7 @@ applies the EXIF orientation, drops every metadata block (EXIF, GPS, XMP, ICC),
 limits the longest side and stores a WebP.
 """
 
+import base64
 import hashlib
 import io
 from dataclasses import dataclass
@@ -91,3 +92,32 @@ def to_webp(data: bytes, *, max_side: int, quality: int) -> ProcessedImage:
     clean.save(out, "WEBP", quality=quality, method=6)
     webp = out.getvalue()
     return ProcessedImage(data=webp, width=clean.width, height=clean.height, sha256=hashlib.sha256(webp).hexdigest())
+
+
+# A drawn signature (C-27): a small PNG from the signature pad.
+SIGNATURE_MAX_BYTES = 512 * 1024
+SIGNATURE_MAX_PIXELS = 4_000_000
+
+
+def signature_data_uri(data: bytes) -> str:
+    """
+    Check a signature-pad PNG and return it as a data URI to store.
+
+    Raises:
+        InvalidImageError: not a PNG, corrupt, too large or too many pixels.
+    """
+    if len(data) > SIGNATURE_MAX_BYTES:
+        raise InvalidImageError("The signature is too large")
+    if detect_format(data) != "PNG":
+        raise InvalidImageError("The signature must be a PNG image")
+    try:
+        with Image.open(io.BytesIO(data)) as probe:
+            width, height = probe.size
+            if width * height > SIGNATURE_MAX_PIXELS:
+                raise InvalidImageError("The signature has too many pixels")
+            probe.verify()
+    except InvalidImageError:
+        raise
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as error:
+        raise InvalidImageError("The signature is corrupt or unreadable") from error
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
