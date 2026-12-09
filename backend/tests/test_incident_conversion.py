@@ -25,7 +25,7 @@ def _incident(t: Tenant, *, urgency: str = "HIGH", code: str | None = None) -> t
 
 
 def _orders_for(t: Tenant, equipment_id: int) -> list[dict]:  # type: ignore[type-arg]
-    return [o for o in t.client.get(f"{API}/work-orders", headers=t.owner).json() if o["equipment_id"] == equipment_id]
+    return [o for o in t.client.get(f"{API}/work-orders", headers=t.owner, params={"page[size]": 100}).json()["data"] if o["equipment_id"] == equipment_id]
 
 
 def test_conversion_creates_the_order_and_closes_the_incident_at_once() -> None:

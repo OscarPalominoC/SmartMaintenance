@@ -17,6 +17,8 @@ import { formatDate } from '../../lib/utils/formatters';
 import { AlertTriangle, Plus, CheckCircle2, Clock, Wrench } from 'lucide-react';
 import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../lib/ui/usePagination';
 
 export const IncidentsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -24,6 +26,8 @@ export const IncidentsPage: React.FC = () => {
   const { busy, guard } = useSubmitGuard();
   const rowGuard = useRowGuard<number>();
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  // 25 incidents per page (C-24).
+  const { page, pages, pageItems, setPage } = usePagination(incidents);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -150,7 +154,7 @@ export const IncidentsPage: React.FC = () => {
         <EmptyState title={t('common.noData')} emoji="✅" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {incidents.map((inc) => {
+          {pageItems.map((inc) => {
             const eq = equipmentList.find((e) => e.id === inc.equipment_id);
             return (
               <Card
@@ -228,6 +232,7 @@ export const IncidentsPage: React.FC = () => {
           })}
         </div>
       )}
+      {!isLoading && !loadError && <Pagination page={page} pages={pages} onChange={setPage} />}
 
       {/* Modal */}
       <Modal isOpen={isModalOpen} dirty={incidentDirty} onClose={() => setIsModalOpen(false)} title={t('incidents.reportIncident')}>

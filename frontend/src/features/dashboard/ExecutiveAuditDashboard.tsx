@@ -39,8 +39,8 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
   useEffect(() => {
     const loadAudit = async () => {
       try {
-        const logs = await auditApi.getAll(20);
-        setAuditLogs(logs);
+        // The latest 20 entries: one page (C-24).
+        setAuditLogs((await auditApi.getPage(1, 20)).data);
       } catch (err) {
         showApiError(err);
       }

@@ -2152,6 +2152,203 @@
         "title": "NotificationRead",
         "type": "object"
       },
+      "PageLinks": {
+        "description": "Relative links between the pages of a listing (prev/next null at the ends).",
+        "properties": {
+          "first": {
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "title": "Last",
+            "type": "string"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "prev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev"
+          },
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "first",
+          "last",
+          "prev",
+          "next"
+        ],
+        "title": "PageLinks",
+        "type": "object"
+      },
+      "PageMeta": {
+        "description": "Position of a page in a listing.",
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "size",
+          "total",
+          "pages"
+        ],
+        "title": "PageMeta",
+        "type": "object"
+      },
+      "Page_AuditLogRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AuditLogRead"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/PageLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "title": "Page[AuditLogRead]",
+        "type": "object"
+      },
+      "Page_EquipmentRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/EquipmentRead"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/PageLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "title": "Page[EquipmentRead]",
+        "type": "object"
+      },
+      "Page_IncidentRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentRead"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/PageLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "title": "Page[IncidentRead]",
+        "type": "object"
+      },
+      "Page_ReportRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ReportRead"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/PageLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "title": "Page[ReportRead]",
+        "type": "object"
+      },
+      "Page_WorkOrderRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkOrderRead"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/PageLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "title": "Page[WorkOrderRead]",
+        "type": "object"
+      },
       "PasswordChangeRequest": {
         "additionalProperties": false,
         "description": "Payload to change user password.",
@@ -4445,18 +4642,29 @@
     },
     "/api/v1/audit": {
       "get": {
-        "description": "Query audit log entries (read-only per plan).\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n    limit: Limit count.\n\nReturns:\n    List of AuditLogRead schemas.",
+        "description": "One page of the tenant's audit log entries, newest first (C-24).\n\nQuery: page[number] (from 1) and page[size] (1-100, default 50).\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n    request: Current request (for the page links).\n    page: Requested page.\n\nReturns:\n    Envelope with data, meta and links.",
         "operationId": "list_audit_logs_api_v1_audit_get",
         "parameters": [
           {
             "in": "query",
-            "name": "limit",
+            "name": "page[number]",
             "required": false,
             "schema": {
-              "default": 100,
-              "maximum": 500,
+              "default": 1,
               "minimum": 1,
-              "title": "Limit",
+              "title": "Page[Number]",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page[Size]",
               "type": "integer"
             }
           }
@@ -4466,11 +4674,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AuditLogRead"
-                  },
-                  "title": "Response List Audit Logs Api V1 Audit Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_AuditLogRead_"
                 }
               }
             },
@@ -5604,18 +5808,39 @@
     },
     "/api/v1/equipment": {
       "get": {
-        "description": "List tenant equipment assets.\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n\nReturns:\n    List of EquipmentRead schemas.",
+        "description": "One page of the tenant's equipment assets, newest first (C-24).\n\nQuery: page[number] (from 1) and page[size] (1-100, default 50).\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n    request: Current request (for the page links).\n    page: Requested page.\n\nReturns:\n    Envelope with data, meta and links.",
         "operationId": "list_equipment_api_v1_equipment_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page[Number]",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page[Size]",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/EquipmentRead"
-                  },
-                  "title": "Response List Equipment Api V1 Equipment Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_EquipmentRead_"
                 }
               }
             },
@@ -5650,6 +5875,16 @@
               }
             },
             "description": "Not found, or it belongs to another company"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid input: `detail` and `errors` list the fields"
           }
         },
         "security": [
@@ -6351,18 +6586,39 @@
     },
     "/api/v1/incidents": {
       "get": {
-        "description": "List incidents reported in current tenant.\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n\nReturns:\n    List of IncidentRead schemas.",
+        "description": "One page of the tenant's incidents, newest first (C-24).\n\nQuery: page[number] (from 1) and page[size] (1-100, default 50).\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n    request: Current request (for the page links).\n    page: Requested page.\n\nReturns:\n    Envelope with data, meta and links.",
         "operationId": "list_incidents_api_v1_incidents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page[Number]",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page[Size]",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/IncidentRead"
-                  },
-                  "title": "Response List Incidents Api V1 Incidents Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_IncidentRead_"
                 }
               }
             },
@@ -6397,6 +6653,16 @@
               }
             },
             "description": "Not found, or it belongs to another company"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid input: `detail` and `errors` list the fields"
           }
         },
         "security": [
@@ -7717,18 +7983,39 @@
     },
     "/api/v1/reports": {
       "get": {
-        "description": "List generated reports for tenant.\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n\nReturns:\n    List of ReportRead schemas.",
+        "description": "One page of the tenant's reports, newest first (C-24).\n\nQuery: page[number] (from 1) and page[size] (1-100, default 50).\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n    request: Current request (for the page links).\n    page: Requested page.\n\nReturns:\n    Envelope with data, meta and links.",
         "operationId": "list_reports_api_v1_reports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page[Number]",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page[Size]",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ReportRead"
-                  },
-                  "title": "Response List Reports Api V1 Reports Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_ReportRead_"
                 }
               }
             },
@@ -7763,6 +8050,16 @@
               }
             },
             "description": "Not found, or it belongs to another company"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid input: `detail` and `errors` list the fields"
           }
         },
         "security": [
@@ -9338,18 +9635,39 @@
     },
     "/api/v1/work-orders": {
       "get": {
-        "description": "List work orders for current tenant (WORK_ORDERS.read required).",
+        "description": "One page of the tenant's work orders, newest first (C-24).\n\nQuery: page[number] (from 1) and page[size] (1-100, default 50).\n\nArgs:\n    actor: Authenticated actor.\n    session: Database session.\n    request: Current request (for the page links).\n    page: Requested page.\n\nReturns:\n    Envelope with data, meta and links.",
         "operationId": "list_work_orders_api_v1_work_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page[Number]",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page[Size]",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/WorkOrderRead"
-                  },
-                  "title": "Response List Work Orders Api V1 Work Orders Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_WorkOrderRead_"
                 }
               }
             },
@@ -9384,6 +9702,16 @@
               }
             },
             "description": "Not found, or it belongs to another company"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid input: `detail` and `errors` list the fields"
           }
         },
         "security": [

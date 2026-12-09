@@ -19,6 +19,8 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../lib/ui/usePagination';
 
 const statusStyles: Record<string, string> = {
   ACTIVE: 'bg-green-50 text-green-700 border border-green-200',
@@ -120,6 +122,8 @@ export const EquipmentPage: React.FC = () => {
     if (statusFilter && eq.status !== statusFilter) return false;
     return true;
   });
+  // 25 rows per page in both views (C-24).
+  const { page, pages, pageItems, setPage } = usePagination(filtered);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'view'>('create');
@@ -406,7 +410,7 @@ export const EquipmentPage: React.FC = () => {
                     <td colSpan={7} className="py-12 text-center text-secondary">{t('equipment.empty')}</td>
                   </tr>
                 ) : (
-                  filtered.map((eq) => {
+                  pageItems.map((eq) => {
                     const cat = categories.find((c) => c.id === eq.category_id);
                     return (
                       <tr key={eq.id} className="hover:bg-surface-container-low/50 dark:hover:bg-slate-800/40 transition-colors">
@@ -494,7 +498,7 @@ export const EquipmentPage: React.FC = () => {
         <ErrorState onRetry={fetchData} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((eq) => (
+          {pageItems.map((eq) => (
             <div key={eq.id} className="bg-surface-container-lowest dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-4 shadow-soft flex flex-col justify-between space-y-3">
               <div className="flex justify-between items-start">
                 <div>
@@ -523,6 +527,7 @@ export const EquipmentPage: React.FC = () => {
           ))}
         </div>
       )}
+      {!isLoading && !loadError && <Pagination page={page} pages={pages} onChange={setPage} />}
 
       {/* ─── Modal: Category Management ─── */}
       <Modal

@@ -515,7 +515,9 @@
       "workOrders": "OTs",
       "backToEdit": "Volver a editar",
       "confirmGenerate": "Confirmar y generar {{format}}"
-    }
+    },
+    "generatedCount_one": "{{count}} reporte generado",
+    "generatedCount_other": "{{count}} reportes generados"
   },
   "calendar": {
     "title": "Calendario de Mantenimiento",
@@ -958,6 +960,12 @@
       "body": "Hay cambios sin guardar en este formulario. Si cierras, se perderán.",
       "keep": "Seguir editando",
       "discard": "Descartar"
+    },
+    "pagination": {
+      "label": "Paginación",
+      "status": "Página {{page}} de {{pages}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente"
     }
   },
   "roles": {

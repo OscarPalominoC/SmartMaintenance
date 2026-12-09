@@ -53,6 +53,8 @@ import { canCloseByException, canReviewOrder, isAssignedTechnician } from './rev
 import { formatDate } from '../../lib/utils/formatters';
 import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../lib/ui/usePagination';
 
 const priorityColors: Record<string, string> = {
   CRITICAL: 'bg-red-100 text-red-900',
@@ -218,6 +220,8 @@ export const WorkOrdersPage: React.FC = () => {
     if (priorityFilter && wo.priority !== priorityFilter) return false;
     return true;
   });
+  // 25 rows per page in the list view (C-24); the board shows every column.
+  const { page, pages, pageItems, setPage } = usePagination(filtered);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -527,7 +531,7 @@ export const WorkOrdersPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((wo) => {
+                  pageItems.map((wo) => {
                     const eq = equipmentList.find((e) => e.id === wo.equipment_id);
                     const tech = technicians.find((u) => u.id === wo.technician_id) || usersList.find((u) => u.id === wo.technician_id);
                     return (
@@ -621,6 +625,7 @@ export const WorkOrdersPage: React.FC = () => {
             <span className="text-xs text-on-surface-variant" data-testid="wo-list-count">
               {t('workOrders.pagination.count', { count: filtered.length })}
             </span>
+            <Pagination page={page} pages={pages} onChange={setPage} className="px-0 py-0" />
           </div>
         </div>
       ) : isLoading ? (

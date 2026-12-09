@@ -666,3 +666,29 @@ export interface ProblemDetail {
   request_id?: string | null;
   errors?: ValidationIssue[] | null;
 }
+
+// --- Pagination (C-24) ---
+
+/** Position of a page in a listing (`meta` of the envelope). */
+export interface PageMeta {
+  page: number;
+  size: number;
+  total: number;
+  pages: number;
+}
+
+/** Relative links between pages; `prev`/`next` are null at the ends. */
+export interface PageLinks {
+  self: string;
+  first: string;
+  last: string;
+  prev: string | null;
+  next: string | null;
+}
+
+/** Envelope of GET /equipment, /work-orders, /incidents, /audit and /reports: at most 100 items. */
+export interface Paginated<T> {
+  data: T[];
+  meta: PageMeta;
+  links: PageLinks;
+}

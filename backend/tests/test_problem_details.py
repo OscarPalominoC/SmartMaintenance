@@ -74,7 +74,7 @@ def test_an_unhandled_error_is_a_generic_500_with_a_reference(monkeypatch: pytes
     async def boom(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("database password is hunter2")
 
-    monkeypatch.setattr(EquipmentService, "list", boom, raising=False)
+    monkeypatch.setattr(EquipmentService, "page", boom, raising=False)
     monkeypatch.setattr(EquipmentService, "list_equipment", boom, raising=False)
     with TestClient(app, raise_server_exceptions=False) as client:
         res = client.get("/api/v1/equipment", headers=_owner(client))
@@ -118,7 +118,7 @@ def test_audit_entries_record_the_request_id() -> None:
         rid = client.post("/api/v1/reports", headers=owner, json={"format": "CSV"}).json()["id"]
         res = client.get(f"/api/v1/reports/{rid}/download", headers={**owner, "X-Request-ID": "spoofed-1"})
         assert res.status_code == 200
-        entries = [e for e in client.get("/api/v1/audit", headers=owner).json() if e["action"] == "DOWNLOAD"]
+        entries = [e for e in client.get("/api/v1/audit", headers=owner).json()["data"] if e["action"] == "DOWNLOAD"]
         assert entries[0]["request_id"] == res.headers["x-request-id"]
         assert entries[0]["request_id"] != "spoofed-1"
 

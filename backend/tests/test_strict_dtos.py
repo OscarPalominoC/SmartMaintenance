@@ -71,7 +71,7 @@ def test_an_unknown_field_is_a_422_and_changes_nothing() -> None:
             "/api/v1/equipment", headers=owner, json={"name": "Bomba", "code": "EQ-STRICT", "company_id": 999}
         )
         assert res.status_code == 422, res.text
-        codes = [e["code"] for e in client.get("/api/v1/equipment", headers=owner).json()]
+        codes = [e["code"] for e in client.get("/api/v1/equipment", headers=owner).json()["data"]]
         assert "EQ-STRICT" not in codes
 
 

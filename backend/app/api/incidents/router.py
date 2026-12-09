@@ -1,17 +1,18 @@
 """Equipment incidents routes."""
 
-from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, status
+from fastapi import APIRouter, Body, Depends, Request, status
 
 from app.core.dependencies import CurrentUser, SessionDep, require_permission
+from app.core.pagination import PageDep, build_page
 from app.schemas import (
     IncidentConversionRead,
     IncidentConvertRequest,
     IncidentCreate,
     IncidentRead,
     IncidentUpdate,
+    Page,
     WorkOrderRead,
 )
 from app.services.incidents import IncidentService
@@ -37,21 +38,26 @@ async def create_incident(
     return await IncidentService(session).create(payload, actor)
 
 
-@router.get("", response_model=list[IncidentRead], dependencies=[Depends(require_permission("INCIDENTS", "read"))])
+@router.get("", response_model=Page[IncidentRead], dependencies=[Depends(require_permission("INCIDENTS", "read"))])
 async def list_incidents(
-    actor: CurrentUser, session: SessionDep
-) -> Sequence[IncidentRead]:
+    actor: CurrentUser, session: SessionDep, request: Request, page: PageDep
+) -> Page[IncidentRead]:
     """
-    List incidents reported in current tenant.
+    One page of the tenant's incidents, newest first (C-24).
+
+    Query: page[number] (from 1) and page[size] (1-100, default 50).
 
     Args:
         actor: Authenticated actor.
         session: Database session.
+        request: Current request (for the page links).
+        page: Requested page.
 
     Returns:
-        List of IncidentRead schemas.
+        Envelope with data, meta and links.
     """
-    return await IncidentService(session).list(actor)
+    items, total = await IncidentService(session).page(actor, page)
+    return build_page(request, page, items, total, IncidentRead)
 
 
 @router.get("/{incident_id}", response_model=IncidentRead, dependencies=[Depends(require_permission("INCIDENTS", "read"))])

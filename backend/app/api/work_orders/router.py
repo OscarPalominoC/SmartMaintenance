@@ -8,6 +8,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.core.config import get_settings
 from app.core.dependencies import ClientIP, CurrentUser, SessionDep, require_permission
+from app.core.pagination import PageDep, build_page
 from app.enums import EvidenceStage
 from app.schemas import (
     ActivityCreate,
@@ -15,6 +16,7 @@ from app.schemas import (
     ActivityUpdate,
     EvidenceRead,
     MaintenanceCalendarRead,
+    Page,
     SignatureCreate,
     SignatureRead,
     WorkOrderApprovalRead,
@@ -79,18 +81,26 @@ async def create_work_order(
     return await WorkOrderService(session).create(payload, actor)
 
 
-@router.get(
-    "",
-    response_model=list[WorkOrderRead],
-    dependencies=[Depends(require_permission("WORK_ORDERS", "read"))],
-)
+@router.get("", response_model=Page[WorkOrderRead], dependencies=[Depends(require_permission("WORK_ORDERS", "read"))])
 async def list_work_orders(
-    actor: CurrentUser, session: SessionDep
-) -> Sequence[WorkOrderRead]:
+    actor: CurrentUser, session: SessionDep, request: Request, page: PageDep
+) -> Page[WorkOrderRead]:
     """
-    List work orders for current tenant (WORK_ORDERS.read required).
+    One page of the tenant's work orders, newest first (C-24).
+
+    Query: page[number] (from 1) and page[size] (1-100, default 50).
+
+    Args:
+        actor: Authenticated actor.
+        session: Database session.
+        request: Current request (for the page links).
+        page: Requested page.
+
+    Returns:
+        Envelope with data, meta and links.
     """
-    return await WorkOrderService(session).list(actor)
+    items, total = await WorkOrderService(session).page(actor, page)
+    return build_page(request, page, items, total, WorkOrderRead)
 
 
 @router.get(

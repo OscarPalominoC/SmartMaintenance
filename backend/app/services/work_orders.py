@@ -9,6 +9,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pagination import PageParams
 from app.enums import (
     AuditAction,
     CalendarStatus,
@@ -244,17 +245,9 @@ class WorkOrderService:
         await self.session.flush()
         return upcoming
 
-    async def list(self, actor: User) -> Sequence[WorkOrder]:
-        """
-        List work orders for actor's tenant company.
-
-        Args:
-            actor: Requesting user entity.
-
-        Returns:
-            Sequence of WorkOrder entities.
-        """
-        return await self.orders.list_by_company(actor.company_id)
+    async def page(self, actor: User, params: PageParams) -> tuple[Sequence[WorkOrder], int]:
+        """One page of the tenant's records, newest first, and their total (C-24)."""
+        return await self.orders.page_by_company(actor.company_id, params.offset, params.size)
 
     async def get(self, order_id: int, actor: User) -> WorkOrder:
         """

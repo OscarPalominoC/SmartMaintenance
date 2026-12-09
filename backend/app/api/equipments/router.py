@@ -1,17 +1,18 @@
 """Equipment and technical datasheet routes."""
 
-from collections.abc import Sequence
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.core.dependencies import CurrentUser, SessionDep, require_permission
+from app.core.pagination import PageDep, build_page
 from app.schemas import (
     EquipmentCreate,
     EquipmentHistoryRead,
     EquipmentRead,
     EquipmentUpdate,
+    Page,
     TechnicalSpecCreate,
     TechnicalSpecRead,
     TechnicalSpecUpdate,
@@ -39,21 +40,26 @@ async def create_equipment(
     return await EquipmentService(session).create(payload, actor)
 
 
-@router.get("", response_model=list[EquipmentRead], dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
+@router.get("", response_model=Page[EquipmentRead], dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def list_equipment(
-    actor: CurrentUser, session: SessionDep
-) -> Sequence[EquipmentRead]:
+    actor: CurrentUser, session: SessionDep, request: Request, page: PageDep
+) -> Page[EquipmentRead]:
     """
-    List tenant equipment assets.
+    One page of the tenant's equipment assets, newest first (C-24).
+
+    Query: page[number] (from 1) and page[size] (1-100, default 50).
 
     Args:
         actor: Authenticated actor.
         session: Database session.
+        request: Current request (for the page links).
+        page: Requested page.
 
     Returns:
-        List of EquipmentRead schemas.
+        Envelope with data, meta and links.
     """
-    return await EquipmentService(session).list(actor)
+    items, total = await EquipmentService(session).page(actor, page)
+    return build_page(request, page, items, total, EquipmentRead)
 
 
 @router.get("/{equipment_id}", response_model=EquipmentRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])

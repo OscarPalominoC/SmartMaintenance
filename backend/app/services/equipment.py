@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pagination import PageParams
 from app.models import Equipment, TechnicalSpec, User
 from app.repositories.categories import CategoryRepository
 from app.repositories.equipment import EquipmentRepository
@@ -82,17 +83,9 @@ class EquipmentService:
         )
         return entity
 
-    async def list(self, actor: User) -> Sequence[Equipment]:
-        """
-        List equipment owned by actor's company.
-
-        Args:
-            actor: Requesting user entity.
-
-        Returns:
-            Sequence of Equipment entities.
-        """
-        return await self.equipment.list_by_company(actor.company_id)
+    async def page(self, actor: User, params: PageParams) -> tuple[Sequence[Equipment], int]:
+        """One page of the tenant's records, newest first, and their total (C-24)."""
+        return await self.equipment.page_by_company(actor.company_id, params.offset, params.size)
 
     async def get(self, equipment_id: int, actor: User) -> Equipment:
         """

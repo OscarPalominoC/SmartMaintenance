@@ -11,6 +11,7 @@ import { ToastProvider } from '../app/providers/ToastProvider';
 import { AuditPage } from '../features/audit/AuditPage';
 import { auditApi, reportsApi } from '../lib/api/services';
 import type { AuditLog } from '../types/domain';
+import { pageOf } from './fixtures/sampleApi';
 import es from '../lib/i18n/locales/es.json';
 import en from '../lib/i18n/locales/en.json';
 
@@ -46,7 +47,7 @@ describe('C-08: audit log events', () => {
   });
 
   it('shows each event with its label, context and real IP', async () => {
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf(LOGS));
     renderPage();
     for (const log of LOGS) {
       const row = (await screen.findByText(`#${log.id}`)).closest('tr') as HTMLElement;
@@ -56,7 +57,7 @@ describe('C-08: audit log events', () => {
   });
 
   it('never invents an IP address for an entry without one', async () => {
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf(LOGS));
     renderPage();
     const row = (await screen.findByText('#3')).closest('tr') as HTMLElement;
     expect(within(row).queryByText('127.0.0.1')).not.toBeInTheDocument();
@@ -64,14 +65,14 @@ describe('C-08: audit log events', () => {
 
   it('without a search term every entry is listed, even one with no fields', async () => {
     const blank: AuditLog = { id: 9, user_id: null, table_name: null, record_id: null, action: null, ip: null, details: null, created_at: '2026-12-01T09:00:00Z' };
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue([...LOGS, blank]);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf([...LOGS, blank]));
     renderPage();
     expect(await screen.findByText('#9')).toBeInTheDocument();
   });
 
   it('search finds an entry by its request id (C-10)', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue([{ ...LOGS[0], request_id: 'corr-77' }, LOGS[1]]);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf([{ ...LOGS[0], request_id: 'corr-77' }, LOGS[1]]));
     renderPage();
     await screen.findByText('#2');
     await userEvent.type(screen.getByPlaceholderText(i18n.t('audit.searchPlaceholder')), 'corr-77');
@@ -80,7 +81,7 @@ describe('C-08: audit log events', () => {
   });
 
   it('shows the request id of an entry so a reference code can be matched (C-10)', async () => {
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue([{ ...LOGS[0], request_id: 'corr-88' }]);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf([{ ...LOGS[0], request_id: 'corr-88' }]));
     renderPage();
     const row = (await screen.findByText('#1')).closest('tr') as HTMLElement;
     expect(within(row).getByText('corr-88')).toBeInTheDocument();
@@ -88,7 +89,7 @@ describe('C-08: audit log events', () => {
 
   it('search also matches the translated label and the context', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf(LOGS));
     renderPage();
     await screen.findByText('#4');
     await userEvent.type(screen.getByPlaceholderText(i18n.t('audit.searchPlaceholder')), 'ASSIGNED');
@@ -113,14 +114,14 @@ describe('C-08: executive audit dashboard', () => {
   };
 
   it('shows the translated label of each event, not the raw code', async () => {
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue([LOGS[1]]);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf([LOGS[1]]));
     await renderDashboard();
     expect(await screen.findByText(i18n.t('audit.actions.PERMISSION_CHANGE'))).toBeInTheDocument();
     expect(screen.queryByText('PERMISSION_CHANGE')).not.toBeInTheDocument();
   });
 
   it('never invents audit entries when the log is empty', async () => {
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue([]);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf([]));
     await renderDashboard();
     expect(await screen.findByText(i18n.t('common.noData'))).toBeInTheDocument();
     expect(screen.queryByText(/OT #1 finalizada/)).not.toBeInTheDocument();
@@ -129,7 +130,7 @@ describe('C-08: executive audit dashboard', () => {
 
 describe('C-23: "Export log" really exports', () => {
   it('generates the audit package report and downloads it once, even on a double click', async () => {
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf(LOGS));
     const generate = vi.spyOn(reportsApi, 'generate').mockResolvedValue({ id: 31 } as never);
     let finish: () => void = () => {};
     const download = vi
@@ -149,7 +150,7 @@ describe('C-23: "Export log" really exports', () => {
 
   it('a failed export shows the error and enables the button again', async () => {
     const { ApiError } = await import('../lib/api/client');
-    vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);
+    vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf(LOGS));
     vi.spyOn(reportsApi, 'generate').mockRejectedValue(new ApiError(403, 'Forbidden'));
     renderPage();
     const button = await screen.findByRole('button', { name: i18n.t('audit.exportLog') });

@@ -58,7 +58,7 @@ def test_role_is_created_with_its_permissions_and_one_audit_entry() -> None:
         role_id = res.json()["id"]
         granted = client.get(f"/api/v1/roles/{role_id}/permissions", headers=owner).json()
         assert sorted(p["id"] for p in granted) == chosen
-        audit = client.get("/api/v1/audit", headers=owner, params={"limit": 500}).json()
+        audit = client.get("/api/v1/audit", headers=owner, params={"page[size]": 100}).json()["data"]
         entries = [e for e in audit if e["action"] == "PERMISSION_CHANGE" and e["record_id"] == role_id]
         assert len(entries) == 1
         assert all(str(pid) in entries[0]["details"] for pid in chosen)
@@ -70,7 +70,7 @@ def test_without_permission_ids_the_role_starts_empty_and_is_not_audited_as_a_ch
         res = client.post("/api/v1/roles", headers=owner, json={"name": "Empty", "code": "EMPTY"})
         assert res.status_code == 201, res.text
         assert client.get(f"/api/v1/roles/{res.json()['id']}/permissions", headers=owner).json() == []
-        audit = client.get("/api/v1/audit", headers=owner, params={"limit": 500}).json()
+        audit = client.get("/api/v1/audit", headers=owner, params={"page[size]": 100}).json()["data"]
         assert not [e for e in audit if e["action"] == "PERMISSION_CHANGE"]
 
 

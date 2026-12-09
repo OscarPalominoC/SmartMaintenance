@@ -56,9 +56,9 @@ def _me(client: TestClient, headers: dict[str, str]) -> int:
 
 
 def _entries(client: TestClient, owner: dict[str, str], action: str) -> list[dict[str, Any]]:
-    res = client.get("/api/v1/audit", headers=owner, params={"limit": 500})
+    res = client.get("/api/v1/audit", headers=owner, params={"page[size]": 100})
     assert res.status_code == 200, res.text
-    return [e for e in res.json() if e["action"] == action]
+    return [e for e in res.json()["data"] if e["action"] == action]
 
 
 def test_report_download_is_audited_once_with_actor_and_ip() -> None:

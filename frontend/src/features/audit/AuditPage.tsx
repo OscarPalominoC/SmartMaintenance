@@ -10,6 +10,9 @@ import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { formatDateTime } from '../../lib/utils/formatters';
 import { ShieldCheck, Download, Search } from 'lucide-react';
 import { useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+
+const AUDIT_PAGE_SIZE = 50;
 
 type BadgeVariant = 'success' | 'warning' | 'info' | 'danger';
 
@@ -45,18 +48,24 @@ export const AuditPage: React.FC = () => {
     }
   });
 
+  // The log grows without bound: it is paged on the server, newest first (C-24).
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+
   const loadLogs = useCallback(async () => {
     setIsLoading(true);
     setLoadError(false);
     try {
-      setLogs(await auditApi.getAll(100));
+      const result = await auditApi.getPage(page, AUDIT_PAGE_SIZE);
+      setLogs(result.data);
+      setPages(result.meta.pages);
     } catch (err) {
       setLoadError(true);
       showApiError(err);
     } finally {
       setIsLoading(false);
     }
-  }, [showApiError]);
+  }, [showApiError, page]);
 
   useEffect(() => {
     loadLogs();
@@ -160,6 +169,7 @@ export const AuditPage: React.FC = () => {
           </div>
         </div>
       )}
+      {!isLoading && !loadError && <Pagination page={page} pages={pages} onChange={setPage} />}
     </div>
   );
 };

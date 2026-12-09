@@ -67,6 +67,36 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# --- Pagination (C-24) ---
+
+
+class PageMeta(BaseModel):
+    """Position of a page in a listing."""
+
+    page: int
+    size: int
+    total: int
+    pages: int
+
+
+class PageLinks(BaseModel):
+    """Relative links between the pages of a listing (prev/next null at the ends)."""
+
+    self: str
+    first: str
+    last: str
+    prev: str | None
+    next: str | None
+
+
+class Page[ItemT](BaseModel):
+    """Envelope of a paginated listing: at most 100 items per response."""
+
+    data: list[ItemT]
+    meta: PageMeta
+    links: PageLinks
+
+
 def _reject_null(cls: type[BaseModel], value: object) -> object:
     if value is None:
         raise ValueError("must not be null: omit the field to leave it unchanged")

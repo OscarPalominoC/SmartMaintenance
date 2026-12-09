@@ -151,7 +151,7 @@ def test_approval_completes_with_signature_selfie_review_and_audit(reviewer: str
         assert "selfie_path" not in supervisor[0]
         reviews = client.get(f"/api/v1/work-orders/{order_id}/reviews", headers=t.owner).json()
         assert [(r["decision"], r["reviewer_id"]) for r in reviews] == [("APPROVED", t.ids[reviewer])]
-        audit = client.get("/api/v1/audit", headers=t.owner).json()
+        audit = client.get("/api/v1/audit", headers=t.owner).json()["data"]
         assert any(a["table_name"] == "ordenes_trabajo" and a["record_id"] == order_id
                    and "COMPLETED" in (a.get("details") or "") for a in audit)
         assert any(str(order_id) in n["message"] for n in _notifications(client, t.h["FIELD_TECHNICIAN"]))
@@ -324,7 +324,7 @@ def test_exceptional_closure_without_camera_is_for_owner_or_admin() -> None:
         assert res.status_code == 200, res.text
         assert res.json()["status"] == "COMPLETED"
         assert res.json()["exceptional_close"] is True
-        audit = client.get("/api/v1/audit", headers=t.owner).json()
+        audit = client.get("/api/v1/audit", headers=t.owner).json()["data"]
         assert any(a["action"] == "EXCEPTIONAL_CLOSE" and a["record_id"] == order_id for a in audit)
         sig = next(s for s in client.get(f"/api/v1/work-orders/{order_id}/signatures", headers=t.owner).json()
                    if s["type"] == "SUPERVISOR")

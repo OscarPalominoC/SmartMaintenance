@@ -501,7 +501,7 @@ def test_audit_logs_read_only() -> None:
 
         audit_res = client.get("/api/v1/audit", headers=headers)
         assert audit_res.status_code == 200
-        assert isinstance(audit_res.json(), list)
+        assert isinstance(audit_res.json()["data"], list)
 
 
 def test_decommissioned_equipment_rules() -> None:
@@ -597,7 +597,7 @@ def test_automatic_audit_event_logging() -> None:
 
         audit_res = client.get("/api/v1/audit", headers=headers)
         assert audit_res.status_code == 200
-        logs = audit_res.json()
+        logs = audit_res.json()["data"]
         assert len(logs) >= 2
         actions = {l["action"] for l in logs}
         assert "LOGIN" in actions or "INSERT" in actions

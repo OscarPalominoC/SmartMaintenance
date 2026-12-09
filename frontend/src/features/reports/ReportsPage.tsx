@@ -24,6 +24,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useRowGuard } from '../../lib/ui/useSubmitGuard';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../lib/ui/usePagination';
 
 export const ReportsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -36,6 +38,8 @@ export const ReportsPage: React.FC = () => {
   const [metricsError, setMetricsError] = useState(false);
   const [metricsLoaded, setMetricsLoaded] = useState(false);
   const [reports, setReports] = useState<ReportItem[]>([]);
+  // 25 reports per page (C-24).
+  const { page, pages, pageItems, setPage } = usePagination(reports);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -272,10 +276,10 @@ export const ReportsPage: React.FC = () => {
         <div className="bg-surface-container-lowest dark:bg-card-dark border border-border-light rounded-xl shadow-soft overflow-hidden">
           <div className="p-4 border-b border-border-light bg-surface-bright dark:bg-slate-900 font-semibold text-sm flex items-center justify-between">
             <span>{t('reports.recentReports')}</span>
-            <span className="text-xs text-secondary font-normal">{reports.length} reportes generados</span>
+            <span className="text-xs text-secondary font-normal">{t('reports.generatedCount', { count: reports.length })}</span>
           </div>
           <div className="divide-y divide-border-light">
-            {reports.map((r) => {
+            {pageItems.map((r) => {
               const fmt = r.format || (r.file_path.endsWith('.xlsx') ? 'XLSX' : r.file_path.endsWith('.csv') ? 'CSV' : 'PDF');
               return (
                 <div
@@ -324,6 +328,7 @@ export const ReportsPage: React.FC = () => {
               );
             })}
           </div>
+          <Pagination page={page} pages={pages} onChange={setPage} className="border-t border-border-light" />
         </div>
       )}
 

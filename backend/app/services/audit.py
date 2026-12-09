@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pagination import PageParams
 from app.core.problems import current_request_id
 from app.enums import AuditAction
 from app.models import AuditLog, User
@@ -93,15 +94,8 @@ class AuditService:
         )
         return await self.audit.add(entry)
 
-    async def list_audit_logs(self, company_id: int, limit: int = 100) -> Sequence[AuditLog]:
-        """
-        Read-only access to a company's audit logs.
-
-        Args:
-            company_id: Tenant of the requesting user.
-            limit: Maximum log records to return.
-
-        Returns:
-            Sequence of AuditLog records of that company.
-        """
-        return await self.audit.list_logs(company_id, limit)
+    async def page_audit_logs(
+        self, company_id: int, params: PageParams
+    ) -> tuple[Sequence[AuditLog], int]:
+        """One page of a company's audit log, newest first, and its total (C-24)."""
+        return await self.audit.page_logs(company_id, params.offset, params.size)

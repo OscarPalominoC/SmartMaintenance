@@ -114,7 +114,7 @@ def test_failed_render_leaves_no_orphan_report_row(monkeypatch: pytest.MonkeyPat
         headers = _owner_headers(client)
         failed = client.post("/api/v1/reports", json={"format": "PDF"}, headers=headers)
         assert failed.status_code == 500
-        assert client.get("/api/v1/reports", headers=headers).json() == []
+        assert client.get("/api/v1/reports", headers=headers).json()["data"] == []
 
 
 def test_empty_exports_dir_falls_back_to_default(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -256,7 +256,7 @@ def test_audit_endpoint_is_isolated_per_company() -> None:
         headers_b, _ = _register(client, "B")
         client.post("/api/v1/equipment", json={"name": "Equipo B", "code": "EQ-B"}, headers=headers_b)
 
-        logs_b = client.get("/api/v1/audit", headers=headers_b).json()
+        logs_b = client.get("/api/v1/audit", headers=headers_b).json()["data"]
         users_b = {u["id"] for u in client.get("/api/v1/users", headers=headers_b).json()}
     assert logs_b, "company B must see its own equipment INSERT"
     assert all(log["user_id"] in users_b for log in logs_b)
@@ -315,7 +315,7 @@ def test_report_row_is_invisible_until_its_file_exists(monkeypatch: pytest.Monke
     with TestClient(app) as client:
         headers = _owner_headers(client)
         assert client.post("/api/v1/reports", json={"format": "CSV"}, headers=headers).status_code == 201
-        assert len(client.get("/api/v1/reports", headers=headers).json()) == 1
+        assert len(client.get("/api/v1/reports", headers=headers).json()["data"]) == 1
     assert seen_rows == [0]
 
 
@@ -376,12 +376,12 @@ def test_failed_commit_removes_rendered_file(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_audit_limit_is_bounded() -> None:
-    """Code review C-02 (4th): an unbounded limit allowed huge single queries."""
+    """Code review C-02 (4th): an unbounded limit allowed huge single queries (page[size] since C-24)."""
     with TestClient(app) as client:
         headers = _owner_headers(client)
-        assert client.get("/api/v1/audit?limit=100000", headers=headers).status_code == 422
-        assert client.get("/api/v1/audit?limit=0", headers=headers).status_code == 422
-        assert client.get("/api/v1/audit?limit=50", headers=headers).status_code == 200
+        assert client.get("/api/v1/audit", params={"page[size]": 100000}, headers=headers).status_code == 422
+        assert client.get("/api/v1/audit", params={"page[size]": 0}, headers=headers).status_code == 422
+        assert client.get("/api/v1/audit", params={"page[size]": 50}, headers=headers).status_code == 200
 
 
 def test_valid_format_with_legacy_long_type_still_downloads() -> None:
@@ -427,7 +427,7 @@ def test_audit_entries_without_user_belong_to_no_tenant() -> None:
     with TestClient(app) as client:
         headers = _owner_headers(client)
         asyncio.run(add_system_entry())
-        logs = client.get("/api/v1/audit", headers=headers).json()
+        logs = client.get("/api/v1/audit", headers=headers).json()["data"]
     assert all(log["table_name"] != "system_job" for log in logs)
 
 
@@ -447,7 +447,7 @@ def test_cancelled_commit_never_deletes_the_file(monkeypatch: pytest.MonkeyPatch
         monkeypatch.setattr(ReportRepository, "save", cancelled_save)
         client.post("/api/v1/reports", json={"format": "CSV"}, headers=headers)
         monkeypatch.undo()
-        reports = client.get("/api/v1/reports", headers=headers).json()
+        reports = client.get("/api/v1/reports", headers=headers).json()["data"]
     new_files = set(exports_dir.iterdir()) - before
     assert len(reports) == 1
     assert len(new_files) == 1

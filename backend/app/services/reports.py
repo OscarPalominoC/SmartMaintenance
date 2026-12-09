@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.pagination import PageParams
 from app.enums import (
     AuditAction,
     CalendarStatus,
@@ -1048,12 +1049,16 @@ class ReportService:
             media_type=media_type,
         )
 
-    async def list_reports(self, actor: User) -> Sequence[Report]:
-        reports = await self.reports.list_by_company(actor.company_id)
-        if await RoleRepository(self.session).can_view_audit(actor):
-            return reports
-        # AUDIT_PACKAGE reports contain the audit trail: owner/ADMIN only (same rule as GET /audit).
-        return [r for r in reports if r.type != AUDIT_PACKAGE]
+    async def page_reports(self, actor: User, params: PageParams) -> tuple[Sequence[Report], int]:
+        """
+        One page of the tenant's reports, newest first, and their total (C-24).
+
+        AUDIT_PACKAGE reports are filtered in the query (not after it), so a role that
+        cannot see them gets full pages and a total that does not count them.
+        """
+        hide_audit = not await RoleRepository(self.session).can_view_audit(actor)
+        conditions = [Report.type != AUDIT_PACKAGE] if hide_audit else []
+        return await self.reports.page_by_company(actor.company_id, params.offset, params.size, *conditions)
 
     async def get_dashboard_stats(self, actor: User) -> DashboardStats:
         all_equipment = await self.equipment.list_by_company(actor.company_id)

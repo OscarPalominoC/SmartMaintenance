@@ -65,10 +65,33 @@ import {
   ReportGenerateRequest,
   ReportPreviewData,
   AuditLog,
+  Paginated,
   AuthTokens,
   UserPreferencesPayload,
   GlobalSearchResult,
 } from '../../types/domain';
+
+
+// --- PAGINATION (C-24) ---
+/** Largest page the API serves. */
+export const MAX_PAGE_SIZE = 100;
+/** getAll() stops here: at most MAX_PAGES x MAX_PAGE_SIZE items for a select or a dashboard. */
+export const MAX_PAGES = 50;
+
+function getPageOf<T>(endpoint: string, page = 1, size = 50): Promise<Paginated<T>> {
+  return apiClient<Paginated<T>>(endpoint, { params: { 'page[number]': page, 'page[size]': size } });
+}
+
+/** Every page of a listing, in order, with the largest page size (bounded by MAX_PAGES). */
+async function getAllPagesOf<T>(endpoint: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const result = await getPageOf<T>(endpoint, page, MAX_PAGE_SIZE);
+    items.push(...result.data);
+    if (page >= result.meta.pages || result.data.length === 0) break;
+  }
+  return items;
+}
 
 // --- AUTH API ---
 export const authApi = {
@@ -176,7 +199,10 @@ export const categoriesApi = {
 
 // --- EQUIPMENT API ---
 export const equipmentApi = {
-  getAll: () => apiClient<Equipment[]>('/equipment'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<Equipment>('/equipment', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<Equipment>('/equipment'),
   getById: (id: number) => apiClient<Equipment>(`/equipment/${id}`),
   create: (data: EquipmentCreatePayload) =>
     apiClient<Equipment>('/equipment', { method: 'POST', body: JSON.stringify(data) }),
@@ -220,7 +246,10 @@ export const maintenanceApi = {
 
 // --- WORK ORDERS API ---
 export const workOrdersApi = {
-  getAll: () => apiClient<WorkOrder[]>('/work-orders'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<WorkOrder>('/work-orders', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<WorkOrder>('/work-orders'),
   getById: (id: number) => apiClient<WorkOrder>(`/work-orders/${id}`),
   create: (data: WorkOrderCreatePayload) =>
     apiClient<WorkOrder>('/work-orders', { method: 'POST', body: JSON.stringify(data) }),
@@ -290,7 +319,10 @@ export const workOrdersApi = {
 
 // --- INCIDENTS API ---
 export const incidentsApi = {
-  getAll: () => apiClient<Incident[]>('/incidents'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<Incident>('/incidents', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<Incident>('/incidents'),
   getById: (id: number) => apiClient<Incident>(`/incidents/${id}`),
   create: (data: IncidentCreatePayload) =>
     apiClient<Incident>('/incidents', { method: 'POST', body: JSON.stringify(data) }),
@@ -307,7 +339,10 @@ export const incidentsApi = {
 // --- REPORTS & DASHBOARD API ---
 export const reportsApi = {
   getDashboardMetrics: () => apiClient<DashboardMetrics>('/reports/dashboard'),
-  getAll: () => apiClient<ReportItem[]>('/reports'),
+  /** One page (C-24). */
+  getPage: (page = 1, size = 50) => getPageOf<ReportItem>('/reports', page, size),
+  /** Every page joined (selects, dashboards), bounded by MAX_PAGES. */
+  getAll: () => getAllPagesOf<ReportItem>('/reports'),
   preview: (data: ReportGenerateRequest) =>
     apiClient<ReportPreviewData>('/reports/preview', { method: 'POST', body: JSON.stringify(data) }),
   generate: (data: ReportGenerateRequest) =>
@@ -338,7 +373,8 @@ export const alertsApi = {
 
 // --- AUDIT API ---
 export const auditApi = {
-  getAll: (limit: number = 100) => apiClient<AuditLog[]>(`/audit?limit=${limit}`),
+  /** One page of the audit log, newest first (C-24): it grows without bound, so never all of it. */
+  getPage: (page = 1, size = 50) => getPageOf<AuditLog>('/audit', page, size),
 };
 
 // --- NOTIFICATIONS API ---

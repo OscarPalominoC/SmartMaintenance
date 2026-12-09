@@ -61,6 +61,8 @@ describe('pages', () => {
   // Same rule as validar_frontend_react.py (I18N-TXT-004): literal text between JSX tags.
   // `(?<!=)` skips TypeScript arrows such as `=> Promise<void>`.
   const LITERAL = /(?<!=)>\s*[A-Za-zÁÉÍÓÚÑáéíóúñ¿¡][A-Za-zÁÉÍÓÚÑáéíóúñ0-9 ,.:;¿?¡!'()-]{3,}\s*</i;
+  // A value followed by words inside one element: `>{reports.length} reportes generados<` (C-24).
+  const EXPRESSION_THEN_LITERAL = />\{[^{}]+\}\s+[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}[^<{}]*</;
   const sources = import.meta.glob(['../features/**/*.tsx', '../components/**/*.tsx', '../app/**/*.tsx'], {
     query: '?raw',
     import: 'default',
@@ -73,7 +75,7 @@ describe('pages', () => {
         .split('\n')
         .map((line, index) => ({ line: line.trim(), index }))
         .filter(({ line }) => !line.startsWith('//') && !line.startsWith('*') && !line.startsWith('/*'))
-        .filter(({ line }) => LITERAL.test(line))
+        .filter(({ line }) => LITERAL.test(line) || EXPRESSION_THEN_LITERAL.test(line))
         .map(({ line, index }) => `${file.replace('../', '')}:${index + 1}  ${line}`),
     );
     expect(offenders).toEqual([]);
@@ -82,12 +84,14 @@ describe('pages', () => {
   // A JSX line that is only words ("Cancelar", "Nuevo Colaborador"), not an import or a key.
   const TEXT_LINE = /^[A-ZÁÉÍÓÚÑ¿¡][\wÁÉÍÓÚÑáéíóúñ ,.:¿?¡!()/%-]*$/;
   // Words followed by an expression ("Directorio de Usuarios ({users.length})"), C-23.
+  // An expression followed by words ("{reports.length} reportes generados"), C-24.
+  const EXPRESSION_THEN_TEXT = /^\{[^{}]+\} [a-záéíóúñ]{3,}(?: [a-záéíóúñ]+)*$/;
   const TEXT_WITH_EXPRESSION = /^[A-ZÁÉÍÓÚÑ¿¡][a-záéíóúñ]+(?: [\wÁÉÍÓÚÑáéíóúñ]+)+:? \(?\{/;
   it('have no loose text lines inside JSX', () => {
     const offenders = Object.entries(sources).flatMap(([file, source]) => {
       const lines = source.split('\n').map((l) => l.trim());
       return lines.flatMap((line, index) => {
-        if (!(TEXT_LINE.test(line) || TEXT_WITH_EXPRESSION.test(line)) || line.endsWith(',')) return [];
+        if (!(TEXT_LINE.test(line) || TEXT_WITH_EXPRESSION.test(line) || EXPRESSION_THEN_TEXT.test(line)) || line.endsWith(',')) return [];
         const next = lines.slice(index + 1).find((l) => l) ?? '';
         if (next.startsWith('} from')) return []; // last name of an import list
         return [`${file.replace('../', '')}:${index + 1}  ${line}`];
@@ -134,7 +138,8 @@ describe('every key used in the code exists', () => {
     const missing = Object.entries(all).flatMap(([file, source]) =>
       [...source.matchAll(/\bt\(\s*'([\w.]+)'/g)]
         .map((m) => m[1])
-        .filter((key) => key.includes('.') && !(key in ES) && !(`${key}.0` in ES)) // `.0`: a list (returnObjects)
+        // `.0`: a list (returnObjects); `_other`: a plural (i18next picks _one/_other by count).
+        .filter((key) => key.includes('.') && !(key in ES) && !(`${key}.0` in ES) && !(`${key}_other` in ES))
         .map((key) => `${file}: ${key}`),
     );
     expect([...new Set(missing)]).toEqual([]);

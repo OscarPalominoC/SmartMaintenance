@@ -515,7 +515,9 @@
       "workOrders": "WOs",
       "backToEdit": "Back to editing",
       "confirmGenerate": "Confirm and generate {{format}}"
-    }
+    },
+    "generatedCount_one": "{{count}} report generated",
+    "generatedCount_other": "{{count}} reports generated"
   },
   "calendar": {
     "title": "Maintenance Calendar",
@@ -958,6 +960,12 @@
       "body": "This form has unsaved changes. They will be lost if you close it.",
       "keep": "Keep editing",
       "discard": "Discard"
+    },
+    "pagination": {
+      "label": "Pagination",
+      "status": "Page {{page}} of {{pages}}",
+      "previous": "Previous page",
+      "next": "Next page"
     }
   },
   "roles": {

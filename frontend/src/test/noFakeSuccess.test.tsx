@@ -18,7 +18,7 @@ import { IncidentsPage } from '../features/incidents/IncidentsPage';
 import { ApiError } from '../lib/api/client';
 import { equipmentApi, incidentsApi, usersApi, workOrdersApi } from '../lib/api/services';
 import { mockOwnerSession } from './fixtures/authSession';
-import { mockSampleApi, SAMPLE_EQUIPMENT, SAMPLE_WORK_ORDERS } from './fixtures/sampleApi';
+import { mockSampleApi, pageOf, SAMPLE_EQUIPMENT, SAMPLE_WORK_ORDERS } from './fixtures/sampleApi';
 
 const renderPage = (page: React.ReactNode) =>
   render(
@@ -220,7 +220,7 @@ describe('Remaining pages never invent data', () => {
   it('Audit failure shows an error state, not invented logs', async () => {
     const { AuditPage } = await import('../features/audit/AuditPage');
     const services = await import('../lib/api/services');
-    vi.mocked(services.auditApi.getAll).mockRejectedValue(new ApiError(403, 'Forbidden'));
+    vi.mocked(services.auditApi.getPage).mockRejectedValue(new ApiError(403, 'Forbidden'));
     renderPage(<AuditPage />);
     expect(await screen.findByText(i18n.t('common.errors.loadFailed'))).toBeInTheDocument();
     expect(screen.queryByText('192.168.1.100')).not.toBeInTheDocument();
@@ -315,10 +315,10 @@ describe('C-05 code review follow-ups', () => {
   it('Audit error state offers retry', async () => {
     const { AuditPage } = await import('../features/audit/AuditPage');
     const services = await import('../lib/api/services');
-    vi.mocked(services.auditApi.getAll).mockRejectedValueOnce(new ApiError(500, 'boom')).mockResolvedValueOnce([]);
+    vi.mocked(services.auditApi.getPage).mockRejectedValueOnce(new ApiError(500, 'boom')).mockResolvedValueOnce(pageOf([]));
     renderPage(<AuditPage />);
     await userEvent.click(await screen.findByRole('button', { name: i18n.t('common.errors.retry') }));
-    await waitFor(() => expect(services.auditApi.getAll).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(services.auditApi.getPage).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(i18n.t('common.errors.loadFailed'))).not.toBeInTheDocument());
   });
 

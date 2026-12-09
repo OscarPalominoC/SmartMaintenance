@@ -22,6 +22,8 @@ import {
   workOrdersApi,
 } from '../../lib/api/services';
 import type {
+  PageMeta,
+  Paginated,
   Category,
   Incident,
   Equipment,
@@ -32,6 +34,19 @@ import type {
   WorkOrderActivity,
   WorkOrderEvidence,
 } from '../../types/domain';
+
+/** A one-page envelope (C-24) for mocking getPage(). */
+export function pageOf<T>(data: T[], meta: Partial<PageMeta> = {}): Paginated<T> {
+  const size = meta.size ?? 50;
+  const total = meta.total ?? data.length;
+  const pages = meta.pages ?? Math.max(1, Math.ceil(total / size));
+  const page = meta.page ?? 1;
+  return {
+    data,
+    meta: { page, size, total, pages },
+    links: { self: '', first: '', last: '', prev: page > 1 ? 'prev' : null, next: page < pages ? 'next' : null },
+  };
+}
 
 export const SAMPLE_EQUIPMENT: Equipment[] = [
   { id: 1, company_id: 1, category_id: 1, code: 'MAC-001', name: 'Haas VF-2SS', brand: 'Haas Automation', model: 'VF-2SS', serial_number: 'HAAS-9982', location: 'Taller de Mecanizado', status: 'ACTIVE', criticality: 'HIGH', created_at: '', acquisition_date: '2023-05-12' },
@@ -154,7 +169,7 @@ export function mockSampleApi(): void {
     };
   });
   vi.spyOn(alertsApi, 'getAll').mockResolvedValue([]);
-  vi.spyOn(auditApi, 'getAll').mockResolvedValue([]);
+  vi.spyOn(auditApi, 'getPage').mockResolvedValue(pageOf([]));
   vi.spyOn(notificationsApi, 'getAll').mockResolvedValue([]);
   vi.spyOn(reportsApi, 'getAll').mockResolvedValue([]);
   vi.spyOn(reportsApi, 'getDashboardMetrics').mockResolvedValue({

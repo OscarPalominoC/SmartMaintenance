@@ -1,12 +1,12 @@
 """Reports and executive dashboard KPI routes."""
 
-from collections.abc import Sequence
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import FileResponse
 
 from app.core.dependencies import ClientIP, CurrentUser, SessionDep, require_permission
-from app.schemas import DashboardStats, ReportCreate, ReportPreviewResponse, ReportRead
+from app.core.pagination import PageDep, build_page
+from app.schemas import DashboardStats, Page, ReportCreate, ReportPreviewResponse, ReportRead
 from app.services.reports import ReportService
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
@@ -54,21 +54,26 @@ async def generate_report(
     return await ReportService(session).generate_report(payload, actor)
 
 
-@router.get("", response_model=list[ReportRead], dependencies=[Depends(require_permission("REPORTS", "read"))])
+@router.get("", response_model=Page[ReportRead], dependencies=[Depends(require_permission("REPORTS", "read"))])
 async def list_reports(
-    actor: CurrentUser, session: SessionDep
-) -> Sequence[ReportRead]:
+    actor: CurrentUser, session: SessionDep, request: Request, page: PageDep
+) -> Page[ReportRead]:
     """
-    List generated reports for tenant.
+    One page of the tenant's reports, newest first (C-24).
+
+    Query: page[number] (from 1) and page[size] (1-100, default 50).
 
     Args:
         actor: Authenticated actor.
         session: Database session.
+        request: Current request (for the page links).
+        page: Requested page.
 
     Returns:
-        List of ReportRead schemas.
+        Envelope with data, meta and links.
     """
-    return await ReportService(session).list_reports(actor)
+    items, total = await ReportService(session).page_reports(actor, page)
+    return build_page(request, page, items, total, ReportRead)
 
 
 @router.get("/dashboard", response_model=DashboardStats, dependencies=[Depends(require_permission("REPORTS", "read"))])

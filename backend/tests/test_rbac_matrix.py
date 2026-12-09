@@ -250,7 +250,7 @@ def test_audit_package_is_hidden_from_non_admin_report_readers(tenant: dict[str,
         created = client.post("/api/v1/reports", headers=tenant["ADMIN"], json={"type": "AUDIT_PACKAGE", "format": "CSV"})
         assert created.status_code == 201, created.text
         rid = created.json()["id"]
-        listed = [r["id"] for r in client.get("/api/v1/reports", headers=tenant["EXTERNAL_CLIENT"]).json()]
+        listed = [r["id"] for r in client.get("/api/v1/reports", headers=tenant["EXTERNAL_CLIENT"]).json()["data"]]
         assert rid not in listed
         assert client.get(f"/api/v1/reports/{rid}/download", headers=tenant["EXTERNAL_CLIENT"]).status_code == 404
         assert client.get(f"/api/v1/reports/{rid}/download", headers=tenant["ADMIN"]).status_code == 200

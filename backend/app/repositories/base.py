@@ -1,9 +1,9 @@
 """Common asynchronous repository primitives."""
 
 from collections.abc import Sequence
-from typing import TypeVar
+from typing import Any, TypeVar
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 T = TypeVar("T")
@@ -34,6 +34,35 @@ class Repository[T]:
             Mapped entity instance or None if not found.
         """
         return await self.session.get(self.model, record_id)
+
+    async def page_by_company(
+        self,
+        company_id: int,
+        offset: int,
+        limit: int,
+        *conditions: ColumnElement[bool],
+    ) -> tuple[Sequence[T], int]:
+        """
+        One page of a tenant's records, newest first (id descending), and the total (C-24).
+
+        Args:
+            company_id: Tenant company ID.
+            offset: Rows to skip.
+            limit: Maximum rows to return.
+            conditions: Extra filters applied to both the page and the total.
+
+        Returns:
+            The page of entities and the number of matching records.
+        """
+        model: Any = self.model
+        where = [model.company_id == company_id, *conditions]
+        total = await self.session.scalar(select(func.count()).select_from(model).where(*where))
+        items = (
+            await self.session.scalars(
+                select(model).where(*where).order_by(model.id.desc()).offset(offset).limit(limit)
+            )
+        ).all()
+        return items, int(total or 0)
 
     async def list_by_company(self, company_id: int) -> Sequence[T]:
         """
