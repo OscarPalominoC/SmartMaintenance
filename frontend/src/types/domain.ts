@@ -231,6 +231,19 @@ export interface Incident {
   description?: string;
   photo?: string;
   reported_at: string;
+  /** Work order the incident became (C-29); set once, when it is converted. */
+  work_order_id?: number | null;
+}
+
+/** POST /incidents/{id}/convert (C-29): the closed incident and its new work order. */
+export interface IncidentConversion {
+  incident: Incident;
+  work_order: WorkOrder;
+}
+
+export interface IncidentConvertPayload {
+  technician_id?: number | null;
+  maintenance_type_id?: number | null;
 }
 
 /** One entry of an equipment timeline (C-12). */

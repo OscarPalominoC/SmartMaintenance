@@ -76,14 +76,14 @@ describe('C-09: payload contract', () => {
     expect(keysOf(update.mock.calls[0][1]).every((k) => WORK_ORDER_UPDATE.includes(k))).toBe(true);
   });
 
-  it('converting an incident never sends a status for the new work order', async () => {
+  it('converting an incident sends no work order fields: the server builds it (C-29)', async () => {
     const { IncidentsPage } = await import('../features/incidents/IncidentsPage');
     const services = await import('../lib/api/services');
-    const create = vi.spyOn(services.workOrdersApi, 'create').mockResolvedValue({ id: 77 } as never);
+    const create = vi.spyOn(services.workOrdersApi, 'create');
     renderPage(<IncidentsPage />);
     await userEvent.click(await screen.findByTestId('convert-to-wo-btn-4'));
-    await waitFor(() => expect(create).toHaveBeenCalled());
-    expect(keysOf(create.mock.calls[0][0]).every((k) => WORK_ORDER_CREATE.includes(k))).toBe(true);
+    await waitFor(() => expect(services.incidentsApi.convert).toHaveBeenCalledWith(4));
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('saving the company with no email sends null, not an empty string (EmailStr would 422)', async () => {

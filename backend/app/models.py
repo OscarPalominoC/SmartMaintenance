@@ -467,6 +467,10 @@ class Incident(Base):
     reported_at: Mapped[datetime] = mapped_column(
         "fecha_reporte", DateTime(timezone=True), server_default=func.now()
     )
+    # C-29: the work order it became; set once, in the same transaction that closes it.
+    work_order_id: Mapped[int | None] = mapped_column(
+        "orden_trabajo_id", ForeignKey("ordenes_trabajo.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Report(Base):

@@ -1978,6 +1978,20 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 }
 ```
 
+### `POST /api/v1/incidents/{incident_id}/convert`
+- **Descripción (C-29):** crea la orden de trabajo de un incidente y cierra el incidente en **una sola transacción**, con la fila del incidente bloqueada (`with_for_update`). Así nunca salen dos OT del mismo incidente.
+- **Permisos:** `WORK_ORDERS:write` **y** `INCIDENTS:write` (un `OPERATOR` o un `EXTERNAL_CLIENT` → 403).
+- **Body (JSON, opcional):** `technician_id` y `maintenance_type_id`, ambos opcionales. Cualquier otro campo → 422.
+- **Regla:**
+  - La OT toma el equipo del incidente y la prioridad de su urgencia, con la descripción `[Incidente #N] …`.
+  - Queda `ASSIGNED` si hay técnico y `OPEN` si no. Las validaciones son las de `POST /work-orders`: por ejemplo, un técnico no asignable → 400, y en ese caso no se crea nada ni se cierra el incidente.
+  - El incidente pasa a `CLOSED` con `work_order_id`.
+- **Errores:**
+  - `409` si el incidente ya tiene OT: `detail` nombra la OT (`#N`) y `Location` apunta a `/api/v1/work-orders/N`.
+  - `409` si el incidente ya estaba cerrado sin OT.
+  - `404` si es de otra empresa o no existe.
+- **Salida:** `201 Created` con `{"incident": IncidentRead, "work_order": WorkOrderRead}`. `IncidentRead` incluye `work_order_id` (nulo hasta la conversión).
+
 ---
 
 ## 12. Reportes y Dashboard Ejecutivo (`/api/v1/reports`)

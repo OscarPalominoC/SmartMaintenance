@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { incidentsApi, equipmentApi, workOrdersApi } from '../../lib/api/services';
+import { Link } from 'react-router-dom';
+import { incidentsApi, equipmentApi } from '../../lib/api/services';
+import { usePermissions } from '../../lib/auth/usePermissions';
 import { Incident, Equipment, Urgency } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardContent } from '../../components/ui/Card';
@@ -30,9 +32,10 @@ export const IncidentsPage: React.FC = () => {
     photo: '',
   });
 
-  const { success, error: toastError } = useToast();
-  // Incidents already converted in this session (prevents duplicate work orders).
-  const [convertedIds, setConvertedIds] = useState<Set<number>>(new Set());
+  const { success } = useToast();
+  const { canWrite } = usePermissions();
+  // The server checks WORK_ORDERS:write and INCIDENTS:write; the UI only hides the action.
+  const canConvert = canWrite('WORK_ORDERS') && canWrite('INCIDENTS');
   const convertingRef = useRef<Set<number>>(new Set());
   const [convertingIds, setConvertingIds] = useState<Set<number>>(new Set());
 
@@ -84,32 +87,22 @@ export const IncidentsPage: React.FC = () => {
   };
 
   const handleConvertToWorkOrder = async (inc: Incident) => {
-    // Guard set synchronously: a double click must not send a second create.
-    if (convertedIds.has(inc.id) || convertingRef.current.has(inc.id)) return;
+    // Guard set synchronously: a double click must not send a second request.
+    if (inc.work_order_id || convertingRef.current.has(inc.id)) return;
     convertingRef.current.add(inc.id);
     setConvertingIds((prev) => new Set(prev).add(inc.id));
-    let createdWoId: number | null = null;
     try {
-      const wo = await workOrdersApi.create({
-        equipment_id: inc.equipment_id,
-        // Urgency values (LOW/MEDIUM/HIGH) are a subset of the priorities.
-        priority: inc.urgency,
-        description: `[Incidente #${inc.id}] ${inc.description}`,
-        // No status: a new work order always starts OPEN (C-09: unknown fields are a 422).
-        notes: `Generado automáticamente desde Incidente #${inc.id}`,
-      });
-      createdWoId = wo.id;
-      setConvertedIds((prev) => new Set(prev).add(inc.id));
-      const closed = await incidentsApi.update(inc.id, { status: 'CLOSED' });
-      setIncidents((prev) => prev.map((i) => (i.id === inc.id ? closed : i)));
-      success(t('incidents.toast.converted', { id: inc.id }), t('common.success'));
+      // C-29: one request creates the order and closes the incident, or does neither.
+      const { incident, work_order } = await incidentsApi.convert(inc.id);
+      setIncidents((prev) => prev.map((i) => (i.id === inc.id ? incident : i)));
+      success(t('incidents.toast.converted', { id: inc.id, wo: work_order.id }), t('common.success'));
     } catch (err) {
-      if (createdWoId !== null) {
-        // Not atomic yet (two requests): say clearly that the work order exists so the
-        // user does not convert again and duplicate it.
-        toastError(t('incidents.toast.convertedNotClosed', { wo: createdWoId, id: inc.id }), t('common.error'));
-      } else {
-        showApiError(err);
+      showApiError(err);
+      // A 409 means another session converted it: show the order it already has.
+      try {
+        setIncidents(await incidentsApi.getAll());
+      } catch {
+        // keep the current list; the error above was already shown
       }
     } finally {
       convertingRef.current.delete(inc.id);
@@ -184,19 +177,30 @@ export const IncidentsPage: React.FC = () => {
 
                   <div className="flex items-center justify-between pt-3 border-t border-border-light text-[11px] text-secondary">
                     <span>{formatDate(inc.reported_at)}</span>
+                    {inc.work_order_id ? (
+                      <Link
+                        to={`/work-orders?id=${inc.work_order_id}`}
+                        data-testid={`incident-wo-link-${inc.id}`}
+                        className="font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                      >
+                        {t('incidents.workOrderLink', { id: inc.work_order_id })}
+                      </Link>
+                    ) : null}
                     {inc.status === 'OPEN' && (
                       <div className="flex items-center gap-2">
+                        {canConvert && (
                         <Button
                           variant="primary"
                           size="sm"
                           data-testid={`convert-to-wo-btn-${inc.id}`}
                           onClick={() => handleConvertToWorkOrder(inc)}
-                          disabled={convertedIds.has(inc.id) || convertingIds.has(inc.id)}
+                          disabled={Boolean(inc.work_order_id) || convertingIds.has(inc.id)}
                           className="text-xs py-1 h-auto flex items-center gap-1"
                         >
                           <Wrench className="w-3.5 h-3.5" />
-                          Crear OT
+                          {t('incidents.convertAction')}
                         </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"

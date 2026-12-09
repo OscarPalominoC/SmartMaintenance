@@ -146,6 +146,13 @@ export function mockSampleApi(): void {
   vi.spyOn(incidentsApi, 'getAll').mockResolvedValue(SAMPLE_INCIDENTS);
   vi.spyOn(incidentsApi, 'create').mockImplementation(async (p) => echo(p) as unknown as Incident);
   vi.spyOn(incidentsApi, 'update').mockImplementation(async (id, p) => ({ ...SAMPLE_INCIDENTS.find((i) => i.id === id), ...p, id }) as Incident);
+  vi.spyOn(incidentsApi, 'convert').mockImplementation(async (id) => {
+    const orderId = nextId++;
+    return {
+      incident: { ...SAMPLE_INCIDENTS.find((i) => i.id === id), id, status: 'CLOSED', work_order_id: orderId } as Incident,
+      work_order: { ...SAMPLE_WORK_ORDERS[0], id: orderId } as WorkOrder,
+    };
+  });
   vi.spyOn(alertsApi, 'getAll').mockResolvedValue([]);
   vi.spyOn(auditApi, 'getAll').mockResolvedValue([]);
   vi.spyOn(notificationsApi, 'getAll').mockResolvedValue([]);

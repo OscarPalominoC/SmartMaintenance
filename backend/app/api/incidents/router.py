@@ -1,11 +1,19 @@
 """Equipment incidents routes."""
 
 from collections.abc import Sequence
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Body, Depends, status
 
 from app.core.dependencies import CurrentUser, SessionDep, require_permission
-from app.schemas import IncidentCreate, IncidentRead, IncidentUpdate
+from app.schemas import (
+    IncidentConversionRead,
+    IncidentConvertRequest,
+    IncidentCreate,
+    IncidentRead,
+    IncidentUpdate,
+    WorkOrderRead,
+)
 from app.services.incidents import IncidentService
 
 router = APIRouter(prefix="/incidents", tags=["Incidents"])
@@ -84,3 +92,29 @@ async def update_incident(
         Updated IncidentRead schema.
     """
     return await IncidentService(session).update(incident_id, payload, actor)
+
+
+@router.post(
+    "/{incident_id}/convert",
+    response_model=IncidentConversionRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(require_permission("WORK_ORDERS", "write")),
+        Depends(require_permission("INCIDENTS", "write")),
+    ],
+)
+async def convert_incident(
+    incident_id: int,
+    actor: CurrentUser,
+    session: SessionDep,
+    payload: Annotated[IncidentConvertRequest | None, Body()] = None,
+) -> IncidentConversionRead:
+    """
+    Create the work order for an incident and close the incident in one transaction
+    (C-29). A second attempt is 409 with the existing order in `detail` and `Location`.
+    """
+    result = await IncidentService(session).convert(incident_id, payload, actor)
+    return IncidentConversionRead(
+        incident=IncidentRead.model_validate(result.incident),
+        work_order=WorkOrderRead.model_validate(result.work_order),
+    )

@@ -1,15 +1,24 @@
 """Equipment incidents service use cases."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import IncidentStatus
-from app.models import Incident, User
+from app.enums import IncidentStatus, Priority
+from app.models import Incident, User, WorkOrder
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.incidents import IncidentRepository
-from app.schemas import IncidentCreate, IncidentUpdate
+from app.schemas import IncidentConvertRequest, IncidentCreate, IncidentUpdate, WorkOrderCreate
+
+
+@dataclass(frozen=True)
+class Conversion:
+    """The closed incident and the work order it became (C-29)."""
+
+    incident: Incident
+    work_order: WorkOrder
 
 
 class IncidentService:
@@ -107,3 +116,54 @@ class IncidentService:
             setattr(inc, field, value)
         await self.incidents.save()
         return await self.incidents.refresh(inc)
+
+    async def convert(
+        self, incident_id: int, payload: IncidentConvertRequest | None, actor: User
+    ) -> Conversion:
+        """
+        Turn an incident into a work order and close it, in one transaction (C-29). The
+        incident row is locked, so two attempts cannot both create an order: the second
+        one gets 409 naming the existing order.
+        """
+        from app.services.work_orders import WorkOrderService
+
+        await self.get(incident_id, actor)  # 404 for another company's incident
+        incident = await self.incidents.lock(incident_id)
+        if incident is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found")
+        if incident.work_order_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"The incident was already converted into work order #{incident.work_order_id}",
+                headers={"Location": f"/api/v1/work-orders/{incident.work_order_id}"},
+            )
+        if incident.status == IncidentStatus.CLOSED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="A closed incident is not converted"
+            )
+        details = payload or IncidentConvertRequest()
+        orders = WorkOrderService(self.session)
+        order = await orders.prepare(
+            WorkOrderCreate(
+                equipment_id=incident.equipment_id,
+                technician_id=details.technician_id,
+                maintenance_type_id=details.maintenance_type_id,
+                # Urgency values (LOW/MEDIUM/HIGH) are a subset of the priorities.
+                priority=Priority(incident.urgency.value),
+                description=f"[Incidente #{incident.id}] {incident.description or ''}".strip(),
+                notes=f"Generada desde el incidente #{incident.id}",
+            ),
+            actor,
+        )
+        try:
+            self.session.add(order)
+            await self.session.flush()
+            incident.work_order_id = order.id
+            incident.status = IncidentStatus.CLOSED
+            await self.session.commit()
+        except BaseException:
+            await self.session.rollback()
+            raise
+        await self.session.refresh(order)
+        await self.session.refresh(incident)
+        return Conversion(incident, order)

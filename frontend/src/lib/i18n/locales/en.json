@@ -353,10 +353,11 @@
     "toast": {
       "created": "Incident reported.",
       "resolved": "Incident marked as resolved.",
-      "converted": "Work order created for incident #{{id}}.",
-      "convertedNotClosed": "Work order #{{wo}} was created, but incident #{{id}} could not be closed. Do not convert it again; close it once the server responds."
+      "converted": "Work order #{{wo}} created and incident #{{id}} closed."
     },
-    "selectEquipment": "Select the equipment..."
+    "selectEquipment": "Select the equipment...",
+    "convertAction": "Create WO",
+    "workOrderLink": "WO #{{id}}"
   },
   "personnel": {
     "title": "Personnel & Roles",

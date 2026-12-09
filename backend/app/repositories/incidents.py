@@ -22,6 +22,15 @@ class IncidentRepository(Repository[Incident]):
         """
         super().__init__(session, Incident)
 
+    async def lock(self, incident_id: int) -> Incident | None:
+        """Re-read an incident holding its row lock until the transaction ends (PostgreSQL)."""
+        return await self.session.scalar(
+            select(Incident)
+            .where(Incident.id == incident_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
     async def list_for_equipment(
         self,
         company_id: int,

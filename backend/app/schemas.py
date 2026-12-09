@@ -711,6 +711,21 @@ class IncidentRead(ORMModel):
     description: str | None
     photo: str | None
     reported_at: datetime
+    work_order_id: int | None = None
+
+
+class IncidentConvertRequest(StrictModel):
+    """Optional details of the work order an incident becomes (C-29)."""
+
+    technician_id: int | None = None
+    maintenance_type_id: int | None = None
+
+
+class IncidentConversionRead(BaseModel):
+    """The closed incident and the work order created from it (C-29)."""
+
+    incident: IncidentRead
+    work_order: WorkOrderRead
 
 
 class EquipmentHistoryEvent(BaseModel):

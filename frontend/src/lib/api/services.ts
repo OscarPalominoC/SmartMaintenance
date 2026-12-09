@@ -52,6 +52,8 @@ import {
   WorkOrderReview,
   WorkOrderSignature,
   Incident,
+  IncidentConversion,
+  IncidentConvertPayload,
   User,
   Role,
   Permission,
@@ -294,6 +296,12 @@ export const incidentsApi = {
     apiClient<Incident>('/incidents', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: number, data: IncidentUpdatePayload) =>
     apiClient<Incident>(`/incidents/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  /** C-29: creates the work order and closes the incident in one transaction. */
+  convert: (id: number, data?: IncidentConvertPayload) =>
+    apiClient<IncidentConversion>(`/incidents/${id}/convert`, {
+      method: 'POST',
+      ...(data ? { body: JSON.stringify(data) } : {}),
+    }),
 };
 
 // --- REPORTS & DASHBOARD API ---

@@ -284,17 +284,14 @@ describe('C-05 code review follow-ups', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('a work order created from an incident is not duplicated when closing the incident fails', async () => {
-    const services = await import('../lib/api/services');
-    const createWo = vi.spyOn(services.workOrdersApi, 'create').mockResolvedValue({ id: 77 } as never);
-    vi.mocked(services.incidentsApi.update).mockRejectedValue(new ApiError(500, 'boom'));
+  it('a failed incident conversion changes nothing and can be retried (C-29: atomic)', async () => {
+    const convert = vi.spyOn(incidentsApi, 'convert').mockRejectedValue(new ApiError(500, 'boom'));
     renderPage(<IncidentsPage />);
-    const convert = await screen.findByTestId('convert-to-wo-btn-4');
-    await userEvent.click(convert);
-    expect(await screen.findByText(i18n.t('incidents.toast.convertedNotClosed', { wo: 77, id: 4 }))).toBeInTheDocument();
-    expect(screen.getByTestId('convert-to-wo-btn-4')).toBeDisabled();
+    await userEvent.click(await screen.findByTestId('convert-to-wo-btn-4'));
+    expect(await screen.findByText(i18n.t('common.errors.server'), { exact: false })).toBeInTheDocument();
+    expect(screen.getByTestId('convert-to-wo-btn-4')).toBeEnabled();
     await userEvent.click(screen.getByTestId('convert-to-wo-btn-4'));
-    expect(createWo).toHaveBeenCalledTimes(1);
+    expect(convert).toHaveBeenCalledTimes(2);
   });
 
   it('a single outage produces a single toast per load', async () => {
@@ -351,14 +348,14 @@ describe('C-05 second code review follow-ups', () => {
   });
 
   it('double-clicking "convert to work order" creates a single work order', async () => {
-    let resolveCreate: (v: unknown) => void = () => {};
-    const create = vi.spyOn(workOrdersApi, 'create').mockImplementation(() => new Promise((r) => { resolveCreate = r; }) as never);
+    let resolveConvert: (v: unknown) => void = () => {};
+    const convert = vi.spyOn(incidentsApi, 'convert').mockImplementation(() => new Promise((r) => { resolveConvert = r; }) as never);
     renderPage(<IncidentsPage />);
     const btn = await screen.findByTestId('convert-to-wo-btn-4');
     fireEvent.click(btn);
     fireEvent.click(btn);
-    resolveCreate({ id: 90 });
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    resolveConvert({ incident: { id: 4, company_id: 1, equipment_id: 1, reporter_id: 2, urgency: 'HIGH', status: 'CLOSED', description: 'x', reported_at: '', work_order_id: 90 }, work_order: { id: 90 } });
+    await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
   });
 
   it('dashboard chart data are real values (no "|| 3" placeholders, no synthetic months)', async () => {
@@ -484,7 +481,12 @@ describe('C-05 third code review follow-ups', () => {
       { id: 4, company_id: 1, equipment_id: 1, reporter_id: 2, urgency: 'HIGH', status: 'OPEN', description: 'Inc 4', reported_at: '' },
     ] as never);
     let finishConvert: () => void = () => {};
-    vi.spyOn(services.workOrdersApi, 'create').mockImplementation(() => new Promise((r) => { finishConvert = () => r({ id: 9 } as never); }) as never);
+    vi.spyOn(services.incidentsApi, 'convert').mockImplementation(() => new Promise((r) => {
+      finishConvert = () => r({
+        incident: { id: 4, company_id: 1, equipment_id: 1, reporter_id: 2, urgency: 'HIGH', status: 'CLOSED', description: 'Inc 4', reported_at: '', work_order_id: 9 },
+        work_order: { id: 9 },
+      } as never);
+    }) as never);
     vi.mocked(incidentsApi.update).mockImplementation(async (id: number) => ({ id, company_id: 1, equipment_id: 1, reporter_id: 2, urgency: 'HIGH', status: 'CLOSED', description: `Inc ${id}`, reported_at: '' }) as never);
     renderPage(<IncidentsPage />);
     await userEvent.click(await screen.findByTestId('convert-to-wo-btn-4')); // slow

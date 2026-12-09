@@ -140,6 +140,16 @@ class WorkOrderService:
         Returns:
             Created WorkOrder model.
         """
+        order = await self.prepare(payload, actor)
+        await self.orders.add(order)
+        await self.orders.save()
+        return await self.orders.refresh(order)
+
+    async def prepare(self, payload: WorkOrderCreate, actor: User) -> WorkOrder:
+        """
+        Validate a new work order and build it without saving, so that a caller can add it
+        to a larger transaction (C-29).
+        """
         eq = await self.equipment.get(payload.equipment_id)
         if not eq or eq.company_id != actor.company_id:
             raise HTTPException(
@@ -186,9 +196,7 @@ class WorkOrderService:
             completion_date=payload.completion_date,
             calendar_id=payload.calendar_id,
         )
-        await self.orders.add(order)
-        await self.orders.save()
-        return await self.orders.refresh(order)
+        return order
 
     async def _check_occurrence(self, calendar_id: int, equipment_id: int, company_id: int) -> None:
         """A preventive occurrence of the tenant, for this equipment, pending and not taken (C-28)."""

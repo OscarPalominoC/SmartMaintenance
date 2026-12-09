@@ -353,10 +353,11 @@
     "toast": {
       "created": "Incidente reportado.",
       "resolved": "Incidencia marcada como resuelta.",
-      "converted": "Orden de trabajo creada para el incidente #{{id}}.",
-      "convertedNotClosed": "Se creó la OT #{{wo}}, pero el incidente #{{id}} no se pudo cerrar. No vuelvas a convertirlo; ciérralo cuando el servidor responda."
+      "converted": "OT #{{wo}} creada e incidente #{{id}} cerrado."
     },
-    "selectEquipment": "Selecciona el equipo..."
+    "selectEquipment": "Selecciona el equipo...",
+    "convertAction": "Crear OT",
+    "workOrderLink": "OT #{{id}}"
   },
   "personnel": {
     "title": "Personal y Roles",
