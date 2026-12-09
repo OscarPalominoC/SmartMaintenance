@@ -51,7 +51,21 @@
       "togglePassword": "Show or hide the password",
       "accountCreated": "Your account was created. Please sign in to continue.",
       "sessionExpired": "Your session expired. Please sign in again to continue.",
-      "passwordReset": "Your password was changed. Sign in with the new one."
+      "passwordReset": "Your password was changed. Sign in with the new one.",
+      "demo": {
+        "title": "Demo accounts",
+        "intro": "Explore the platform with a role of the demo company. The data is fictitious and is reset periodically.",
+        "password": "Password for all:",
+        "use": "Use the {{role}} account",
+        "roles": {
+          "OWNER": "Owner",
+          "WORKSHOP_MANAGER": "Workshop manager",
+          "SUPERVISOR": "Supervisor",
+          "FIELD_TECHNICIAN": "Field technician",
+          "OPERATOR": "Operator",
+          "EXTERNAL_CLIENT": "External client"
+        }
+      }
     },
     "register": {
       "title": "Create an Account",

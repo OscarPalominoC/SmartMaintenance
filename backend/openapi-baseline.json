@@ -821,6 +821,54 @@
         "title": "DashboardStats",
         "type": "object"
       },
+      "DemoAccountRead": {
+        "description": "One public demo login.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "title": "DemoAccountRead",
+        "type": "object"
+      },
+      "DemoAccountsRead": {
+        "description": "Public demo logins; empty (and no password) while the demo is disabled.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/DemoAccountRead"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "required": [
+          "password",
+          "accounts"
+        ],
+        "title": "DemoAccountsRead",
+        "type": "object"
+      },
       "EquipmentCreate": {
         "additionalProperties": false,
         "description": "Payload for registering equipment.",
@@ -4834,6 +4882,58 @@
         "summary": "List Audit Logs",
         "tags": [
           "Audit"
+        ]
+      }
+    },
+    "/api/v1/auth/demo-accounts": {
+      "get": {
+        "description": "Public demo logins for the sign-in page (no authentication).\n\nEmpty while DEMO_PASSWORD is unset. These accounts are published on purpose and\n`python -m app.jobs.demo` restores them; they belong to their own demo company only.\n\nArgs:\n    session: Async database session.\n\nReturns:\n    DemoAccountsRead model.",
+        "operationId": "demo_accounts_api_v1_auth_demo_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoAccountsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing, expired or invalid token"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not allowed for the user's role"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not found, or it belongs to another company"
+          }
+        },
+        "summary": "Demo Accounts",
+        "tags": [
+          "Authentication"
         ]
       }
     },

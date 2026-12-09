@@ -49,6 +49,21 @@ Uvicorn trusts those headers only from `FORWARDED_ALLOW_IPS` (the Docker gateway
 
 To check, run `curl -I https://www.example.com/smartmaintenance/health/ready`. You should get `200` with the `Strict-Transport-Security` header.
 
+## 3b. Public demo accounts (optional)
+
+For client demos the sign-in page can list one login per role of a fictitious company
+(`Metalmecánica Demo S.A.S.`, accounts `*@demo.example.com`). It is off by default.
+
+1. Set `DEMO_PASSWORD` in `.env` (8+ characters; it is shown publicly, never reuse a real one) and run `docker compose up -d`.
+2. Create the demo: `docker compose exec app python -m app.jobs.demo`.
+3. Restore it every night, because visitors may change the passwords or deactivate users. In the host crontab:
+   `0 6 * * * cd /opt/smartmaintenance && docker compose exec -T app python -m app.jobs.demo`
+
+The command never drops data and never touches other companies: the first run creates the demo
+company with sample equipment, a preventive plan, open work orders and incidents; later runs only
+put the demo logins back (password, active, role). Data that visitors add stays until you remove it.
+To turn the demo off, empty `DEMO_PASSWORD` and run `docker compose up -d`: the panel disappears.
+
 ## 4. Updates
 
 1. Take a manual **snapshot** of the VPS in Hostinger and run `deploy/backup.sh`.

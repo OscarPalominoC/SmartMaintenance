@@ -476,6 +476,17 @@ export interface PasswordChangeResult {
 // Mirror of the backend *Create/*Update DTOs in schemas.py. The API rejects any
 // field that is not listed here (extra="forbid" -> 422), so keep both in sync.
 
+/** Public demo logins (GET /auth/demo-accounts); empty while the demo is disabled. */
+export interface DemoAccount {
+  email: string;
+  role: string;
+}
+
+export interface DemoAccounts {
+  password: string | null;
+  accounts: DemoAccount[];
+}
+
 export interface LoginPayload {
   email: string;
   password: string;

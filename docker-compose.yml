@@ -54,6 +54,8 @@ services:
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8005}
       ALERT_EMAIL_DAILY_LIMIT: ${ALERT_EMAIL_DAILY_LIMIT:-450}
       ALERT_EMAIL_HOUR_UTC: ${ALERT_EMAIL_HOUR_UTC:-}
+      # Public demo accounts (empty = disabled); restore them with: python -m app.jobs.demo
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     # Loopback only: the VPS reverse proxy (TLS) is the public entry point.
     ports:
       - "127.0.0.1:${APP_PORT:-8005}:8000"

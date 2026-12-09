@@ -4,9 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
 
+from app.core.config import get_settings
 from app.core.dependencies import ClientIP, CurrentUser, SessionDep
 from app.core.rate_limit import FORGOT_BY_EMAIL, FORGOT_BY_IP, RESET_BY_IP
 from app.schemas import (
+    DemoAccountsRead,
     ForgotPasswordRequest,
     LoginRequest,
     LogoutRequest,
@@ -19,6 +21,7 @@ from app.schemas import (
     UserRead,
 )
 from app.services.auth import AuthService, issue_tokens
+from app.services.demo import DemoService
 from app.services.email import EmailSender, provide_email_sender
 from app.services.password_reset import PasswordResetService, issue_reset_link
 
@@ -49,6 +52,23 @@ async def register(payload: RegisterRequest, session: SessionDep) -> TokenPair:
         payload.password,
     )
     return issue_tokens(owner.id, owner.company_id)
+
+
+@router.get("/demo-accounts", response_model=DemoAccountsRead)
+async def demo_accounts(session: SessionDep) -> DemoAccountsRead:
+    """
+    Public demo logins for the sign-in page (no authentication).
+
+    Empty while DEMO_PASSWORD is unset. These accounts are published on purpose and
+    `python -m app.jobs.demo` restores them; they belong to their own demo company only.
+
+    Args:
+        session: Async database session.
+
+    Returns:
+        DemoAccountsRead model.
+    """
+    return await DemoService(session).public_accounts(get_settings().demo_password)
 
 
 @router.post("/login", response_model=TokenPair)

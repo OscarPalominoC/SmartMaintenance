@@ -69,8 +69,20 @@ class Settings(BaseSettings):
     alert_email_daily_limit: int = Field(default=450, ge=1)
     alert_email_hour_utc: int | None = Field(default=None, ge=0, le=23)
 
+    # Public demo tenant: empty disables it. When set, `python -m app.jobs.demo` creates or
+    # restores the demo accounts with this password and the login page shows them.
+    demo_password: str = ""
+
     # hide_input_in_errors: a startup error must never print the secrets it rejects.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    @field_validator("demo_password")
+    @classmethod
+    def _demo_password_is_usable(cls, value: str) -> str:
+        """The published demo password still meets the sign-in minimum (8 characters)."""
+        if value and len(value.strip()) < 8:
+            raise ValueError("DEMO_PASSWORD needs at least 8 characters, or leave it empty")
+        return value
 
     @field_validator("alert_email_hour_utc", mode="before")
     @classmethod

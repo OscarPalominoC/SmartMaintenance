@@ -4,7 +4,7 @@
 [![TypeScript](https://img.shields.io/badge/Language-TypeScript%205.8-3178C6.svg)]()
 [![Vite](https://img.shields.io/badge/Bundler-Vite%206-646CFF.svg)]()
 [![TailwindCSS](https://img.shields.io/badge/Styling-TailwindCSS%203-38B2AC.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-434%20Passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-438%20Passing-success.svg)]()
 
 Frontend Single Page Application (SPA) para **SmartMaintenance Lite**, desarrollado con **React 18**, **TypeScript**, **Vite**, **TailwindCSS** y **i18next**. Ofrece una experiencia de usuario fluida, reactiva, accesible y visualmente premium para la gestión integral de mantenimiento en planta.
 
@@ -94,7 +94,7 @@ frontend/
 │   │   ├── auth/                   # tokenStorage.ts y usePermissions.ts
 │   │   ├── i18n/                   # i18n.ts, locales/es.json, locales/en.json
 │   │   └── utils/                  # formatters.ts, imageCompressor.ts
-│   ├── test/                       # Suites de pruebas automáticas (434 pruebas)
+│   ├── test/                       # Suites de pruebas automáticas (438 pruebas)
 │   ├── types/                      # domain.ts
 │   ├── index.css                   # Variables de diseño y estilos globales
 │   └── main.tsx                    # Punto de entrada React
@@ -240,7 +240,7 @@ cd frontend
 npm run test
 ```
 
-### Suites de Prueba (42 archivos, 434 pruebas). Las principales:
+### Suites de Prueba (42 archivos, 438 pruebas). Las principales:
 - `userStories.test.tsx`, `userStoriesNew.test.tsx`: historias de usuario por rol.
 - `i18nCoverage.test.ts`: paridad es/en, cero textos fijos en JSX, toasts y atributos.
 - `noFakeSuccess.test.tsx`, `authNoDemo.test.tsx`: los errores de la API se muestran; no hay sesiones ni datos inventados.

@@ -51,7 +51,21 @@
       "togglePassword": "Mostrar u ocultar la contraseña",
       "accountCreated": "Tu cuenta fue creada. Inicia sesión para continuar.",
       "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo para continuar.",
-      "passwordReset": "Tu contraseña fue cambiada. Inicia sesión con la nueva."
+      "passwordReset": "Tu contraseña fue cambiada. Inicia sesión con la nueva.",
+      "demo": {
+        "title": "Cuentas de demostración",
+        "intro": "Explora la plataforma con un rol de la empresa de demostración. Los datos son ficticios y se restablecen periódicamente.",
+        "password": "Contraseña para todas:",
+        "use": "Usar la cuenta de {{role}}",
+        "roles": {
+          "OWNER": "Propietario",
+          "WORKSHOP_MANAGER": "Jefe de taller",
+          "SUPERVISOR": "Supervisor",
+          "FIELD_TECHNICIAN": "Técnico de campo",
+          "OPERATOR": "Operario",
+          "EXTERNAL_CLIENT": "Cliente externo"
+        }
+      }
     },
     "register": {
       "title": "Crear una Cuenta",

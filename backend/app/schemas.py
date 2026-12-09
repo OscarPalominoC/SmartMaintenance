@@ -207,6 +207,20 @@ class MessageResponse(BaseModel):
     message: str
 
 
+class DemoAccountRead(BaseModel):
+    """One public demo login."""
+
+    email: str
+    role: str
+
+
+class DemoAccountsRead(BaseModel):
+    """Public demo logins; empty (and no password) while the demo is disabled."""
+
+    password: str | None
+    accounts: list[DemoAccountRead]
+
+
 class LogoutRequest(BaseModel):
     """Optional logout payload: the refresh token to revoke (C-04)."""
 

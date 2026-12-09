@@ -6,6 +6,7 @@ import { authApi } from '../../lib/api/services';
 import { loginErrorKey, registerErrorKey, LoginErrorKey, RegisterErrorKey } from './authErrors';
 import { Mail, Lock, Eye, EyeOff, Building, User, ArrowRight, Shield, TrendingUp, AlertTriangle } from 'lucide-react';
 import { APP_NAME } from '../../lib/brand';
+import type { DemoAccounts } from '../../types/domain';
 
 export const LoginPage: React.FC = () => {
   const { t } = useTranslation();
@@ -31,6 +32,22 @@ export const LoginPage: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const { login, acknowledgeSessionExpired } = useAuth();
+  // Public demo logins: shown only when the server publishes them.
+  const [demo, setDemo] = useState<DemoAccounts | null>(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await authApi.getDemoAccounts();
+        if (active && data.password && data.accounts.length > 0) setDemo(data);
+      } catch {
+        // Optional panel: the form works without it.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
   // Shown once: a later redirect to the login page does not repeat it (C-23).
   useEffect(() => {
     if (sessionExpired) acknowledgeSessionExpired();
@@ -159,6 +176,44 @@ export const LoginPage: React.FC = () => {
 
             </form>
           </div>
+
+          {demo?.password && (
+            <section
+              aria-labelledby="demo-accounts-title"
+              className="mt-6 bg-surface-container-lowest border border-border-light rounded-lg p-4 shadow-soft w-full"
+            >
+              <h2 id="demo-accounts-title" className="text-sm font-semibold text-on-surface">
+                {t('auth.login.demo.title')}
+              </h2>
+              <p className="mt-1 text-xs text-on-surface-variant">{t('auth.login.demo.intro')}</p>
+              <p className="mt-2 text-xs text-on-surface">
+                {t('auth.login.demo.password')}{' '}
+                <code className="font-mono font-semibold">{demo.password}</code>
+              </p>
+              <ul className="mt-3 space-y-2">
+                {demo.accounts.map((account) => {
+                  const role = t(`auth.login.demo.roles.${account.role}`, { defaultValue: account.role });
+                  return (
+                    <li key={account.email}>
+                      <button
+                        type="button"
+                        aria-label={t('auth.login.demo.use', { role })}
+                        onClick={() => {
+                          setEmail(account.email);
+                          setPassword(demo.password ?? '');
+                          setErrorKey(null);
+                        }}
+                        className="w-full flex items-center justify-between gap-3 rounded-lg border border-border-light px-3 py-2 text-left text-xs hover:border-primary hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary transition-colors cursor-pointer"
+                      >
+                        <span className="font-semibold text-on-surface">{role}</span>
+                        <span className="truncate text-on-surface-variant">{account.email}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {/* Register link */}
           <div className="mt-6 text-center text-xs">

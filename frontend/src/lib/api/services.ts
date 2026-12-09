@@ -67,6 +67,7 @@ import {
   AuditLog,
   Paginated,
   AuthTokens,
+  DemoAccounts,
   UserPreferencesPayload,
   GlobalSearchResult,
 } from '../../types/domain';
@@ -97,6 +98,8 @@ async function getAllPagesOf<T>(endpoint: string): Promise<T[]> {
 export const authApi = {
   login: (data: LoginPayload) =>
     apiClient<AuthTokens>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+
+  getDemoAccounts: () => apiClient<DemoAccounts>('/auth/demo-accounts'),
 
   register: (data: RegisterPayload) =>
     apiClient<AuthTokens>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
