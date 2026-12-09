@@ -94,6 +94,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
     { label: t('nav.equipment'), path: '/equipment', icon: Wrench, module: 'EQUIPMENT', action: 'read' as const },
     { label: t('nav.calendar'), path: '/calendar', icon: CalendarDays, module: 'MAINTENANCE', action: 'read' as const },
     { label: t('nav.workOrders'), path: '/work-orders', icon: ClipboardList, module: 'WORK_ORDERS', action: 'read' as const },
+    { label: t('nav.incidents'), path: '/incidents', icon: AlertTriangle, module: 'INCIDENTS', action: 'read' as const },
     { label: t('nav.technicians'), path: '/personnel', icon: Users, module: 'USERS', action: 'read' as const },
     { label: t('nav.roles'), path: '/roles', icon: ShieldCheck, ownerOnly: true },
     { label: t('nav.alerts'), path: '/alerts', icon: Bell, module: 'MAINTENANCE', action: 'read' as const },

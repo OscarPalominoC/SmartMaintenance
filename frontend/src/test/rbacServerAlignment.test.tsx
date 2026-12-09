@@ -243,3 +243,24 @@ describe('C-07 second review: evidence/signature UI follows SIGNATURES permissio
     expect(screen.queryByRole('button', { name: /Firmar en Pantalla/ })).not.toBeInTheDocument();
   });
 });
+
+describe('Incidents are reachable from the menu (C-26)', () => {
+  const perm = { read: true, write: true, delete: false, approve: false };
+
+  it('an OPERATOR with INCIDENTS:write sees the incidents link and opens the page', async () => {
+    mockSampleApi();
+    sessionAs({ roles: [role('OPERATOR')] as never, permissions: { INCIDENTS: perm } as never });
+    await renderApp('/dashboard');
+    await screen.findByTestId('sidebar-nav');
+    const link = await screen.findByRole('link', { name: i18n.t('nav.incidents') });
+    expect(link).toHaveAttribute('href', '/incidents');
+  });
+
+  it('the incidents link is hidden without INCIDENTS:read', async () => {
+    mockSampleApi();
+    sessionAs({ roles: [role('CUSTOM')] as never, permissions: { WORK_ORDERS: perm } as never });
+    await renderApp('/dashboard');
+    await screen.findByTestId('sidebar-nav');
+    expect(screen.queryByRole('link', { name: i18n.t('nav.incidents') })).not.toBeInTheDocument();
+  });
+});
