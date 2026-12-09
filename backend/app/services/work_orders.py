@@ -66,6 +66,21 @@ _PATCH_TRANSITIONS: dict[WorkOrderStatus, frozenset[WorkOrderStatus]] = {
 }
 
 
+# PATCH may change the technician and the dates only while the work is under way.
+_EXECUTION_STATUSES = frozenset({WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED, WorkOrderStatus.IN_PROGRESS})
+_EXECUTION_FIELDS = frozenset({"technician_id", "start_date", "completion_date"})
+
+
+
+def _same_value(current: object, new: object) -> bool:
+    """Equal values, comparing datetimes as UTC (SQLite returns them naive)."""
+    if isinstance(current, datetime) and isinstance(new, datetime):
+        def as_utc(value: datetime) -> datetime:
+            return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+        return as_utc(current) == as_utc(new)
+    return current == new
+
+
 @dataclass(frozen=True)
 class ClosureResult:
     """An approved order and the next preventive occurrence it scheduled (C-28)."""
@@ -241,8 +256,12 @@ class WorkOrderService:
         if existing is not None:
             return existing
         upcoming = MaintenanceCalendar(plan_id=plan.id, scheduled_date=next_date, status=CalendarStatus.PENDING)
-        self.session.add(upcoming)
-        await self.session.flush()
+        try:
+            # A savepoint: another approval of the same plan may have taken that day meanwhile.
+            async with self.session.begin_nested():
+                self.session.add(upcoming)
+        except IntegrityError:
+            return await self.calendar.find(plan.id, next_date)
         return upcoming
 
     async def page(self, actor: User, params: PageParams) -> tuple[Sequence[WorkOrder], int]:
@@ -302,6 +321,18 @@ class WorkOrderService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"A work order cannot go from {order.status} to {target}",
                 )
+
+        locked_fields = {
+            field for field in _EXECUTION_FIELDS.intersection(payload.model_fields_set)
+            if not _same_value(getattr(order, field), getattr(payload, field))
+        }
+        if locked_fields and order.status not in _EXECUTION_STATUSES:
+            # Reassigning an order under review would let its own technician approve it,
+            # and moving its dates would skew MTTR: both only while the work is under way.
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{', '.join(sorted(locked_fields))} cannot change while the work order is {order.status}",
+            )
 
         if payload.technician_id:
             await self._validate_technician(payload.technician_id, actor.company_id)
@@ -480,6 +511,11 @@ class WorkOrderService:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only the owner or an administrator closes a work order without a selfie",
+            )
+        if order.technician_id == actor.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="The assigned technician never closes their own work order",
             )
         try:
             signature = signature_data_uri(signature_png)
@@ -746,7 +782,7 @@ class WorkOrderService:
         if evidence is not None:
             order = await self.orders.get(evidence.order_id)
             if order is not None and order.company_id == actor.company_id:
-                content = evidence_files.read(evidence.file_path)
+                content = await asyncio.to_thread(evidence_files.read, evidence.file_path)
                 if content is not None:
                     return content
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evidence record not found")

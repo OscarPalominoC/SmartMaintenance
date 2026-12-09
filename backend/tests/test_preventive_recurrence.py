@@ -180,3 +180,31 @@ def test_the_occurrence_must_belong_to_the_tenant_the_equipment_and_be_pending()
         # Validation.
         bad = {"equipment_id": a.equipment, "calendar_id": "x"}
         assert client.post(f"{API}/work-orders", headers=owner, json=bad).status_code == 422
+
+
+def test_a_next_date_taken_concurrently_is_reused_not_a_false_409(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Review: two approvals of the same plan on the same day; the second insert hit the
+    (plan, date) unique key and the reviewer got 'not awaiting review'."""
+    from app.repositories.maintenance import MaintenanceCalendarRepository
+
+    with TestClient(app) as client:
+        p = Preventive(Tenant(client), frequency=10)
+        taken = client.post(f"{API}/maintenance/calendar", headers=p.t.owner,
+                            json={"plan_id": p.plan, "scheduled_date": (_today() + timedelta(days=10)).isoformat()})
+        assert taken.status_code == 201
+        order_id = p.order()
+        real_find = MaintenanceCalendarRepository.find
+        calls = {"n": 0}
+
+        async def racing_find(self, plan_id, scheduled_date):  # type: ignore[no-untyped-def]
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return None  # the other transaction had not committed yet
+            return await real_find(self, plan_id, scheduled_date)
+
+        monkeypatch.setattr(MaintenanceCalendarRepository, "find", racing_find)
+        res = p.t.approve(order_id, "SUPERVISOR")
+        assert res.status_code == 200, res.text
+        assert res.json()["next_maintenance"]["id"] == taken.json()["id"]
+        assert p.t.status(order_id) == "COMPLETED"
+        assert len(p.calendar()) == 2

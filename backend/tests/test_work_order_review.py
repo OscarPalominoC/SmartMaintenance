@@ -329,3 +329,60 @@ def test_exceptional_closure_without_camera_is_for_owner_or_admin() -> None:
         sig = next(s for s in client.get(f"/api/v1/work-orders/{order_id}/signatures", headers=t.owner).json()
                    if s["type"] == "SUPERVISOR")
         assert sig["has_selfie"] is False
+
+
+@pytest.mark.parametrize("field", ["technician_id", "start_date", "completion_date"])
+def test_an_order_in_review_keeps_its_technician_and_dates(field: str) -> None:
+    """Review: reassigning an IN_REVIEW order let its own technician approve it."""
+    with TestClient(app) as client:
+        t = Tenant(client)
+        order_id = t.order("WORKSHOP_MANAGER")  # the workshop lead did the work
+        value = t.ids["FIELD_TECHNICIAN"] if field == "technician_id" else "2026-01-01T08:00:00Z"
+        res = client.patch(f"/api/v1/work-orders/{order_id}", headers=t.h["WORKSHOP_MANAGER"], json={field: value})
+        assert res.status_code == 409, res.text
+        assert t.approve(order_id, "WORKSHOP_MANAGER").status_code == 403
+        assert t.status(order_id) == "IN_REVIEW"
+        # Other fields can still be edited while the order waits, even when the edit form
+        # resends the unchanged technician.
+        same = {"notes": "ok", "technician_id": t.ids["WORKSHOP_MANAGER"]}
+        assert client.patch(f"/api/v1/work-orders/{order_id}", headers=t.owner, json=same).status_code == 200
+
+
+def test_the_exceptional_closure_is_never_by_the_assigned_technician() -> None:
+    """Review: an ADMIN who was also the technician closed their own work without a reviewer."""
+    with TestClient(app) as client:
+        t = Tenant(client)
+        admin_id = t.ids["ADMIN"]
+        res = client.patch(f"/api/v1/users/{admin_id}", headers=t.owner,
+                           json={"role_ids": [t.roles["ADMIN"], t.roles["SUPERVISOR"]]})
+        assert res.status_code == 200, res.text
+        order_id = t.order("ADMIN")
+        res = client.post(f"/api/v1/work-orders/{order_id}/approve-exception", headers=t.h["ADMIN"],
+                          data={"justification": "La tablet del supervisor no tiene cámara frontal operativa"},
+                          files=[("signature", ("s.png", SIGNATURE_PNG, "image/png"))])
+        assert res.status_code == 403, res.text
+        assert t.status(order_id) == "IN_REVIEW"
+
+
+def test_evidence_files_are_read_off_the_event_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review: a gallery of 20 photos read each file on the loop thread, stalling other requests."""
+    import threading
+
+    from app.services import evidence_files
+
+    threads: list[str] = []
+    real_read = evidence_files.read
+
+    def spy(path: str):  # type: ignore[no-untyped-def]
+        threads.append(threading.current_thread().name)
+        return real_read(path)
+
+    monkeypatch.setattr(evidence_files, "read", spy)
+    with TestClient(app) as client:
+        t = Tenant(client)
+        order_id = t.order()
+        loop_thread = client.portal.call(lambda: threading.current_thread().name)  # type: ignore[union-attr]
+        evidences = client.get(f"/api/v1/work-orders/{order_id}/evidences", headers=t.owner).json()
+        res = client.get(f"/api/v1/evidences/{evidences[0]['id']}/file", headers=t.owner)
+        assert res.status_code == 200, res.text
+    assert threads and all(name != loop_thread for name in threads)
