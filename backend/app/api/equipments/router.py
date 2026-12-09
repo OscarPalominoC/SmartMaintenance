@@ -1,8 +1,10 @@
 """Equipment and technical datasheet routes."""
 
 from collections.abc import Sequence
+from datetime import date
+from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.core.dependencies import CurrentUser, SessionDep, require_permission
 from app.schemas import (
@@ -156,7 +158,12 @@ async def update_equipment_spec(
 
 @router.get("/{equipment_id}/history", response_model=EquipmentHistoryRead, dependencies=[Depends(require_permission("EQUIPMENT", "read"))])
 async def get_equipment_history(
-    equipment_id: int, actor: CurrentUser, session: SessionDep
+    equipment_id: int,
+    actor: CurrentUser,
+    session: SessionDep,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    type: Literal["WORK_ORDER", "INCIDENT"] | None = Query(default=None),
 ) -> EquipmentHistoryRead:
     """
     Get consolidated historical interventions and status record for an equipment asset.
@@ -165,9 +172,12 @@ async def get_equipment_history(
         equipment_id: Target equipment ID.
         actor: Authenticated actor.
         session: Database session.
+        date_from: First day included (UTC), optional.
+        date_to: Last day included (UTC), optional.
+        type: WORK_ORDER or INCIDENT, optional.
 
     Returns:
-        EquipmentHistoryRead schema.
+        EquipmentHistoryRead schema with the timeline newest first.
     """
-    return await EquipmentService(session).get_history(equipment_id, actor)
+    return await EquipmentService(session).get_history(equipment_id, actor, date_from, date_to, type)
 

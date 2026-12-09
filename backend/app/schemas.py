@@ -680,13 +680,29 @@ class IncidentRead(ORMModel):
     reported_at: datetime
 
 
+class EquipmentHistoryEvent(BaseModel):
+    """One entry of an equipment timeline (C-12): a work order or an incident."""
+
+    kind: Literal["WORK_ORDER", "INCIDENT"]
+    id: int
+    occurred_at: datetime
+    status: str
+    description: str | None = None
+    # Work order priority or incident urgency.
+    priority: str | None = None
+    activities_total: int = 0
+    activities_completed: int = 0
+    evidence_count: int = 0
+
+
 class EquipmentHistoryRead(BaseModel):
-    """Consolidated history representation for an equipment asset."""
+    """Consolidated history representation for an equipment asset, newest first."""
 
     equipment: EquipmentRead
     spec: TechnicalSpecRead | None = None
     work_orders: list[WorkOrderRead] = []
     incidents: list[IncidentRead] = []
+    timeline: list[EquipmentHistoryEvent] = []
 
 
 # --- Reports & Dashboard Schemas ---

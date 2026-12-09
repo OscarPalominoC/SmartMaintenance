@@ -165,7 +165,47 @@
       "editDetails": "Editar Detalles",
       "assetId": "ID de Activo"
     },
-    "empty": "No hay equipos registrados todavía."
+    "empty": "No hay equipos registrados todavía.",
+    "history": {
+      "title": "Historial del equipo",
+      "subtitle": "{{code}} · {{name}}",
+      "back": "Volver a equipos",
+      "open": "Ver historial",
+      "filters": "Filtros",
+      "from": "Desde",
+      "to": "Hasta",
+      "type": "Tipo",
+      "allTypes": "Todo",
+      "workOrders": "Órdenes de trabajo",
+      "incidents": "Incidentes",
+      "rangeError": "La fecha final no puede ser anterior a la inicial.",
+      "empty": "Sin registros para estos filtros.",
+      "emptyHint": "Cambia o limpia los filtros para ver más.",
+      "clear": "Limpiar filtros",
+      "export": "Exportar PDF",
+      "exporting": "Generando…",
+      "exported": "Reporte generado.",
+      "workOrder": "OT #{{id}}",
+      "incident": "Incidente #{{id}}",
+      "activities": "Actividades {{done}}/{{total}}",
+      "evidences": "{{count}} fotos",
+      "noDescription": "Sin descripción",
+      "status": {
+        "OPEN": "Abierta",
+        "ASSIGNED": "Asignada",
+        "IN_PROGRESS": "En progreso",
+        "IN_REVIEW": "En revisión",
+        "COMPLETED": "Completada",
+        "CANCELLED": "Cancelada",
+        "CLOSED": "Cerrado"
+      },
+      "priority": {
+        "LOW": "Baja",
+        "MEDIUM": "Media",
+        "HIGH": "Alta",
+        "CRITICAL": "Crítica"
+      }
+    }
   },
   "workOrders": {
     "title": "Órdenes de Trabajo",

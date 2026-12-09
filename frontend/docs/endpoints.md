@@ -1091,12 +1091,16 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 ---
 
 ### `GET /api/v1/equipment/{equipment_id}/history`
-- **Descripción:** Obtiene la hoja de vida / historial consolidado del equipo, integrando sus datos generales, ficha técnica, historial de órdenes de trabajo e historial de incidencias.
+- **Descripción:** Obtiene la hoja de vida / historial consolidado del equipo, integrando sus datos generales, ficha técnica, historial de órdenes de trabajo e historial de incidencias. Las listas y la línea de tiempo van de la más reciente a la más antigua (C-12).
 - **Método HTTP:** `GET`
-- **Autenticación:** Requerida (`Bearer Token`).
+- **Autenticación:** Requerida (`Bearer Token`), permiso `EQUIPMENT:read`.
 - **Parámetros de Entrada:**
-  - **Path:** `equipment_id` (*integer*, requerido): ID del equipo.
-- **Salida:** `200 OK` - Historial consolidado.
+  - **Path:** `equipment_id` (*integer*, requerido): ID del equipo. Un equipo de otra empresa responde `404`.
+  - **Query (opcionales):**
+    - `date_from` (*date*, `AAAA-MM-DD`): primer día incluido (UTC). Filtra las OT por `created_at` y los incidentes por `reported_at`.
+    - `date_to` (*date*): último día incluido (UTC). Si es anterior a `date_from`, responde `422`.
+    - `type` (`WORK_ORDER` | `INCIDENT`): solo OT o solo incidentes; la otra lista llega vacía. Otro valor responde `422`.
+- **Salida:** `200 OK` - Historial consolidado. Además de `work_orders` e `incidents`, incluye `timeline`: cada entrada tiene `kind` (`WORK_ORDER`/`INCIDENT`), `id`, `occurred_at`, `status`, `description`, `priority` (prioridad de la OT o urgencia del incidente), `activities_total`, `activities_completed` y `evidence_count` (los tres en 0 para incidentes).
 
 ```json
 {

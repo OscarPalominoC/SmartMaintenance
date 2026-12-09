@@ -1,6 +1,7 @@
 """Work orders, activities, evidences, and digital signatures repository."""
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +28,50 @@ class WorkOrderRepository(Repository[WorkOrder]):
         return await self.session.scalar(
             select(WorkOrder).where(WorkOrder.id == order_id).with_for_update().execution_options(populate_existing=True)
         )
+
+    async def list_for_equipment(
+        self,
+        company_id: int,
+        equipment_id: int,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> Sequence[WorkOrder]:
+        """Orders of one equipment in a tenant, newest first, created in [since, until)."""
+        query = select(WorkOrder).where(
+            WorkOrder.company_id == company_id, WorkOrder.equipment_id == equipment_id
+        )
+        if since is not None:
+            query = query.where(WorkOrder.created_at >= since)
+        if until is not None:
+            query = query.where(WorkOrder.created_at < until)
+        query = query.order_by(WorkOrder.created_at.desc(), WorkOrder.id.desc())
+        return (await self.session.scalars(query)).all()
+
+    async def activity_counts(self, order_ids: Sequence[int]) -> dict[int, tuple[int, int]]:
+        """(total, completed) activities per order."""
+        if not order_ids:
+            return {}
+        rows = await self.session.execute(
+            select(
+                WorkOrderActivity.order_id,
+                func.count(WorkOrderActivity.id),
+                func.count(WorkOrderActivity.id).filter(WorkOrderActivity.completed.is_(True)),
+            )
+            .where(WorkOrderActivity.order_id.in_(order_ids))
+            .group_by(WorkOrderActivity.order_id)
+        )
+        return {order_id: (int(total), int(done)) for order_id, total, done in rows.all()}
+
+    async def evidence_counts(self, order_ids: Sequence[int]) -> dict[int, int]:
+        """Evidence photos per order."""
+        if not order_ids:
+            return {}
+        rows = await self.session.execute(
+            select(Evidence.order_id, func.count(Evidence.id))
+            .where(Evidence.order_id.in_(order_ids))
+            .group_by(Evidence.order_id)
+        )
+        return {order_id: int(count) for order_id, count in rows.all()}
 
     async def list_by_company(self, company_id: int) -> Sequence[WorkOrder]:
         """

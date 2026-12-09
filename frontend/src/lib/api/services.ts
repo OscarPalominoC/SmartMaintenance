@@ -40,6 +40,7 @@ import {
   Equipment,
   EquipmentSpec,
   EquipmentHistory,
+  EquipmentHistoryFilters,
   Category,
   MaintenanceType,
   MaintenancePlan,
@@ -171,7 +172,14 @@ export const equipmentApi = {
   upsertSpec: (id: number, data: TechnicalSpecPayload) =>
     apiClient<EquipmentSpec>(`/equipment/${id}/spec`, { method: 'PUT', body: JSON.stringify(data) }),
 
-  getHistory: (id: number) => apiClient<EquipmentHistory>(`/equipment/${id}/history`),
+  getHistory: (id: number, filters: EquipmentHistoryFilters = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    const query = params.toString();
+    return apiClient<EquipmentHistory>(`/equipment/${id}/history${query ? `?${query}` : ''}`);
+  },
 };
 
 // --- MAINTENANCE & CALENDAR API ---

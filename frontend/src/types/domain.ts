@@ -217,11 +217,33 @@ export interface Incident {
   reported_at: string;
 }
 
+/** One entry of an equipment timeline (C-12). */
+export interface EquipmentHistoryEvent {
+  kind: 'WORK_ORDER' | 'INCIDENT';
+  id: number;
+  occurred_at: string;
+  status: string;
+  description?: string | null;
+  /** Work order priority or incident urgency. */
+  priority?: string | null;
+  activities_total: number;
+  activities_completed: number;
+  evidence_count: number;
+}
+
+export interface EquipmentHistoryFilters {
+  date_from?: string;
+  date_to?: string;
+  type?: EquipmentHistoryEvent['kind'];
+}
+
 export interface EquipmentHistory {
   equipment: Equipment;
   spec?: EquipmentSpec;
   work_orders: WorkOrder[];
   incidents: Incident[];
+  /** Work orders and incidents merged, newest first. */
+  timeline: EquipmentHistoryEvent[];
 }
 
 export interface ReportGenerateRequest {

@@ -12,6 +12,7 @@ import { LandingPage } from '../features/landing/LandingPage';
 import { LoginPage, RegisterPage } from '../features/auth/AuthPages';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { EquipmentPage } from '../features/equipment/EquipmentPage';
+import { EquipmentHistoryPage } from '../features/equipment/EquipmentHistoryPage';
 import { WorkOrdersPage } from '../features/maintenance/WorkOrdersPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { IncidentsPage } from '../features/incidents/IncidentsPage';
@@ -159,6 +160,14 @@ export const AppRouter: React.FC = () => {
         element={
           <ProtectedRoute module="EQUIPMENT" action="read">
             <EquipmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/equipment/:id/history"
+        element={
+          <ProtectedRoute module="EQUIPMENT" action="read">
+            <EquipmentHistoryPage />
           </ProtectedRoute>
         }
       />

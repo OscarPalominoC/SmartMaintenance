@@ -165,7 +165,47 @@
       "editDetails": "Edit Details",
       "assetId": "Asset ID"
     },
-    "empty": "No equipment registered yet."
+    "empty": "No equipment registered yet.",
+    "history": {
+      "title": "Equipment history",
+      "subtitle": "{{code}} · {{name}}",
+      "back": "Back to equipment",
+      "open": "View history",
+      "filters": "Filters",
+      "from": "From",
+      "to": "To",
+      "type": "Type",
+      "allTypes": "All",
+      "workOrders": "Work orders",
+      "incidents": "Incidents",
+      "rangeError": "The end date cannot be before the start date.",
+      "empty": "No records for these filters.",
+      "emptyHint": "Change or clear the filters to see more.",
+      "clear": "Clear filters",
+      "export": "Export PDF",
+      "exporting": "Generating…",
+      "exported": "Report generated.",
+      "workOrder": "WO #{{id}}",
+      "incident": "Incident #{{id}}",
+      "activities": "Activities {{done}}/{{total}}",
+      "evidences": "{{count}} photos",
+      "noDescription": "No description",
+      "status": {
+        "OPEN": "Open",
+        "ASSIGNED": "Assigned",
+        "IN_PROGRESS": "In progress",
+        "IN_REVIEW": "In review",
+        "COMPLETED": "Completed",
+        "CANCELLED": "Cancelled",
+        "CLOSED": "Closed"
+      },
+      "priority": {
+        "LOW": "Low",
+        "MEDIUM": "Medium",
+        "HIGH": "High",
+        "CRITICAL": "Critical"
+      }
+    }
   },
   "workOrders": {
     "title": "Work Orders",

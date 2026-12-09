@@ -11,7 +11,7 @@ import {
   EquipmentSpec,
   EquipmentUpdatePayload,
 } from '../../types/domain';
-import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive, Cpu, Settings2, FileText, CheckCircle2, Wrench } from 'lucide-react';
+import { Download, Plus, List, LayoutGrid, Eye, Edit, Archive, Cpu, Settings2, FileText, CheckCircle2, Wrench, History } from 'lucide-react';
 import { Spinner, ErrorState } from '../../components/ui/FeedbackStates';
 import { firstRejection, useApiErrorToast } from '../../lib/api/apiErrors';
 import { ApiError } from '../../lib/api/client';
@@ -441,6 +441,15 @@ export const EquipmentPage: React.FC = () => {
                               <Eye className="w-4 h-4" />
                             </button>
                             <button
+                              data-testid="eq-history-btn"
+                              onClick={() => navigate(`/equipment/${eq.id}/history`)}
+                              className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                              title={t('equipment.history.open')}
+                              aria-label={t('equipment.history.open')}
+                            >
+                              <History className="w-4 h-4" />
+                            </button>
+                            <button
                               data-testid="eq-edit-btn"
                               onClick={() => openEditModal(eq)}
                               className="text-outline hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
@@ -484,6 +493,7 @@ export const EquipmentPage: React.FC = () => {
                 </div>
                 <div className="flex gap-1">
                   <button data-testid="eq-view-btn" onClick={() => openViewModal(eq)} className="p-1 text-outline hover:text-primary"><Eye className="w-4 h-4" /></button>
+                  <button data-testid="eq-history-btn" onClick={() => navigate(`/equipment/${eq.id}/history`)} className="p-1 text-outline hover:text-primary" title={t('equipment.history.open')} aria-label={t('equipment.history.open')}><History className="w-4 h-4" /></button>
                   <button data-testid="eq-edit-btn" onClick={() => openEditModal(eq)} className="p-1 text-outline hover:text-primary"><Edit className="w-4 h-4" /></button>
                 </div>
               </div>
@@ -754,6 +764,9 @@ export const EquipmentPage: React.FC = () => {
             <div className="flex justify-end gap-2 pt-3">
               <Button variant="outline" onClick={() => setIsModalOpen(false)}>
                 Cerrar
+              </Button>
+              <Button variant="outline" onClick={() => navigate(`/equipment/${selectedEq.id}/history`)} data-testid="eq-history-link">
+                {t('equipment.history.open')}
               </Button>
               <Button variant="primary" onClick={() => openEditModal(selectedEq)}>
                 Editar Equipo
