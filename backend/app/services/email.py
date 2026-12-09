@@ -95,6 +95,19 @@ class SmtpEmailSender:
             raise EmailSendError(f"SMTP delivery failed: {type(exc).__name__}") from exc
 
 
+def provide_email_sender() -> EmailSender:
+    """FastAPI dependency; tests override it with an InMemoryEmailSender."""
+    return get_email_sender()
+
+
+async def send_quietly(sender: EmailSender, message: EmailMessage) -> None:
+    """Background delivery: a failure is logged, never shown to the requester."""
+    try:
+        await sender.send(message)
+    except EmailSendError:
+        logger.warning("email %r could not be sent", message.subject)
+
+
 def get_email_sender(settings: Settings | None = None) -> EmailSender:
     """SMTP when SMTP_HOST is set, otherwise the null sender."""
     settings = settings or get_settings()

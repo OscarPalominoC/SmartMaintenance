@@ -44,7 +44,8 @@
       },
       "togglePassword": "Mostrar u ocultar la contraseña",
       "accountCreated": "Tu cuenta fue creada. Inicia sesión para continuar.",
-      "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo para continuar."
+      "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo para continuar.",
+      "passwordReset": "Tu contraseña fue cambiada. Inicia sesión con la nueva."
     },
     "register": {
       "title": "Crear una Cuenta",
@@ -83,6 +84,28 @@
       "unavailable": "No se pudo verificar tu sesión. El servidor no responde en este momento.",
       "retry": "Reintentar",
       "signOut": "Cerrar sesión e ingresar de nuevo"
+    },
+    "forgot": {
+      "title": "Recuperar contraseña",
+      "subtitle": "Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una nueva contraseña.",
+      "emailLabel": "Correo electrónico",
+      "submit": "Enviar enlace",
+      "sent": "Si el correo pertenece a una cuenta activa, en unos minutos recibirás un enlace. Vence en 30 minutos. Revisa también la carpeta de spam.",
+      "tooMany": "Hiciste demasiadas solicitudes. Espera un momento antes de intentarlo de nuevo.",
+      "error": "No se pudo enviar la solicitud. Inténtalo de nuevo.",
+      "backToLogin": "Volver a iniciar sesión"
+    },
+    "reset": {
+      "title": "Nueva contraseña",
+      "subtitle": "Elige una contraseña nueva. Se cerrarán todas tus sesiones abiertas.",
+      "passwordLabel": "Nueva contraseña",
+      "confirmLabel": "Confirmar contraseña",
+      "hint": "Mínimo 8 caracteres.",
+      "mismatch": "Las contraseñas no coinciden.",
+      "submit": "Cambiar contraseña",
+      "invalidLink": "El enlace no es válido, ya se usó o venció.",
+      "requestNew": "Pedir un nuevo enlace",
+      "error": "No se pudo cambiar la contraseña. Inténtalo de nuevo."
     }
   },
   "dashboard": {

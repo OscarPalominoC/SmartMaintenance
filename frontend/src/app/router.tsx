@@ -13,6 +13,7 @@ import { LoginPage, RegisterPage } from '../features/auth/AuthPages';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { EquipmentPage } from '../features/equipment/EquipmentPage';
 import { EquipmentHistoryPage } from '../features/equipment/EquipmentHistoryPage';
+import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordRecoveryPages';
 import { WorkOrdersPage } from '../features/maintenance/WorkOrdersPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { IncidentsPage } from '../features/incidents/IncidentsPage';
@@ -145,6 +146,16 @@ export const AppRouter: React.FC = () => {
           </PublicRoute>
         }
       />
+      <Route
+        path="/forgot-password"
+        element={
+          <PublicRoute>
+            <ForgotPasswordPage />
+          </PublicRoute>
+        }
+      />
+      {/* Not a PublicRoute: a signed-in user who opens a link must still be able to use it. */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Protected SaaS App Routes */}
       <Route

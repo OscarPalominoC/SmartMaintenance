@@ -101,6 +101,22 @@ class User(Base, TimestampedModel):
     language: Mapped[str] = mapped_column("idioma", String(2), default="es", server_default="es")
 
 
+class PasswordResetToken(Base):
+    """Single-use password recovery link (C-13): only the SHA-256 of the token is kept."""
+
+    __tablename__ = "tokens_restablecimiento"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        "usuario_id", ForeignKey("usuarios.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column("token_hash", String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column("expira_en", DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column("usado_en", DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        "creado_en", DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class AlertEmailLog(Base):
     """One daily alert email per user and day: the row is the idempotency key (C-14)."""
 

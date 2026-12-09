@@ -82,6 +82,14 @@ export const authApi = {
   revokePair: (refreshToken: string) => revokeOrphanPair(refreshToken),
 
   getMe: () => apiClient<User>('/auth/me'),
+  /** Recovery link by email (C-13): the server answers the same for any address. */
+  forgotPassword: (email: string) =>
+    apiClient<{ message: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, newPassword: string) =>
+    apiClient<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, new_password: newPassword }),
+    }),
   /** The signed-in user's own preferences (C-14): alert emails and their language. */
   updatePreferences: (data: UserPreferencesPayload) =>
     apiClient<User>('/auth/me/preferences', { method: 'PATCH', body: JSON.stringify(data) }),

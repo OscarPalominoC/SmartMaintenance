@@ -206,6 +206,19 @@ class UserUpdate(StrictModel):
     check_not_null = not_null("first_name", "active")
 
 
+class ForgotPasswordRequest(StrictModel):
+    """Ask for a recovery link (C-13)."""
+
+    email: EmailStr
+
+
+class ResetPasswordRequest(StrictModel):
+    """Set a new password with the token of the recovery link (C-13)."""
+
+    token: str = Field(min_length=20, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class PasswordChangeRequest(StrictModel):
     """Payload to change user password."""
 

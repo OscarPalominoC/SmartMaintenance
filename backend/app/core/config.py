@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_use_tls: bool = True
+    # Public address of the web app, for links in emails (C-13), e.g.
+    # https://example.com/smartmaintenance. Recovery links point to <url>/reset-password.
+    public_app_url: str = "http://localhost:3000"
     # Daily alert digest (C-14): at most this many emails a day (Gmail allows about 500),
     # and the UTC hour at which the app sends it. Unset: run `python -m app.jobs.daily_alerts`
     # from cron instead.

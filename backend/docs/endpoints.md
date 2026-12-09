@@ -180,6 +180,21 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 
 ---
 
+### `POST /api/v1/auth/forgot-password`
+- **Descripción:** Envía por correo un enlace para restablecer la contraseña (C-13). Responde siempre igual, exista o no la cuenta; solo un usuario activo recibe el correo, que sale después de responder (el tiempo de respuesta no revela nada).
+- **Autenticación:** No requerida.
+- **Entrada (JSON):** `email` (*string*, correo válido). Campos extra o un correo inválido → `422`.
+- **Salida:** `202 Accepted` con `{"message": "..."}`.
+- **Enlace:** `<PUBLIC_APP_URL>/reset-password?token=<token>`. El token es aleatorio (256 bits); la BD guarda solo su SHA-256 (`tokens_restablecimiento`). Vence en 30 minutos, sirve una vez y una nueva solicitud anula los enlaces anteriores. El correo va en el idioma del usuario.
+- **Límites:** 10 solicitudes cada 15 min por IP y 3 por hora por correo → `429` con `Retry-After`. Los contadores son por proceso.
+
+### `POST /api/v1/auth/reset-password`
+- **Descripción:** Fija la nueva contraseña con el token del enlace y cierra todas las sesiones del usuario (mismo corte que el cambio de contraseña, C-04). Queda en la auditoría (`UPDATE` sobre `usuarios`, "password reset by email link").
+- **Autenticación:** No requerida.
+- **Entrada (JSON):** `token` (20–128 caracteres) y `new_password` (8–128). → `422` si no cumple.
+- **Salida:** `200 OK` con `{"message": "..."}`. Enlace desconocido, usado, vencido o de un usuario inactivo → `400`.
+- **Límite:** 10 intentos cada 15 min por IP → `429` con `Retry-After`.
+
 ### `GET /api/v1/auth/me`
 - **Descripción:** Devuelve la información del perfil del usuario actualmente autenticado.
 - **Método HTTP:** `GET`

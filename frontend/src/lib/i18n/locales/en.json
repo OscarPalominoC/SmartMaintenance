@@ -44,7 +44,8 @@
       },
       "togglePassword": "Show or hide the password",
       "accountCreated": "Your account was created. Please sign in to continue.",
-      "sessionExpired": "Your session expired. Please sign in again to continue."
+      "sessionExpired": "Your session expired. Please sign in again to continue.",
+      "passwordReset": "Your password was changed. Sign in with the new one."
     },
     "register": {
       "title": "Create an Account",
@@ -83,6 +84,28 @@
       "unavailable": "We could not verify your session. The server is not responding right now.",
       "retry": "Retry",
       "signOut": "Sign out and sign in again"
+    },
+    "forgot": {
+      "title": "Recover password",
+      "subtitle": "Enter your account email and we will send you a link to choose a new password.",
+      "emailLabel": "Email",
+      "submit": "Send link",
+      "sent": "If the email belongs to an active account, you will receive a link in a few minutes. It expires in 30 minutes. Check your spam folder too.",
+      "tooMany": "Too many requests. Wait a moment before trying again.",
+      "error": "The request could not be sent. Try again.",
+      "backToLogin": "Back to sign in"
+    },
+    "reset": {
+      "title": "New password",
+      "subtitle": "Choose a new password. Every open session will be signed out.",
+      "passwordLabel": "New password",
+      "confirmLabel": "Confirm password",
+      "hint": "At least 8 characters.",
+      "mismatch": "The passwords do not match.",
+      "submit": "Change password",
+      "invalidLink": "The link is invalid, already used or expired.",
+      "requestNew": "Request a new link",
+      "error": "The password could not be changed. Try again."
     }
   },
   "dashboard": {

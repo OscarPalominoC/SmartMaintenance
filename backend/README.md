@@ -170,6 +170,7 @@ La documentación interactiva estará disponible en:
 | `UPLOAD_DIR` | `str` | Carpeta de almacenamiento de evidencias | `uploads` |
 | `ENVIRONMENT` | `str` | Ambiente de ejecución | `development` / `production` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` | `str`/`int`/`bool` | Correo saliente (Gmail: `smtp.gmail.com`, 587, STARTTLS y contraseña de aplicación). `SMTP_HOST` vacío desactiva el envío | `smtp.gmail.com` |
+| `PUBLIC_APP_URL` | `str` | Dirección pública de la app, para los enlaces de los correos (recuperación de contraseña) | `https://example.com/smartmaintenance` |
 | `ALERT_EMAIL_DAILY_LIMIT` | `int` | Máximo de correos de alertas al día | `450` |
 | `ALERT_EMAIL_HOUR_UTC` | `int` | Hora UTC del correo diario de alertas; vacío = ejecutarlo con cron (`python -m app.jobs.daily_alerts`) | `6` |
 

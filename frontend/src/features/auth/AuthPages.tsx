@@ -25,6 +25,7 @@ export const LoginPage: React.FC = () => {
   }, [location.pathname, location.search, location.hash, location.state, navigate]);
   const accountCreated = notice === 'accountCreated';
   const sessionExpired = notice === 'sessionExpired';
+  const passwordReset = notice === 'passwordReset';
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -123,6 +124,12 @@ export const LoginPage: React.FC = () => {
               {accountCreated && !errorKey && (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-on-surface">
                   {t('auth.login.accountCreated')}
+                </div>
+              )}
+
+              {passwordReset && !errorKey && (
+                <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-on-surface">
+                  {t('auth.login.passwordReset')}
                 </div>
               )}
 

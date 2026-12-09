@@ -1,21 +1,30 @@
 """Authentication routes without direct persistence access."""
 
-from fastapi import APIRouter, status
+from typing import Annotated
 
-from app.core.dependencies import CurrentUser, SessionDep
+from fastapi import APIRouter, BackgroundTasks, Depends, status
+
+from app.core.dependencies import ClientIP, CurrentUser, SessionDep
+from app.core.rate_limit import FORGOT_BY_EMAIL, FORGOT_BY_IP, RESET_BY_IP
 from app.schemas import (
+    ForgotPasswordRequest,
     LoginRequest,
     LogoutRequest,
     MessageResponse,
     RefreshRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     TokenPair,
     UserPreferencesUpdate,
     UserRead,
 )
 from app.services.auth import AuthService, issue_tokens
+from app.services.email import EmailSender, provide_email_sender, send_quietly
+from app.services.password_reset import PasswordResetService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+EmailSenderDep = Annotated[EmailSender, Depends(provide_email_sender)]
 
 
 @router.post("/register", response_model=TokenPair, status_code=status.HTTP_201_CREATED)
@@ -127,3 +136,60 @@ async def update_my_preferences(
     """
     return await AuthService(session).update_preferences(actor, payload)
 
+
+
+FORGOT_PASSWORD_ANSWER = "If the address belongs to an active account, a recovery link is on its way"
+
+
+@router.post("/forgot-password", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    session: SessionDep,
+    ip: ClientIP,
+    sender: EmailSenderDep,
+) -> MessageResponse:
+    """
+    Send a password recovery link (C-13).
+
+    Always 202 with the same message, whether or not the address exists, and the email
+    goes out after the response so its timing reveals nothing either. Rate limited by
+    client address and by email (429 with Retry-After).
+
+    Args:
+        payload: The account email.
+        background: Runs the delivery after responding.
+        session: Async database session.
+        ip: Client address.
+        sender: Outgoing email.
+
+    Returns:
+        A message that does not say whether the account exists.
+    """
+    FORGOT_BY_IP.check(ip or "unknown")
+    FORGOT_BY_EMAIL.check(str(payload.email).lower())
+    message = await PasswordResetService(session).request(str(payload.email))
+    if message is not None:
+        background.add_task(send_quietly, sender, message)
+    return MessageResponse(message=FORGOT_PASSWORD_ANSWER)
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+async def reset_password(payload: ResetPasswordRequest, session: SessionDep, ip: ClientIP) -> MessageResponse:
+    """
+    Set a new password with the token of a recovery link (C-13).
+
+    The link works once and for 30 minutes; every session of the user ends. 400 when the
+    link is unknown, used or expired; rate limited by client address.
+
+    Args:
+        payload: Token and new password.
+        session: Async database session.
+        ip: Client address.
+
+    Returns:
+        Confirmation; the user signs in again with the new password.
+    """
+    RESET_BY_IP.check(ip or "unknown")
+    await PasswordResetService(session).reset(payload.token, payload.new_password, ip)
+    return MessageResponse(message="Password changed; sign in with the new password")
