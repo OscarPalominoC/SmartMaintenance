@@ -39,3 +39,23 @@ export function mockOwnerSession(): void {
   vi.spyOn(authApi, 'getMe').mockResolvedValue(TEST_OWNER);
   vi.spyOn(companyApi, 'getMe').mockResolvedValue(TEST_COMPANY);
 }
+
+/** A signed-in user with the given role (active) and module permissions. */
+export function mockRoleSession(
+  id: number,
+  roleCode: string,
+  permissions: Record<string, Partial<Record<'read' | 'write' | 'delete' | 'approve', boolean>>>,
+): User {
+  const user = {
+    ...TEST_OWNER,
+    id,
+    is_owner: false,
+    email: `${roleCode.toLowerCase()}@test.local`,
+    roles: [{ id: id + 100, company_id: 1, code: roleCode, name: roleCode, system: true, active: true }],
+    permissions,
+  } as unknown as User;
+  tokenStorage.setTokens('test-access-token', 'test-refresh-token');
+  vi.spyOn(authApi, 'getMe').mockResolvedValue(user);
+  vi.spyOn(companyApi, 'getMe').mockResolvedValue(TEST_COMPANY);
+  return user;
+}

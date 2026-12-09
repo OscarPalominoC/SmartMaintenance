@@ -152,6 +152,20 @@ export interface WorkOrder {
   scheduled_date?: string | null;
   start_date?: string | null;
   completion_date?: string | null;
+  /** Reviewer who approved the closure (C-27). */
+  closed_by?: number | null;
+  /** Closed by the owner/admin without a selfie (no camera). */
+  exceptional_close?: boolean;
+}
+
+/** A closure decision kept in the work order history (C-27). */
+export interface WorkOrderReview {
+  id: number;
+  order_id: number;
+  reviewer_id: number;
+  decision: 'APPROVED' | 'REJECTED';
+  reason?: string | null;
+  created_at: string;
 }
 
 export interface WorkOrderActivity {
@@ -187,6 +201,8 @@ export interface WorkOrderSignature {
   type: SignatureType;
   signature: string;
   signed_at: string;
+  /** The approval signature carries a selfie, served apart to allowed roles (C-27). */
+  has_selfie?: boolean;
 }
 
 export interface Incident {
@@ -556,7 +572,8 @@ export interface ActivityUpdatePayload {
 }
 
 export interface SignatureCreatePayload {
-  type: SignatureType;
+  /** SUPERVISOR signatures only come from the closure approval (C-27). */
+  type: Exclude<SignatureType, 'SUPERVISOR'>;
   signature: string;
 }
 

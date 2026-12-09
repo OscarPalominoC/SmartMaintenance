@@ -47,6 +47,7 @@ import {
   WorkOrder,
   WorkOrderActivity,
   WorkOrderEvidence,
+  WorkOrderReview,
   WorkOrderSignature,
   Incident,
   User,
@@ -230,6 +231,33 @@ export const workOrdersApi = {
   },
   deleteEvidence: (orderId: number, evidenceId: number) =>
     apiClient<void>(`/work-orders/${orderId}/evidences/${evidenceId}`, { method: 'DELETE' }),
+
+  // --- Closure review (C-27) ---
+  /** The assigned technician says the work is done: IN_PROGRESS -> IN_REVIEW. */
+  submit: (orderId: number) => apiClient<WorkOrder>(`/work-orders/${orderId}/submit`, { method: 'POST' }),
+  /** A reviewer closes the order with the pad signature (PNG) and a selfie taken now. */
+  approve: (orderId: number, signature: Blob, selfie: Blob, notes?: string) => {
+    const body = new FormData();
+    body.append('signature', signature, 'signature.png');
+    body.append('selfie', selfie, 'selfie.jpg');
+    if (notes && notes.trim()) body.append('notes', notes.trim());
+    return apiClient<WorkOrder>(`/work-orders/${orderId}/approve`, { method: 'POST', body });
+  },
+  reject: (orderId: number, reason: string) =>
+    apiClient<WorkOrder>(`/work-orders/${orderId}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  /** Owner/admin closure without a camera: signature plus a justification. */
+  approveException: (orderId: number, signature: Blob, justification: string) => {
+    const body = new FormData();
+    body.append('signature', signature, 'signature.png');
+    body.append('justification', justification.trim());
+    return apiClient<WorkOrder>(`/work-orders/${orderId}/approve-exception`, { method: 'POST', body });
+  },
+  getReviews: (orderId: number) => apiClient<WorkOrderReview[]>(`/work-orders/${orderId}/reviews`),
+  getSelfieBlob: async (signatureId: number) => {
+    const res = await apiFetch(`/signatures/${signatureId}/selfie`, { headers: { Accept: 'image/*' } });
+    await throwIfNotOk(res);
+    return res.blob();
+  },
 
   getSignatures: (orderId: number) => apiClient<WorkOrderSignature[]>(`/work-orders/${orderId}/signatures`),
   addSignature: (orderId: number, data: SignatureCreatePayload) =>

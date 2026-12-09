@@ -82,7 +82,7 @@ export const EvidenceViewerModal: React.FC<EvidenceViewerModalProps> = ({ items,
         <div className="w-full flex items-center justify-between text-white text-sm">
           <span className="font-semibold truncate">{item.label}</span>
           <div className="flex items-center gap-3">
-            <span data-testid="evidence-viewer-position" aria-live="polite">
+            <span className="tabular-nums" data-testid="evidence-viewer-position" aria-live="polite">
               {t('evidences.viewer.position', { current: index + 1, total })}
             </span>
             <button

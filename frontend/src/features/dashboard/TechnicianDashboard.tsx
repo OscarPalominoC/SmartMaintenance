@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { WorkOrder, Equipment, EvidenceStage, WorkOrderEvidence } from '../../types/domain';
 import { workOrdersApi } from '../../lib/api/services';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
+import { useToast } from '../../app/providers/ToastProvider';
 import {
   Wrench,
   PlayCircle,
@@ -41,6 +42,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
 }) => {
   const { t } = useTranslation();
   const showApiError = useApiErrorToast();
+  const { success } = useToast();
   const [activeTab, setActiveTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed'>('today');
 
   // Execution Modal State
@@ -53,6 +55,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
     { id: 4, text: 'Prueba de funcionamiento y calibración', done: false },
   ]);
   const [evidences, setEvidences] = useState<WorkOrderEvidence[]>([]);
+  const [lastRejection, setLastRejection] = useState<string | null>(null);
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
   const [finalState, setFinalState] = useState<'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE'>('ACTIVE');
   const [signatureData, setSignatureData] = useState('');
@@ -81,6 +84,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
     setSelectedWo(wo);
     setEvidences([]);
     setExecModalOpen(true);
+    setLastRejection(null);
     workOrdersApi
       .getEvidences(wo.id)
       .then((list) => {
@@ -89,6 +93,14 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
       .catch((err) => {
         if (openOrderId.current === wo.id) showApiError(err);
       });
+    // A rejected order shows why it came back (C-27).
+    workOrdersApi
+      .getReviews(wo.id)
+      .then((list) => {
+        const last = list[list.length - 1];
+        if (openOrderId.current === wo.id && last?.decision === 'REJECTED') setLastRejection(last.reason ?? '');
+      })
+      .catch(() => undefined);
   };
 
   const closeExecution = () => {
@@ -146,12 +158,13 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
         });
         savedSignature.current = signatureKey;
       }
-      // 2. Request review
-      await workOrdersApi.update(selectedWo.id, {
-        status: 'IN_REVIEW', // Sends to supervisor review before final close
-        notes: notes || 'Trabajo ejecutado según protocolo estándar',
-        completion_date: new Date().toISOString(),
-      });
+      // 2. Closure notes, then the review request (C-27: only /submit reaches IN_REVIEW;
+      //    the closure date is set by the reviewer's approval).
+      if (notes.trim()) {
+        await workOrdersApi.update(selectedWo.id, { notes: notes.trim() });
+      }
+      await workOrdersApi.submit(selectedWo.id);
+      success(t('review.submitted'));
       setIsSubmitting(false);
       closeExecution();
       onRefresh();
@@ -400,6 +413,16 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
               />
             </div>
 
+            {lastRejection !== null && (
+              <div
+                role="status"
+                className="text-xs text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl p-3"
+                data-testid="last-rejection-reason"
+              >
+                <strong className="block">{t('review.lastRejection')}</strong>
+                {lastRejection}
+              </div>
+            )}
             {/* Modal Actions */}
             {!canFinish && (
               <p
@@ -422,7 +445,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                 aria-describedby={canFinish ? undefined : 'evidence-requirement-hint'}
                 data-testid="confirm-complete-wo-btn"
               >
-                {t('technician.signAndComplete')}
+                {t('review.submitAction')}
               </Button>
             </div>
           </div>

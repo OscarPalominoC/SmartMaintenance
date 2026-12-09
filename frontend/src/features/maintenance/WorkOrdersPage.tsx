@@ -10,6 +10,7 @@ import {
   MaintenanceType,
   WorkOrderActivity,
   WorkOrderEvidence,
+  WorkOrderReview,
   EvidenceStage,
   WorkOrderSignature,
   SignatureType,
@@ -46,6 +47,10 @@ import { CameraEvidenceCapture } from './components/CameraEvidenceCapture';
 import { EvidenceGallery } from './components/EvidenceGallery';
 import { evidenceCounts } from './evidenceCounts';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { useToast } from '../../app/providers/ToastProvider';
+import { ReviewWorkOrderModal } from './components/ReviewWorkOrderModal';
+import { ClosureSummary } from './components/ClosureSummary';
+import { canCloseByException, canReviewOrder, isAssignedTechnician } from './reviewRules';
 
 const priorityColors: Record<string, string> = {
   CRITICAL: 'bg-red-100 text-red-900',
@@ -88,8 +93,10 @@ const isMaintenanceTechnician = (user: User): boolean => {
 
 export const WorkOrdersPage: React.FC = () => {
   const { t } = useTranslation();
-  const { canWrite, canDelete, canApprove, canRead } = usePermissions();
+  const { canWrite, canDelete, canApprove, canRead, hasRole, canViewAudit } = usePermissions();
   const { user } = useAuth();
+  const { success } = useToast();
+  const canEdit = canWrite('WORK_ORDERS');
   // Evidence and signatures belong to the SIGNATURES module on the server (C-07).
   const canSeeEvidence = canRead('SIGNATURES');
   const canAddEvidence = canWrite('SIGNATURES');
@@ -129,7 +136,9 @@ export const WorkOrdersPage: React.FC = () => {
   // Signatures
   const [signatures, setSignatures] = useState<WorkOrderSignature[]>([]);
   const [isSigning, setIsSigning] = useState(false);
-  const [signRole, setSignRole] = useState<SignatureType>('TECHNICIAN');
+  const [reviews, setReviews] = useState<WorkOrderReview[]>([]);
+  // C-27: the closure review opened from the Kanban.
+  const [reviewTarget, setReviewTarget] = useState<WorkOrder | null>(null);
 
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
 
@@ -219,16 +228,19 @@ export const WorkOrdersPage: React.FC = () => {
     setActivities([]);
     setEvidences([]);
     setSignatures([]);
-    const [acts, evs, sigs] = await Promise.allSettled([
+    setReviews([]);
+    const [acts, evs, sigs, revs] = await Promise.allSettled([
       workOrdersApi.getActivities(wo.id),
       workOrdersApi.getEvidences(wo.id),
       workOrdersApi.getSignatures(wo.id),
+      workOrdersApi.getReviews(wo.id),
     ]);
     // Another order was opened meanwhile: never show this order's records in its modal.
     if (viewRequestRef.current !== wo.id) return;
     if (acts.status === 'fulfilled') setActivities(acts.value);
     if (evs.status === 'fulfilled') setEvidences(evs.value);
     if (sigs.status === 'fulfilled') setSignatures(sigs.value);
+    if (revs.status === 'fulfilled') setReviews(revs.value);
     // Roles without SIGNATURES:read (e.g. OPERATOR) simply see no evidence/signatures.
     const failure = firstRejection([acts, ...[evs, sigs].filter((r) => !(r.status === 'rejected' && isForbidden(r.reason)))]);
     if (failure) showApiError(failure);
@@ -336,12 +348,28 @@ export const WorkOrdersPage: React.FC = () => {
     }
   };
 
+  // Closure review (C-27): only through /submit and /approve, never PATCH.
+  const replaceOrder = (updated: WorkOrder) =>
+    setWorkOrders((prev) => prev.map((w) => (w.id === updated.id ? { ...w, ...updated } : w)));
+
+  const runTransition = async (action: () => Promise<WorkOrder>, message?: string) => {
+    try {
+      replaceOrder(await action());
+      if (message) success(message);
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  const signatureType: 'TECHNICIAN' | 'CLIENT' = selectedWo && isAssignedTechnician(user, selectedWo) ? 'TECHNICIAN' : 'CLIENT';
+
   // Signature handlers
   const handleSaveSignature = async (sigBase64: string) => {
     if (!selectedWo) return;
     try {
+      // The SUPERVISOR signature only comes from the approval (C-27).
       const fresh = await workOrdersApi.addSignature(selectedWo.id, {
-        type: signRole,
+        type: signatureType,
         signature: sigBase64,
       });
       setSignatures([...signatures, fresh]);
@@ -533,7 +561,7 @@ export const WorkOrdersPage: React.FC = () => {
                             >
                               <RefreshCw className="w-4 h-4" />
                             </button>
-                            {canWrite('WORK_ORDERS') && (
+                            {canWrite('WORK_ORDERS') && wo.status !== 'COMPLETED' && (
                               <button
                                 onClick={() => openEditModal(wo)}
                                 data-testid="wo-edit-btn"
@@ -664,48 +692,39 @@ export const WorkOrdersPage: React.FC = () => {
 
                           {/* Quick State Transition Actions */}
                           <div className="pt-1 flex gap-1">
-                            {col.status === 'OPEN' && (
+                            {col.status === 'OPEN' && canEdit && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'ASSIGNED' });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'ASSIGNED' } : w));
-                                }}
+                                onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'ASSIGNED' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 rounded"
                               >
                                 Asignar
                               </button>
                             )}
-                            {col.status === 'ASSIGNED' && (
+                            {col.status === 'ASSIGNED' && canEdit && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'IN_PROGRESS', start_date: new Date().toISOString() });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'IN_PROGRESS' } : w));
-                                }}
+                                onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'IN_PROGRESS' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded"
                               >
                                 Iniciar
                               </button>
                             )}
-                            {col.status === 'IN_PROGRESS' && (
+                            {col.status === 'IN_PROGRESS' && isAssignedTechnician(user, wo) && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'IN_REVIEW' });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'IN_REVIEW' } : w));
-                                }}
+                                onClick={() => runTransition(() => workOrdersApi.submit(wo.id), t('review.submitted'))}
                                 className="w-full py-1 text-[10px] font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 rounded"
+                                data-testid={`kanban-submit-${wo.id}`}
                               >
-                                A Revisión
+                                {t('review.submitAction')}
                               </button>
                             )}
-                            {col.status === 'IN_REVIEW' && (
+                            {col.status === 'IN_REVIEW' &&
+                              (canReviewOrder(user, wo, hasRole) || canCloseByException({ canViewAudit })) && (
                               <button
-                                onClick={async () => {
-                                  await workOrdersApi.update(wo.id, { status: 'COMPLETED', completion_date: new Date().toISOString() });
-                                  setWorkOrders(workOrders.map(w => w.id === wo.id ? { ...w, status: 'COMPLETED' } : w));
-                                }}
+                                onClick={() => setReviewTarget(wo)}
                                 className="w-full py-1 text-[10px] font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded"
+                                data-testid={`kanban-review-${wo.id}`}
                               >
-                                Aprobar
+                                {t('review.reviewAction')}
                               </button>
                             )}
                           </div>
@@ -994,22 +1013,15 @@ export const WorkOrdersPage: React.FC = () => {
                     <div className="flex justify-between items-center">
                       <h4 className="font-bold text-on-surface">Firmas de Conformidad Registradas</h4>
                       <div className="flex gap-2 items-center">
-                        <select
-                          value={signRole}
-                          onChange={(e) => setSignRole(e.target.value as SignatureType)}
-                          className="border border-border-light rounded px-2 py-1 text-xs bg-surface"
-                        >
-                          <option value="TECHNICIAN">Firma Técnico</option>
-                          <option value="SUPERVISOR">Firma Supervisor</option>
-                          <option value="CLIENT">Firma Cliente</option>
-                        </select>
-                        {canAddEvidence && (
+                        {canAddEvidence && selectedWo.status !== 'COMPLETED' && (
                           <Button size="sm" variant="primary" onClick={() => setIsSigning(true)}>
                             Firmar en Pantalla
                           </Button>
                         )}
                       </div>
                     </div>
+
+                    <ClosureSummary order={selectedWo} signatures={signatures} reviews={reviews} users={usersList} />
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
                       {signatures.length === 0 ? (
@@ -1035,7 +1047,7 @@ export const WorkOrdersPage: React.FC = () => {
                   </>
                 ) : (
                   <SignaturePad
-                    title={`Firma de ${signRole}`}
+                    title={t(signatureType === 'TECHNICIAN' ? 'review.signatureTechnician' : 'review.signatureClient')}
                     onSave={handleSaveSignature}
                     onCancel={() => setIsSigning(false)}
                   />
@@ -1140,12 +1152,14 @@ export const WorkOrdersPage: React.FC = () => {
                 <select
                   value={woForm.status}
                   onChange={(e) => setWoForm({ ...woForm, status: e.target.value as WorkOrderStatus })}
+                  data-testid="wo-status-select"
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
+                  {/* IN_REVIEW and COMPLETED only come from /submit and /approve (C-27). */}
+                  {woForm.status === 'IN_REVIEW' && <option value="IN_REVIEW" disabled>EN REVISIÓN</option>}
                   <option value="OPEN">ABIERTO</option>
                   <option value="ASSIGNED">ASIGNADO</option>
                   <option value="IN_PROGRESS">EN PROGRESO</option>
-                  <option value="COMPLETED">COMPLETADO</option>
                   <option value="CANCELLED">CANCELADO</option>
                 </select>
               </div>
@@ -1186,6 +1200,16 @@ export const WorkOrdersPage: React.FC = () => {
           </form>
         )}
       </Modal>
+      {reviewTarget && (
+        <ReviewWorkOrderModal
+          order={reviewTarget}
+          onClose={() => setReviewTarget(null)}
+          onDone={(updated) => {
+            replaceOrder(updated);
+            setReviewTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 };
