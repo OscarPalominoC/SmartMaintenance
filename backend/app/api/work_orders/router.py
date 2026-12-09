@@ -2,14 +2,16 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from app.core.config import get_settings
 from app.core.dependencies import ClientIP, CurrentUser, SessionDep, require_permission
+from app.enums import EvidenceStage
 from app.schemas import (
     ActivityCreate,
     ActivityRead,
     ActivityUpdate,
-    EvidenceCreate,
     EvidenceRead,
     SignatureCreate,
     SignatureRead,
@@ -17,9 +19,12 @@ from app.schemas import (
     WorkOrderRead,
     WorkOrderUpdate,
 )
-from app.services.work_orders import WorkOrderService
+from app.services.work_orders import MAX_EVIDENCES_PER_STAGE, WorkOrderService
 
 router = APIRouter(prefix="/work-orders", tags=["Work Orders"])
+
+# Room for the multipart boundaries, part headers and the stage field.
+_FORM_OVERHEAD_BYTES = 64 * 1024
 
 
 # --- Work Orders ---
@@ -143,17 +148,65 @@ async def update_activity(
 
 @router.post(
     "/{order_id}/evidences",
-    response_model=EvidenceRead,
+    response_model=list[EvidenceRead],
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_permission("SIGNATURES", "write"))],
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["stage", "files"],
+                        "properties": {
+                            "stage": {"type": "string", "enum": ["BEFORE", "AFTER"]},
+                            "files": {"type": "array", "maxItems": 10, "items": {"type": "string", "format": "binary"}},
+                        },
+                    }
+                }
+            },
+        }
+    },
 )
-async def add_evidence(
-    order_id: int, payload: EvidenceCreate, actor: CurrentUser, session: SessionDep
-) -> EvidenceRead:
+async def add_evidences(
+    order_id: int, request: Request, actor: CurrentUser, session: SessionDep
+) -> Sequence[EvidenceRead]:
     """
-    Upload photographic/file evidence record for a work order.
+    Upload start (BEFORE) or end (AFTER) photos of a work order (C-15), multipart with
+    ``stage`` and one or more ``files``. Each photo is stored as a metadata-free WebP;
+    1 to 10 per stage, all or nothing.
+
+    The form is parsed here, not by FastAPI, so the body size and the number of parts
+    are bounded before anything is spooled to disk.
     """
-    return await WorkOrderService(session).add_evidence(order_id, payload, actor)
+    limit = get_settings().evidence_max_bytes
+    declared = request.headers.get("content-length")
+    if declared is None or not declared.isdigit():
+        raise HTTPException(status_code=status.HTTP_411_LENGTH_REQUIRED, detail="Content-Length is required")
+    if int(declared) > MAX_EVIDENCES_PER_STAGE * limit + _FORM_OVERHEAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"At most {MAX_EVIDENCES_PER_STAGE} photos of {limit // (1024 * 1024)} MB each",
+        )
+    async with request.form(max_files=MAX_EVIDENCES_PER_STAGE + 1, max_fields=5) as form:
+        try:
+            stage = EvidenceStage(str(form.get("stage", "")))
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="stage must be BEFORE or AFTER"
+            ) from error
+        files = [part for part in form.getlist("files") if isinstance(part, StarletteUploadFile)]
+        if not files:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Attach at least one photo")
+        if len(files) > MAX_EVIDENCES_PER_STAGE:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"At most {MAX_EVIDENCES_PER_STAGE} photos per stage",
+            )
+        # Read at most limit + 1 bytes: an oversized photo is detected without loading it whole.
+        uploads = [await upload.read(limit + 1) for upload in files]
+    return await WorkOrderService(session).add_evidences(order_id, stage, uploads, actor)
 
 
 @router.get(

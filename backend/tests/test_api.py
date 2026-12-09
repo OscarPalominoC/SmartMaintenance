@@ -400,19 +400,15 @@ def test_work_orders_full_lifecycle() -> None:
         assert act_upd.status_code == 200
         assert act_upd.json()["completed"] is True
 
-        # Attach Evidence
+        # Evidence references in JSON are gone (C-15): photos are multipart uploads by the
+        # assigned technician (see test_evidence_stages.py).
         ev_res = client.post(
             f"/api/v1/work-orders/{wo_id}/evidences",
             headers=headers,
             json={"file_path": "/uploads/photo1.jpg", "description": "New valve photo"},
         )
-        assert ev_res.status_code == 201
-        ev_id = ev_res.json()["id"]
-
-        ev_list = client.get(f"/api/v1/work-orders/{wo_id}/evidences", headers=headers)
-        assert len(ev_list.json()) == 1
-
-        client.delete(f"/api/v1/work-orders/{wo_id}/evidences/{ev_id}", headers=headers)
+        assert ev_res.status_code == 422
+        assert client.get(f"/api/v1/work-orders/{wo_id}/evidences", headers=headers).json() == []
 
         # Digital Signature
         sig_res = client.post(

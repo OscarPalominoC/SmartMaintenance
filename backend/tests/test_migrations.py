@@ -303,3 +303,39 @@ def test_existing_global_types_survive_the_tenant_scoping() -> None:
     )
     assert owners == [None]
     command.downgrade(_alembic_config(), "0001")  # no company types: allowed
+
+
+@needs_postgres
+def test_existing_evidences_get_their_stage_from_the_old_prefix() -> None:
+    _with_connection(_reset_schema)
+    command.upgrade(_alembic_config(), "0002")
+
+    def legacy_evidences(conn: Connection) -> None:
+        s = f'"{DATABASE_SCHEMA}"'
+        conn.execute(text(f"INSERT INTO {s}.empresas (nombre, activo) VALUES ('E', true)"))
+        conn.execute(text(
+            f"INSERT INTO {s}.usuarios (empresa_id, nombres, correo, password_hash, es_propietario, activo, fecha_creacion) "
+            f"SELECT id, 'U', 'u@e.co', 'x', true, true, now() FROM {s}.empresas"
+        ))
+        conn.execute(text(
+            f"INSERT INTO {s}.equipos (empresa_id, codigo, nombre, estado, criticidad, fecha_creacion) "
+            f"SELECT id, 'EQ', 'Pump', 'ACTIVE', 'MEDIUM', now() FROM {s}.empresas"
+        ))
+        conn.execute(text(
+            f"INSERT INTO {s}.ordenes_trabajo (empresa_id, equipo_id, prioridad, estado, fecha_creacion) "
+            f"SELECT e.id, q.id, 'MEDIUM', 'IN_PROGRESS', now() FROM {s}.empresas e JOIN {s}.equipos q ON true"
+        ))
+        for description in ("[ANTES] valve", "[DESPUÉS] valve", "[DURANTE] work", None):
+            conn.execute(
+                text(f"INSERT INTO {s}.evidencias (orden_id, usuario_id, archivo, descripcion) "
+                     f"SELECT o.id, u.id, 'data:image/png;base64,AA==', :d FROM {s}.ordenes_trabajo o JOIN {s}.usuarios u ON true"),
+                {"d": description},
+            )
+
+    _with_connection(legacy_evidences)
+    command.upgrade(_alembic_config(), "head")
+    stages = _with_connection(
+        lambda conn: [r[0] for r in conn.execute(text(f'SELECT etapa FROM "{DATABASE_SCHEMA}".evidencias ORDER BY id'))]
+    )
+    assert stages == ["BEFORE", "AFTER", "BEFORE", "BEFORE"]
+    assert _with_connection(_schema_diff) == []

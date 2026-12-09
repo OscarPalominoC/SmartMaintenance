@@ -25,3 +25,12 @@ const localStorageMock = (() => {
   };
 })();
 Object.defineProperty(window, 'localStorage', { value: localStorageMock });
+
+// jsdom has no object URLs: evidence previews and photos (C-15) need them.
+if (typeof URL.createObjectURL !== 'function') {
+  let objectUrlSeq = 0;
+  Object.assign(URL, {
+    createObjectURL: () => `blob:jsdom-${++objectUrlSeq}`,
+    revokeObjectURL: () => undefined,
+  });
+}

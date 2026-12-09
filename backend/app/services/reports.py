@@ -428,7 +428,7 @@ class ReportService:
                 "evidences": [
                     {
                         "id": e.id,
-                        "file_path": e.file_path,
+                        "stage": e.stage.value if e.stage else "",
                         "description": e.description or "Evidencia adjunta",
                         "uploaded_at": e.uploaded_at.strftime("%d/%m/%Y %H:%M") if e.uploaded_at else "",
                     }
@@ -845,7 +845,8 @@ class ReportService:
                     pdf.cell(190, 5, f"OT #{o['id']} ({o['equipment_code']}): {ev['description']} - Subido: {ev['uploaded_at']}", ln=True)
                     pdf.set_font("helvetica", "", 7.5)
                     pdf.set_text_color(100, 116, 139)
-                    pdf.cell(190, 4, f"Ruta de archivo: {ev['file_path']}", ln=True)
+                    stage_label = {"BEFORE": "Inicio", "AFTER": "Fin"}.get(ev["stage"], ev["stage"])
+                    pdf.cell(190, 4, f"Evidencia #{ev['id']} - Etapa: {stage_label}", ln=True)
                     pdf.ln(2)
 
         # --- SECCIÓN 6: TRAZABILIDAD Y AUDITORÍA ---

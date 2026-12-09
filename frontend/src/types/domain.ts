@@ -162,13 +162,22 @@ export interface WorkOrderActivity {
   date?: string | null;
 }
 
+/** Moment a photo documents (C-15): start or end of the work. */
+export type EvidenceStage = 'BEFORE' | 'AFTER';
+
 export interface WorkOrderEvidence {
   id: number;
   order_id: number;
   user_id: number;
-  file_path: string;
-  description?: string;
+  stage: EvidenceStage;
+  description?: string | null;
+  mime?: string | null;
+  size_bytes?: number | null;
+  width?: number | null;
+  height?: number | null;
   uploaded_at: string;
+  /** API path (relative to /api/v1) that serves the photo to an authenticated user. */
+  url: string;
 }
 
 export interface WorkOrderSignature {
@@ -544,11 +553,6 @@ export interface WorkOrderUpdatePayload {
 export interface ActivityUpdatePayload {
   description?: string;
   completed?: boolean;
-}
-
-export interface EvidenceCreatePayload {
-  file_path: string;
-  description?: string | null;
 }
 
 export interface SignatureCreatePayload {

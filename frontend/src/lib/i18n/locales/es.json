@@ -710,5 +710,38 @@
     "contactSupport": "Contactar soporte",
     "contextualHelp": "Ayuda Contextual",
     "openFull": "Abrir Centro de Ayuda Completo"
+  },
+  "evidences": {
+    "title": "Fotos de inicio y fin",
+    "stage": "Etapa",
+    "stageBefore": "Inicio",
+    "stageAfter": "Fin",
+    "takePhoto": "Tomar foto",
+    "fromGallery": "Elegir de la galería",
+    "formats": "JPG, PNG o WebP. El servidor las convierte a WebP sin metadatos.",
+    "counter": "{{count}}/{{max}}",
+    "counterLabel": "Fotos de la etapa (subidas y en cola)",
+    "limitReached": "Máximo {{max}} fotos por etapa: se ignoraron {{count}}.",
+    "tooLarge": "«{{name}}» pesa más de {{mb}} MB y no se agregó.",
+    "notImage": "«{{name}}» no es JPG, PNG ni WebP: no se agregó.",
+    "queued": "Fotos en cola",
+    "queuedAlt": "Foto en cola {{index}}",
+    "removeQueued": "Quitar foto {{index}}",
+    "upload": "Subir fotos ({{count}})",
+    "clearQueue": "Vaciar cola",
+    "uploading": "Subiendo {{count}} fotos…",
+    "emptyStage": "Aún no hay fotos de esta etapa.",
+    "photoAlt": "Foto de {{stage}} {{index}}",
+    "loadError": "No se pudo cargar la foto",
+    "open": "Ver foto {{index}} de {{stage}}",
+    "delete": "Eliminar foto",
+    "requirement": "Sube al menos una foto de inicio y una de fin para indicar que terminaste.",
+    "viewer": {
+      "title": "Visor de evidencias",
+      "previous": "Foto anterior",
+      "next": "Foto siguiente",
+      "close": "Cerrar visor",
+      "position": "{{current}} / {{total}}"
+    }
   }
 }

@@ -507,17 +507,15 @@ describe('C-05 third code review follow-ups', () => {
 describe('C-05 fourth code review follow-ups', () => {
   it('a failed camera evidence upload keeps the captured photo for a retry', async () => {
     const { CameraEvidenceCapture } = await import('../features/maintenance/components/CameraEvidenceCapture');
-    const compression = await import('../lib/utils/imageCompression');
-    vi.spyOn(compression, 'compressImage').mockResolvedValue({ dataUrl: 'data:image/jpeg;base64,AAA', sizeBytes: 3, width: 1, height: 1 } as never);
-    const onCapture = vi.fn().mockRejectedValue(new ApiError(413, 'too large'));
-    renderPage(<CameraEvidenceCapture onCapture={onCapture} />);
+    const onUpload = vi.fn().mockRejectedValue(new ApiError(413, 'too large'));
+    renderPage(<CameraEvidenceCapture counts={{ BEFORE: 0, AFTER: 0 }} onUpload={onUpload} />);
     const file = new File([new Uint8Array([137, 80, 78, 71])], 'p.png', { type: 'image/png' });
     fireEvent.change(screen.getByTestId('camera-file-input'), { target: { files: [file] } });
-    await screen.findByTestId('evidence-preview-img');
-    fireEvent.submit(screen.getByTestId('evidence-preview-form'));
-    await waitFor(() => expect(onCapture).toHaveBeenCalled());
+    await screen.findByTestId('queued-evidence');
+    fireEvent.click(screen.getByTestId('confirm-upload-evidence-btn'));
+    await waitFor(() => expect(onUpload).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.getByTestId('evidence-preview-img')).toBeInTheDocument();
+    expect(screen.getByTestId('queued-evidence')).toBeInTheDocument();
   });
 
   it('equipment grid view shows the error state on load failure', async () => {

@@ -710,5 +710,38 @@
     "contactSupport": "Contact support",
     "contextualHelp": "Contextual Help",
     "openFull": "Open Full Help Center"
+  },
+  "evidences": {
+    "title": "Start and end photos",
+    "stage": "Stage",
+    "stageBefore": "Start",
+    "stageAfter": "End",
+    "takePhoto": "Take photo",
+    "fromGallery": "Choose from gallery",
+    "formats": "JPG, PNG or WebP. The server converts them to metadata-free WebP.",
+    "counter": "{{count}}/{{max}}",
+    "counterLabel": "Photos for this stage (uploaded and queued)",
+    "limitReached": "At most {{max}} photos per stage: {{count}} were ignored.",
+    "tooLarge": "“{{name}}” is larger than {{mb}} MB and was not added.",
+    "notImage": "“{{name}}” is not JPG, PNG or WebP and was not added.",
+    "queued": "Queued photos",
+    "queuedAlt": "Queued photo {{index}}",
+    "removeQueued": "Remove photo {{index}}",
+    "upload": "Upload photos ({{count}})",
+    "clearQueue": "Clear queue",
+    "uploading": "Uploading {{count}} photos…",
+    "emptyStage": "No photos for this stage yet.",
+    "photoAlt": "{{stage}} photo {{index}}",
+    "loadError": "The photo could not be loaded",
+    "open": "View {{stage}} photo {{index}}",
+    "delete": "Delete photo",
+    "requirement": "Upload at least one start photo and one end photo to mark the work as finished.",
+    "viewer": {
+      "title": "Evidence viewer",
+      "previous": "Previous photo",
+      "next": "Next photo",
+      "close": "Close viewer",
+      "position": "{{current}} / {{total}}"
+    }
   }
 }

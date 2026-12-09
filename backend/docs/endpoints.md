@@ -1658,45 +1658,21 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 ---
 
 ### `POST /api/v1/work-orders/{order_id}/evidences`
-- **Descripción:** Registra una evidencia fotográfica o documental adjunta a la orden.
-- **Método HTTP:** `POST`
-- **Autenticación:** Requerida (`Bearer Token`).
+- **Descripción:** Sube fotos de inicio (`BEFORE`) o de fin (`AFTER`) de la orden (C-15). Cada foto se guarda como WebP sin metadatos (EXIF, GPS, XMP); lado mayor de 1600 px (`IMAGE_MAX_SIDE`) y calidad 75 (`WEBP_QUALITY`).
+- **Método HTTP:** `POST` (`multipart/form-data`)
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:write`.
+- **Reglas:**
+  - Solo el técnico asignado (403 a cualquier otro) y con la orden `IN_PROGRESS` (409 en otro estado).
+  - De 1 a 10 fotos por etapa contando las ya subidas (422 si se supera).
+  - Todo o nada: una foto inválida (no es JPEG, PNG ni WebP por sus *magic bytes*, está corrupta o supera 40 MP) rechaza la subida completa (422) y no se guarda ninguna.
+  - Cada original pesa como máximo `EVIDENCE_MAX_BYTES` (10 MB; 413 si se supera).
+  - Ya no se aceptan rutas, URLs externas ni JSON (422).
 - **Parámetros de Entrada:**
   - **Path:** `order_id` (*integer*, requerido): ID de la orden.
-  - **Body (JSON):**
-    - `file_path` (*string*, min: 1, requerido): URL o ruta de almacenamiento del archivo.
-    - `description` (*string*, opcional): Descripción de la evidencia (ej. Antes/Después).
-
-**Ejemplo de Solicitud:**
-```json
-{
-  "file_path": "https://storage.empresa.com/evidences/wo-10-sello-reemplazado.jpg",
-  "description": "Foto del sello nuevo instalado antes del ensamble final"
-}
-```
-
-- **Salida:** `201 Created` - Evidencia registrada.
-
-```json
-{
-  "id": 1,
-  "order_id": 10,
-  "user_id": 2,
-  "file_path": "https://storage.empresa.com/evidences/wo-10-sello-reemplazado.jpg",
-  "description": "Foto del sello nuevo instalado antes del ensamble final",
-  "uploaded_at": "2026-08-17T11:00:00"
-}
-```
-
----
-
-### `GET /api/v1/work-orders/{order_id}/evidences`
-- **Descripción:** Lista las evidencias adjuntas a una orden de trabajo.
-- **Método HTTP:** `GET`
-- **Autenticación:** Requerida (`Bearer Token`).
-- **Parámetros de Entrada:**
-  - **Path:** `order_id` (*integer*, requerido): ID de la orden.
-- **Salida:** `200 OK` - Lista de evidencias.
+  - **Form:**
+    - `stage` (`BEFORE` | `AFTER`, requerido).
+    - `files` (archivo, repetible, requerido): las fotos tal como se tomaron.
+- **Salida:** `201 Created` - Las evidencias creadas, en orden.
 
 ```json
 [
@@ -1704,19 +1680,42 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
     "id": 1,
     "order_id": 10,
     "user_id": 2,
-    "file_path": "https://storage.empresa.com/evidences/wo-10-sello-reemplazado.jpg",
-    "description": "Foto del sello nuevo instalado antes del ensamble final",
-    "uploaded_at": "2026-08-17T11:00:00"
+    "stage": "BEFORE",
+    "description": null,
+    "mime": "image/webp",
+    "size_bytes": 184233,
+    "width": 1600,
+    "height": 1200,
+    "uploaded_at": "2026-12-08T11:00:00Z",
+    "url": "/evidences/1/file"
   }
 ]
 ```
 
 ---
 
+### `GET /api/v1/work-orders/{order_id}/evidences`
+- **Descripción:** Lista las evidencias de una orden (sin el contenido de las fotos).
+- **Método HTTP:** `GET`
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:read`.
+- **Parámetros de Entrada:**
+  - **Path:** `order_id` (*integer*, requerido): ID de la orden.
+- **Salida:** `200 OK` - Lista de evidencias con la forma de la respuesta anterior.
+
+---
+
+### `GET /api/v1/evidences/{evidence_id}/file`
+- **Descripción:** Devuelve la foto de una evidencia de la empresa del usuario (C-15). La `url` de cada evidencia apunta aquí; el frontend la descarga con la sesión y la muestra como *blob URL*.
+- **Método HTTP:** `GET`
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:read`.
+- **Salida:** `200 OK` con `image/webp` (las evidencias anteriores a C-15 guardadas como *data URI* conservan su formato), `Cache-Control: private` y `X-Content-Type-Options: nosniff`. Evidencia de otra empresa o inexistente: `404`.
+
+---
+
 ### `DELETE /api/v1/work-orders/{order_id}/evidences/{evidence_id}`
-- **Descripción:** Elimina un registro de evidencia adjunto a la orden.
+- **Descripción:** Elimina una evidencia y su archivo, solo mientras la orden está `IN_PROGRESS` (409 después: las fotos de inicio y fin son el registro del trabajo).
 - **Método HTTP:** `DELETE`
-- **Autenticación:** Requerida (`Bearer Token`).
+- **Autenticación:** Requerida (`Bearer Token`), permiso `SIGNATURES:delete`.
 - **Parámetros de Entrada:**
   - **Path:**
     - `order_id` (*integer*, requerido): ID de la orden.

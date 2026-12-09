@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { WorkOrder, Equipment } from '../../types/domain';
+import { WorkOrder, Equipment, EvidenceStage, WorkOrderEvidence } from '../../types/domain';
 import { workOrdersApi } from '../../lib/api/services';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import {
@@ -20,6 +20,9 @@ import {
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { SignaturePad } from '../../components/forms/SignaturePad';
+import { CameraEvidenceCapture } from '../maintenance/components/CameraEvidenceCapture';
+import { EvidenceGallery } from '../maintenance/components/EvidenceGallery';
+import { evidenceCounts, hasStartAndEndPhotos } from '../maintenance/evidenceCounts';
 
 interface TechnicianDashboardProps {
   workOrders: WorkOrder[];
@@ -49,7 +52,8 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
     { id: 3, text: 'Reemplazo de consumibles / lubricación', done: false },
     { id: 4, text: 'Prueba de funcionamiento y calibración', done: false },
   ]);
-  const [evidenceUrl, setEvidenceUrl] = useState('');
+  const [evidences, setEvidences] = useState<WorkOrderEvidence[]>([]);
+  const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
   const [finalState, setFinalState] = useState<'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE'>('ACTIVE');
   const [signatureData, setSignatureData] = useState('');
   const [notes, setNotes] = useState('');
@@ -68,6 +72,47 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
     activeTab === 'upcoming' ? myOrders.filter(o => o.status === 'ASSIGNED') :
     myOrders.filter(o => o.priority === 'CRITICAL' || o.priority === 'HIGH');
 
+  // Opens the execution modal with the photos already uploaded (C-15).
+  // The order whose execution modal is open: late answers for another one are dropped.
+  const openOrderId = useRef<number | null>(null);
+  const savedSignature = useRef<string | null>(null);
+  const openExecution = (wo: WorkOrder) => {
+    openOrderId.current = wo.id;
+    setSelectedWo(wo);
+    setEvidences([]);
+    setExecModalOpen(true);
+    workOrdersApi
+      .getEvidences(wo.id)
+      .then((list) => {
+        if (openOrderId.current === wo.id) setEvidences(list);
+      })
+      .catch((err) => {
+        if (openOrderId.current === wo.id) showApiError(err);
+      });
+  };
+
+  const closeExecution = () => {
+    openOrderId.current = null;
+    setExecModalOpen(false);
+  };
+
+  const handleUploadEvidences = async (stage: EvidenceStage, files: Blob[]) => {
+    if (!selectedWo) return;
+    const orderId = selectedWo.id;
+    setIsUploadingEvidence(true);
+    try {
+      const fresh = await workOrdersApi.uploadEvidences(orderId, stage, files);
+      if (openOrderId.current === orderId) setEvidences((prev) => [...prev, ...fresh]);
+    } catch (err) {
+      showApiError(err);
+      throw err; // keep the queued photos for a retry
+    } finally {
+      setIsUploadingEvidence(false);
+    }
+  };
+
+  const canFinish = hasStartAndEndPhotos(evidences);
+
   const handleStartOrder = async (wo: WorkOrder) => {
     try {
       await workOrdersApi.update(wo.id, {
@@ -75,8 +120,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
         start_date: new Date().toISOString(),
       });
       onRefresh();
-      setSelectedWo({ ...wo, status: 'IN_PROGRESS' });
-      setExecModalOpen(true);
+      openExecution({ ...wo, status: 'IN_PROGRESS' });
     } catch (err) {
       showApiError(err);
     }
@@ -89,31 +133,27 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
   };
 
   const handleCompleteOrder = async () => {
-    if (!selectedWo) return;
+    if (!selectedWo || !canFinish) return;
     setIsSubmitting(true);
     try {
-      // 1. If evidence provided, attach
-      if (evidenceUrl) {
-        await workOrdersApi.addEvidence(selectedWo.id, {
-          file_path: evidenceUrl,
-          description: 'Evidencia fotográfica de cierre',
-        });
-      }
-      // 2. If signature captured, attach
-      if (signatureData) {
+      // 1. If a signature was drawn, attach it once: a retry after a failed review
+      //    request must not store the same signature again.
+      const signatureKey = `${selectedWo.id}:${signatureData}`;
+      if (signatureData && savedSignature.current !== signatureKey) {
         await workOrdersApi.addSignature(selectedWo.id, {
           type: 'TECHNICIAN',
           signature: signatureData,
         });
+        savedSignature.current = signatureKey;
       }
-      // 3. Complete work order
+      // 2. Request review
       await workOrdersApi.update(selectedWo.id, {
         status: 'IN_REVIEW', // Sends to supervisor review before final close
         notes: notes || 'Trabajo ejecutado según protocolo estándar',
         completion_date: new Date().toISOString(),
       });
       setIsSubmitting(false);
-      setExecModalOpen(false);
+      closeExecution();
       onRefresh();
     } catch (err) {
       showApiError(err);
@@ -244,10 +284,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                       </button>
                     ) : isInProgress ? (
                       <button
-                        onClick={() => {
-                          setSelectedWo(wo);
-                          setExecModalOpen(true);
-                        }}
+                        onClick={() => openExecution(wo)}
                         className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm"
                         data-testid={`resume-wo-${wo.id}`}
                       >
@@ -274,7 +311,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
       {execModalOpen && selectedWo && (
         <Modal
           isOpen={execModalOpen}
-          onClose={() => setExecModalOpen(false)}
+          onClose={() => closeExecution()}
           title={`Ejecución Técnica - OT #${selectedWo.id}`}
           size="lg"
         >
@@ -311,13 +348,14 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                 <Camera className="w-4 h-4 text-indigo-600" />
                 {t('technician.addEvidence')}
               </h4>
-              <input
-                type="text"
-                value={evidenceUrl}
-                onChange={e => setEvidenceUrl(e.target.value)}
-                placeholder="URL o ruta de fotografía (ej: https://images.unsplash.com/...)"
-                className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
-              />
+              <div className="space-y-3">
+                <CameraEvidenceCapture
+                  counts={evidenceCounts(evidences)}
+                  onUpload={handleUploadEvidences}
+                  isLoading={isUploadingEvidence}
+                />
+                <EvidenceGallery evidences={evidences} />
+              </div>
             </div>
 
             {/* Step 3: Final Equipment State & Notes */}
@@ -363,14 +401,25 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
             </div>
 
             {/* Modal Actions */}
+            {!canFinish && (
+              <p
+                id="evidence-requirement-hint"
+                className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3"
+                data-testid="evidence-requirement-hint"
+              >
+                {t('evidences.requirement')}
+              </p>
+            )}
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-              <Button variant="outline" onClick={() => setExecModalOpen(false)}>
+              <Button variant="outline" onClick={() => closeExecution()}>
                 {t('common.cancel')}
               </Button>
               <Button
                 variant="primary"
                 onClick={handleCompleteOrder}
                 isLoading={isSubmitting}
+                disabled={!canFinish}
+                aria-describedby={canFinish ? undefined : 'evidence-requirement-hint'}
                 data-testid="confirm-complete-wo-btn"
               >
                 {t('technician.signAndComplete')}

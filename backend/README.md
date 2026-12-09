@@ -289,10 +289,12 @@ Al arrancar la aplicación en `app/main.py`:
 
 ## Gestión Segura de Evidencias Multimedia
 
-- Subida multipart (`POST /api/v1/work-orders/{order_id}/evidences/upload`).
-- Validación de extensiones permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`).
-- Almacenamiento seguro en disco con nombres aleatorios no colisionables.
-- Endpoint de descarga protegido que valida la pertenencia de la evidencia al tenant.
+- Fotos de inicio (`BEFORE`) y de fin (`AFTER`), de 1 a 10 por etapa, en una subida multipart todo o nada (`POST /api/v1/work-orders/{order_id}/evidences` con `stage` y `files`). Solo sube el técnico asignado con la OT `IN_PROGRESS`.
+- `app/services/images.py`: formato real por *magic bytes* (JPEG, PNG, WebP), límite de 40 MP contra bombas de descompresión, orientación EXIF aplicada y todos los metadatos eliminados; se guarda un WebP (`IMAGE_MAX_SIDE`, `WEBP_QUALITY`). Cada original admite hasta `EVIDENCE_MAX_BYTES`.
+- Almacenamiento fuera del web root en `EVIDENCE_DIR/<company_id>/<uuid>.webp` (`app/services/evidence_files.py`); al borrar la evidencia se borra el archivo.
+- Lectura solo con sesión y filtrada por empresa: `GET /api/v1/evidences/{id}/file` (`Cache-Control: private`). Las respuestas JSON nunca incluyen el contenido ni la ruta.
+- Solo el técnico asignado pasa una OT a `IN_REVIEW` (403) y solo con al menos una foto de inicio y una de fin (409). Las evidencias se borran únicamente con la OT `IN_PROGRESS`.
+- La conversión corre en un hilo aparte (no bloquea el event loop) y la subida bloquea la fila de la OT antes de volver a contar, así que dos subidas simultáneas no superan las 10 fotos por etapa.
 
 ---
 

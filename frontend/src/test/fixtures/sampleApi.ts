@@ -92,7 +92,7 @@ export const SAMPLE_ACTIVITIES = (orderId: number): WorkOrderActivity[] =>
 
 export const SAMPLE_EVIDENCES = (orderId: number): WorkOrderEvidence[] =>
   [
-    { id: 1, order_id: orderId, user_id: 1, file_path: 'data:image/png;base64,iVBORw0KGgo=', description: 'Estado inicial del rotor', uploaded_at: '2026-08-20' },
+    { id: 1, order_id: orderId, user_id: 1, stage: 'BEFORE', description: 'Estado inicial del rotor', uploaded_at: '2026-08-20', url: '/evidences/1/file' },
   ] as WorkOrderEvidence[];
 
 export const SAMPLE_INCIDENTS: Incident[] = [
@@ -130,7 +130,13 @@ export function mockSampleApi(): void {
   vi.spyOn(workOrdersApi, 'getSignatures').mockResolvedValue([]);
   vi.spyOn(workOrdersApi, 'addActivity').mockImplementation(async (id, p) => ({ id: nextId++, order_id: id, completed: false, date: null, ...(p as object) }) as WorkOrderActivity);
   vi.spyOn(workOrdersApi, 'updateActivity').mockImplementation(async (_o, a, p) => ({ id: a, ...(p as object) }) as unknown as WorkOrderActivity);
-  vi.spyOn(workOrdersApi, 'uploadEvidence').mockImplementation(async (id, p) => ({ id: nextId++, order_id: id, user_id: 1, uploaded_at: '', ...p }) as WorkOrderEvidence);
+  vi.spyOn(workOrdersApi, 'uploadEvidences').mockImplementation(async (id, stage, files) =>
+    files.map(() => {
+      const evId = nextId++;
+      return { id: evId, order_id: id, user_id: 1, stage, uploaded_at: '', url: `/evidences/${evId}/file` } as WorkOrderEvidence;
+    }),
+  );
+  vi.spyOn(workOrdersApi, 'getEvidenceBlob').mockResolvedValue(new Blob(['x'], { type: 'image/webp' }));
 
   vi.spyOn(usersApi, 'getAll').mockResolvedValue(SAMPLE_USERS);
   vi.spyOn(usersApi, 'getTechniciansWorkload').mockResolvedValue([]);

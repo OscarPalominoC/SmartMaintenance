@@ -10,6 +10,7 @@ import {
   MaintenanceType,
   WorkOrderActivity,
   WorkOrderEvidence,
+  EvidenceStage,
   WorkOrderSignature,
   SignatureType,
   WorkOrderCreatePayload,
@@ -42,6 +43,9 @@ import { Button } from '../../components/ui/Button';
 import { SignaturePad } from '../../components/forms/SignaturePad';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { CameraEvidenceCapture } from './components/CameraEvidenceCapture';
+import { EvidenceGallery } from './components/EvidenceGallery';
+import { evidenceCounts } from './evidenceCounts';
+import { useAuth } from '../../app/providers/AuthProvider';
 
 const priorityColors: Record<string, string> = {
   CRITICAL: 'bg-red-100 text-red-900',
@@ -85,6 +89,7 @@ const isMaintenanceTechnician = (user: User): boolean => {
 export const WorkOrdersPage: React.FC = () => {
   const { t } = useTranslation();
   const { canWrite, canDelete, canApprove, canRead } = usePermissions();
+  const { user } = useAuth();
   // Evidence and signatures belong to the SIGNATURES module on the server (C-07).
   const canSeeEvidence = canRead('SIGNATURES');
   const canAddEvidence = canWrite('SIGNATURES');
@@ -107,6 +112,11 @@ export const WorkOrdersPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'view'>('create');
   const [selectedWo, setSelectedWo] = useState<WorkOrder | null>(null);
+  // The order shown in the detail modal, for answers that arrive after it changed.
+  const selectedOrderId = useRef<number | null>(null);
+  useEffect(() => {
+    selectedOrderId.current = selectedWo?.id ?? null;
+  }, [selectedWo]);
   const [viewTab, setViewTab] = useState<'details' | 'activities' | 'evidences' | 'signatures'>('details');
 
   // Checklist / Activities
@@ -115,8 +125,6 @@ export const WorkOrdersPage: React.FC = () => {
 
   // Evidences
   const [evidences, setEvidences] = useState<WorkOrderEvidence[]>([]);
-  const [newEvidenceUrl, setNewEvidenceUrl] = useState('');
-  const [newEvidenceDesc, setNewEvidenceDesc] = useState('');
 
   // Signatures
   const [signatures, setSignatures] = useState<WorkOrderSignature[]>([]);
@@ -310,39 +318,21 @@ export const WorkOrdersPage: React.FC = () => {
     }
   };
 
-  // Capture Evidence via Camera / Gallery with Auto-compression
+  // Start/end photos (C-15): only the assigned technician, while the order is in progress.
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
-  const handleCaptureEvidence = async (evidence: { dataUrl: string; description: string; stage: string }) => {
+  const handleUploadEvidences = async (stage: EvidenceStage, files: Blob[]) => {
     if (!selectedWo) return;
+    const orderId = selectedWo.id;
     try {
       setIsUploadingEvidence(true);
-      const fresh = await workOrdersApi.uploadEvidence(selectedWo.id, {
-        file_path: evidence.dataUrl,
-        description: evidence.description,
-      });
-      setEvidences((prev) => [...prev, fresh]);
+      const fresh = await workOrdersApi.uploadEvidences(orderId, stage, files);
+      // A late answer for an order that is no longer open must not land in this gallery.
+      if (selectedOrderId.current === orderId) setEvidences((prev) => [...prev, ...fresh]);
     } catch (err) {
       showApiError(err);
-      throw err; // let the camera component keep the captured photo
+      throw err; // the capture component keeps the queued photos
     } finally {
       setIsUploadingEvidence(false);
-    }
-  };
-
-  // Evidence handlers (URL manual)
-  const handleAddEvidence = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedWo || !newEvidenceUrl.trim()) return;
-    try {
-      const fresh = await workOrdersApi.uploadEvidence(selectedWo.id, {
-        file_path: newEvidenceUrl.trim(),
-        description: newEvidenceDesc.trim() || undefined,
-      });
-      setEvidences([...evidences, fresh]);
-      setNewEvidenceUrl('');
-      setNewEvidenceDesc('');
-    } catch (err) {
-      showApiError(err);
     }
   };
 
@@ -985,49 +975,14 @@ export const WorkOrdersPage: React.FC = () => {
             {/* Tab: Evidences with Mobile Camera Capture & Compression */}
             {viewTab === 'evidences' && (
               <div className="space-y-4">
-                {canAddEvidence && (
+                {canAddEvidence && selectedWo.status === 'IN_PROGRESS' && selectedWo.technician_id === user?.id && (
                   <CameraEvidenceCapture
-                    onCapture={handleCaptureEvidence}
+                    counts={evidenceCounts(evidences)}
+                    onUpload={handleUploadEvidences}
                     isLoading={isUploadingEvidence}
                   />
                 )}
-
-                <div className="space-y-2">
-                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    Evidencias Registradas ({evidences.length})
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-60 overflow-y-auto p-1">
-                    {evidences.length === 0 ? (
-                      <p className="col-span-2 text-xs text-secondary text-center py-6 italic bg-slate-50 dark:bg-slate-800/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
-                        No hay evidencias fotográficas registradas en esta orden.
-                      </p>
-                    ) : (
-                      evidences.map((ev) => (
-                        <div
-                          key={ev.id}
-                          className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm flex flex-col"
-                          data-testid="evidence-card-item"
-                        >
-                          <div className="h-32 bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                            <img
-                              src={ev.file_path}
-                              alt={ev.description || 'Evidencia'}
-                              className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                            />
-                          </div>
-                          <div className="p-3 text-xs flex-1 flex flex-col justify-between">
-                            <p className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">
-                              {ev.description || 'Fotografía de evidencia'}
-                            </p>
-                            <span className="text-[10px] text-slate-400 mt-2 block">
-                              {ev.uploaded_at?.split('T')[0] || 'Fecha reciente'}
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
+                <EvidenceGallery evidences={evidences} />
               </div>
             )}
 

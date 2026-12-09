@@ -3,13 +3,22 @@
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    computed_field,
+    field_validator,
+)
 
 from app.enums import (
     AuditAction,
     CalendarStatus,
     Criticality,
     EquipmentStatus,
+    EvidenceStage,
     IncidentStatus,
     Priority,
     SignatureType,
@@ -567,22 +576,27 @@ class ActivityRead(ORMModel):
     date: datetime | None
 
 
-class EvidenceCreate(StrictModel):
-    """Payload for uploading evidence file details."""
-
-    file_path: str = Field(min_length=1)
-    description: str | None = None
-
-
 class EvidenceRead(ORMModel):
-    """Work order evidence response representation."""
+    """
+    Work order evidence (C-15). The photo itself is never in the payload: ``url`` is
+    the authenticated API path that serves it (relative to /api/v1).
+    """
 
     id: int
     order_id: int
     user_id: int
-    file_path: str
+    stage: EvidenceStage
     description: str | None
+    mime: str | None = None
+    size_bytes: int | None = None
+    width: int | None = None
+    height: int | None = None
     uploaded_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def url(self) -> str:
+        return f"/evidences/{self.id}/file"
 
 
 class SignatureCreate(StrictModel):

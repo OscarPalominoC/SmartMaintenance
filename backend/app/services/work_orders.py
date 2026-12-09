@@ -1,12 +1,13 @@
 """Work order, checklist activity, evidence, and signature service use cases."""
 
+import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import AuditAction, EquipmentStatus, WorkOrderStatus
+from app.enums import AuditAction, EquipmentStatus, EvidenceStage, WorkOrderStatus
 from app.models import DigitalSignature, Evidence, User, WorkOrder, WorkOrderActivity
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.users import UserRepository
@@ -19,11 +20,13 @@ from app.repositories.work_orders import (
 from app.schemas import (
     ActivityCreate,
     ActivityUpdate,
-    EvidenceCreate,
     SignatureCreate,
     WorkOrderCreate,
     WorkOrderUpdate,
 )
+
+# C-15: 1 to 10 photos per stage (start and end).
+MAX_EVIDENCES_PER_STAGE = 10
 
 
 class WorkOrderService:
@@ -190,6 +193,24 @@ class WorkOrderService:
             if order.status == WorkOrderStatus.OPEN and not payload.status:
                 order.status = WorkOrderStatus.ASSIGNED
 
+        if payload.status == WorkOrderStatus.IN_REVIEW and order.status != WorkOrderStatus.IN_REVIEW:
+            # Hold the row: uploads and deletes of evidences wait, so the count stays true.
+            await self.orders.lock(order.id)
+            technician_id = (
+                payload.technician_id if "technician_id" in payload.model_fields_set else order.technician_id
+            )
+            if order.technician_id != actor.id or technician_id != actor.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only the assigned technician can request review",
+                )
+            counts = await self.evidences.count_by_stage(order.id)
+            if not counts[EvidenceStage.BEFORE] or not counts[EvidenceStage.AFTER]:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Upload at least one start photo and one end photo before requesting review",
+                )
+
         if payload.status:
             if payload.status == WorkOrderStatus.IN_PROGRESS and not order.start_date:
                 order.start_date = datetime.now(UTC)
@@ -286,57 +307,111 @@ class WorkOrderService:
 
     # --- Evidences ---
 
-    async def add_evidence(
-        self, order_id: int, payload: EvidenceCreate, actor: User
-    ) -> Evidence:
+    async def add_evidences(
+        self, order_id: int, stage: EvidenceStage, uploads: Sequence[bytes], actor: User
+    ) -> Sequence[Evidence]:
         """
-        Attach photographic/file evidence record to a work order.
+        Store start/end photos of a work order as WebP (C-15). All or nothing: one
+        invalid photo, or more than 10 for the stage, rejects the whole upload.
 
-        Args:
-            order_id: Target work order ID.
-            payload: File attachment details.
-            actor: Requesting user entity.
-
-        Returns:
-            Created Evidence record.
+        Only the assigned technician uploads, while the order is IN_PROGRESS.
         """
+        from app.core.config import get_settings
+        from app.services import evidence_files
+        from app.services.images import InvalidImageError, to_webp
+
         order = await self.get(order_id, actor)
-
-        file_data = payload.file_path.strip() if payload.file_path else ""
-        if not file_data:
+        if order.technician_id != actor.id:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Evidence file path or data is required",
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the assigned technician can upload evidences",
+            )
+        if order.status != WorkOrderStatus.IN_PROGRESS:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Evidences can only be uploaded while the work order is in progress",
+            )
+        if not uploads:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Attach at least one photo")
+        existing = (await self.evidences.count_by_stage(order.id))[stage]
+        if existing + len(uploads) > MAX_EVIDENCES_PER_STAGE:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"At most {MAX_EVIDENCES_PER_STAGE} photos per stage ({existing} already uploaded)",
             )
 
-        if file_data.startswith("data:"):
-            header, _, encoded = file_data.partition(",")
-            if not any(header.startswith(f"data:{mime}") for mime in ("image/jpeg", "image/png", "image/webp", "image/jpg", "application/pdf")):
+        settings = get_settings()
+        processed = []
+        for index, data in enumerate(uploads, start=1):
+            if len(data) > settings.evidence_max_bytes:
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Invalid file format. Allowed formats: JPEG, PNG, WebP, PDF",
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    detail=f"Photo {index} exceeds {settings.evidence_max_bytes // (1024 * 1024)} MB",
                 )
-            approx_bytes = len(encoded) * 3 / 4
-            if approx_bytes > 2 * 1024 * 1024:
+            try:
+                # CPU-bound decoding and encoding run off the event loop.
+                processed.append(
+                    await asyncio.to_thread(
+                        to_webp, data, max_side=settings.image_max_side, quality=settings.webp_quality
+                    )
+                )
+            except InvalidImageError as error:
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Evidence file exceeds maximum allowed size of 2MB",
-                )
-        elif not (file_data.startswith("http://") or file_data.startswith("https://") or file_data.startswith("/") or any(file_data.lower().endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp", ".pdf"))):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid evidence file reference or extension",
-            )
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"Photo {index}: {error}"
+                ) from error
 
-        ev = Evidence(
-            order_id=order.id,
-            user_id=actor.id,
-            file_path=payload.file_path,
-            description=payload.description,
-        )
-        await self.evidences.add(ev)
-        await self.evidences.save()
-        return await self.evidences.refresh(ev)
+        written: list[str] = []
+        try:
+            # Concurrent uploads to the same order wait here, then count again: the
+            # 10-per-stage limit and the IN_PROGRESS state hold at commit time.
+            locked = await self.orders.lock(order.id)
+            if locked is not None and locked.technician_id != actor.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only the assigned technician can upload evidences",
+                )
+            if locked is None or locked.status != WorkOrderStatus.IN_PROGRESS:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Evidences can only be uploaded while the work order is in progress",
+                )
+            existing = (await self.evidences.count_by_stage(order.id))[stage]
+            if existing + len(processed) > MAX_EVIDENCES_PER_STAGE:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"At most {MAX_EVIDENCES_PER_STAGE} photos per stage ({existing} already uploaded)",
+                )
+            evidences: list[Evidence] = []
+            for image in processed:
+                relative = await asyncio.to_thread(evidence_files.save, actor.company_id, image.data)
+                written.append(relative)
+                evidence = Evidence(
+                    order_id=order.id, user_id=actor.id, file_path=relative, stage=stage,
+                    mime=image.mime, size_bytes=image.size_bytes, sha256=image.sha256,
+                    width=image.width, height=image.height,
+                )
+                await self.evidences.add(evidence)
+                evidences.append(evidence)
+            await self.evidences.save()
+        except BaseException:
+            await self.session.rollback()
+            for relative in written:  # no orphan files when the database refuses the rows
+                evidence_files.delete(relative)
+            raise
+        return [await self.evidences.refresh(evidence) for evidence in evidences]
+
+    async def get_evidence_file(self, evidence_id: int, actor: User) -> tuple[bytes, str]:
+        """Bytes and MIME of an evidence of the actor's company (another company: 404)."""
+        from app.services import evidence_files
+
+        evidence = await self.evidences.get(evidence_id)
+        if evidence is not None:
+            order = await self.orders.get(evidence.order_id)
+            if order is not None and order.company_id == actor.company_id:
+                content = evidence_files.read(evidence.file_path)
+                if content is not None:
+                    return content
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evidence record not found")
 
     async def list_evidences(self, order_id: int, actor: User) -> Sequence[Evidence]:
         """
@@ -363,15 +438,26 @@ class WorkOrderService:
             evidence_id: Evidence ID.
             actor: Requesting user entity.
         """
-        await self.get(order_id, actor)
+        order = await self.get(order_id, actor)
         ev = await self.evidences.get(evidence_id)
         if not ev or ev.order_id != order_id:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Evidence record not found",
             )
+        locked = await self.orders.lock(order.id)  # a concurrent review request waits
+        if locked is None or locked.status != WorkOrderStatus.IN_PROGRESS:
+            # Once review is requested the start/end photos are the record of the work.
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Evidences can only be deleted while the work order is in progress",
+            )
+        from app.services import evidence_files
+
+        stored = ev.file_path
         await self.evidences.delete(ev)
         await self.evidences.save()
+        evidence_files.delete(stored)  # after the commit: a failed delete keeps the file
 
     # --- Digital Signatures ---
 

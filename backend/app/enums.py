@@ -86,3 +86,10 @@ class AuditAction(StrEnum):
     DEACTIVATE = "DEACTIVATE"
     REACTIVATE = "REACTIVATE"
     STATUS_CHANGE = "STATUS_CHANGE"
+
+
+class EvidenceStage(StrEnum):
+    """Moment of a work order a photo documents (C-15): start or end."""
+
+    BEFORE = "BEFORE"
+    AFTER = "AFTER"

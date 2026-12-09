@@ -28,6 +28,7 @@ from app.enums import (
     CalendarStatus,
     Criticality,
     EquipmentStatus,
+    EvidenceStage,
     IncidentStatus,
     Priority,
     SignatureType,
@@ -320,8 +321,18 @@ class Evidence(Base):
         "orden_id", ForeignKey("ordenes_trabajo.id", ondelete="CASCADE")
     )
     user_id: Mapped[int] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
+    # New evidences (C-15): "<company_id>/<uuid>.webp" under EVIDENCE_DIR. Older rows may
+    # still hold a data URI; they are served by the same endpoint, never exposed as is.
     file_path: Mapped[str] = mapped_column("archivo", Text())
     description: Mapped[str | None] = mapped_column("descripcion", Text())
+    stage: Mapped[EvidenceStage] = mapped_column(
+        "etapa", SqlEnum(EvidenceStage, name="etapa_evidencia", schema=DATABASE_SCHEMA)
+    )
+    mime: Mapped[str | None] = mapped_column(String(50))
+    size_bytes: Mapped[int | None] = mapped_column("tamano_bytes", Integer)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    width: Mapped[int | None] = mapped_column("ancho", Integer)
+    height: Mapped[int | None] = mapped_column("alto", Integer)
     uploaded_at: Mapped[datetime] = mapped_column(
         "fecha_subida", DateTime(timezone=True), server_default=func.now()
     )

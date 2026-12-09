@@ -19,7 +19,7 @@ import {
   CompanyUpdatePayload,
   EquipmentCreatePayload,
   EquipmentUpdatePayload,
-  EvidenceCreatePayload,
+  EvidenceStage,
   IncidentCreatePayload,
   IncidentUpdatePayload,
   LoginPayload,
@@ -215,10 +215,19 @@ export const workOrdersApi = {
     }),
 
   getEvidences: (orderId: number) => apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`),
-  addEvidence: (orderId: number, data: EvidenceCreatePayload) =>
-    apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
-  uploadEvidence: (orderId: number, data: EvidenceCreatePayload) =>
-    apiClient<WorkOrderEvidence>(`/work-orders/${orderId}/evidences`, { method: 'POST', body: JSON.stringify(data) }),
+  /** Start/end photos as taken (C-15): one multipart request, all or nothing on the server. */
+  uploadEvidences: (orderId: number, stage: EvidenceStage, files: Blob[]) => {
+    const body = new FormData();
+    body.append('stage', stage);
+    files.forEach((file, index) => body.append('files', file, file instanceof File ? file.name : `photo-${index + 1}.jpg`));
+    return apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`, { method: 'POST', body });
+  },
+  /** The photo bytes, with the same authentication and renewal as any other call. */
+  getEvidenceBlob: async (evidence: Pick<WorkOrderEvidence, 'url'>) => {
+    const res = await apiFetch(evidence.url, { headers: { Accept: 'image/*' } });
+    await throwIfNotOk(res);
+    return res.blob();
+  },
   deleteEvidence: (orderId: number, evidenceId: number) =>
     apiClient<void>(`/work-orders/${orderId}/evidences/${evidenceId}`, { method: 'DELETE' }),
 

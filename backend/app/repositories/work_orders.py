@@ -2,9 +2,10 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.enums import EvidenceStage
 from app.models import DigitalSignature, Evidence, WorkOrder, WorkOrderActivity
 from app.repositories.base import Repository
 
@@ -20,6 +21,12 @@ class WorkOrderRepository(Repository[WorkOrder]):
             session: Active database session.
         """
         super().__init__(session, WorkOrder)
+
+    async def lock(self, order_id: int) -> WorkOrder | None:
+        """Re-read a work order holding its row lock until the transaction ends (PostgreSQL)."""
+        return await self.session.scalar(
+            select(WorkOrder).where(WorkOrder.id == order_id).with_for_update().execution_options(populate_existing=True)
+        )
 
     async def list_by_company(self, company_id: int) -> Sequence[WorkOrder]:
         """
@@ -91,9 +98,19 @@ class EvidenceRepository(Repository[Evidence]):
         """
         return (
             await self.session.scalars(
-                select(Evidence).where(Evidence.order_id == order_id)
+                select(Evidence).where(Evidence.order_id == order_id).order_by(Evidence.id)
             )
         ).all()
+
+    async def count_by_stage(self, order_id: int) -> dict[EvidenceStage, int]:
+        """Evidences of a work order per stage (C-15: 1 to 10 each)."""
+        rows = await self.session.execute(
+            select(Evidence.stage, func.count()).where(Evidence.order_id == order_id).group_by(Evidence.stage)
+        )
+        counts = {stage: 0 for stage in EvidenceStage}
+        for stage, total in rows.all():
+            counts[EvidenceStage(stage)] = int(total)
+        return counts
 
 
 class DigitalSignatureRepository(Repository[DigitalSignature]):

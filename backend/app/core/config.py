@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     exports_dir: Path = _BACKEND_ROOT / "exports"
     # Evidence photos: used from C-15. Outside the web root; Docker mounts a volume here.
     evidence_dir: Path = _BACKEND_ROOT / "evidence"
+    # Evidence photos (C-15): size limit of each original, and the stored WebP rendition.
+    evidence_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    image_max_side: int = Field(default=1600, ge=320, le=8000)
+    webp_quality: int = Field(default=75, ge=1, le=100)
 
     # Outgoing email: used from C-14. An empty SMTP_HOST disables sending.
     smtp_host: str = ""

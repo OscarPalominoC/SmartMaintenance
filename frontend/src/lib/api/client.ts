@@ -335,8 +335,10 @@ export async function apiFetch(endpoint: string, options: RequestOptions = {}): 
   const url = buildUrl(endpoint, params);
 
   const send = (token: string | null) => {
+    // FormData (file uploads) sets its own multipart boundary: never force JSON on it.
+    const isForm = typeof FormData !== 'undefined' && customConfig.body instanceof FormData;
     const reqHeaders: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
       ...(headers as Record<string, string>),
     };

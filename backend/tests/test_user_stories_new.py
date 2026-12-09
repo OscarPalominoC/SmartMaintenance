@@ -129,14 +129,13 @@ def test_workshop_manager_kanban_and_workload() -> None:
 
         assert wo["status"] == "OPEN"
 
-        # Check IN_REVIEW transition support in WorkOrderStatus
+        # Only the assigned technician requests review, with start and end photos (C-15).
         patch_res = client.patch(
             f"/api/v1/work-orders/{wo['id']}",
             headers=headers,
             json={"status": "IN_REVIEW"},
         )
-        assert patch_res.status_code == 200
-        assert patch_res.json()["status"] == "IN_REVIEW"
+        assert patch_res.status_code == 403
 
         # Reprogram Work Order
         new_date = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
@@ -201,13 +200,13 @@ def test_technician_workflow_start_evidence_signature() -> None:
         ).json()
         assert act_done["completed"] is True
 
-        # Attach Evidence Photo
+        # External photo URLs are refused (C-15): evidences are uploaded files only.
         evi = client.post(
             f"/api/v1/work-orders/{wo['id']}/evidences",
             headers=headers,
             json={"file_path": "https://example.com/foto_antes.jpg", "description": "Estado inicial"},
-        ).json()
-        assert evi["file_path"] == "https://example.com/foto_antes.jpg"
+        )
+        assert evi.status_code == 422
 
         # Attach Digital Signature
         sig = client.post(
