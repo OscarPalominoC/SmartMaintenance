@@ -1,0 +1,2 @@
+# Load test tools (C-25); not part of the app image nor the CI.
+locust>=2.31,<3.0

@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password_async, verify_password_async
 from app.models import User
 from app.repositories.users import UserRepository
 from app.schemas import (
@@ -76,7 +76,7 @@ class UserService:
             first_name=payload.first_name,
             last_name=payload.last_name,
             email=payload.email,
-            password_hash=hash_password(payload.password),
+            password_hash=await hash_password_async(payload.password),
             phone=payload.phone,
             is_owner=False,
             active=True,
@@ -304,7 +304,7 @@ class UserService:
             payload: Current and new passwords.
             actor: Requesting user entity.
         """
-        if not verify_password(payload.current_password, actor.password_hash):
+        if not await verify_password_async(payload.current_password, actor.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Current password verification failed",
@@ -312,7 +312,7 @@ class UserService:
         # The new hash and the cut-off commit in one transaction (_end_sessions commits):
         # never a changed password with the old tokens still alive (C-04).
         user_id, company_id = actor.id, actor.company_id
-        actor.password_hash = hash_password(payload.new_password)
+        actor.password_hash = await hash_password_async(payload.new_password)
         await self._end_sessions(user_id)
         from app.services.auth import issue_tokens
 

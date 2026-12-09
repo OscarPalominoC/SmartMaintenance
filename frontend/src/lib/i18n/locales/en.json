@@ -121,7 +121,9 @@
       "totalEquipment": "Total Equipment",
       "activeRate": "{{active}} active ({{rate}}%)",
       "activeEquipment": "Active Equipment",
-      "availabilityRate": "{{rate}}% uptime",
+      "availability": "Operational availability",
+      "reliabilityDetail": "MTBF {{mtbf}} h · MTTR {{mttr}} h · last {{days}} days",
+      "noReliabilityData": "No failures or repairs recorded in the period",
       "pendingMaintenance": "Pending Maintenance",
       "urgentCount": "{{count}} open incidents",
       "openWorkOrders": "Active Work Orders",
@@ -447,7 +449,7 @@
       "criticalDown": "Critical Down",
       "overdueMaintenances": "{{count}} overdue",
       "compliance": "Compliance %",
-      "complianceSub": "Asset uptime ratio"
+      "complianceSub": "Completed / due preventive tasks"
     },
     "downloading": "Downloading report...",
     "downloadTitle": "Download",
@@ -994,7 +996,11 @@
       "status": "Status",
       "nextMaintenance": "Next maint."
     },
-    "mttrHint": "Average technical resolution time"
+    "mttrHint": "Average technical resolution time",
+    "plantAvailability": "{{value}} operational availability",
+    "hoursValue": "{{value}} h",
+    "overdueCount_one": "{{count}} overdue maintenance",
+    "overdueCount_other": "{{count}} overdue maintenances"
   },
   "workshop": {
     "title": "Workshop Control Center",
@@ -1091,7 +1097,8 @@
     "assetRecords": "Equipment records",
     "viewAudit": "View audit",
     "viewRecord": "View record",
-    "criticality": "Criticality {{level}}"
+    "criticality": "Criticality {{level}}",
+    "complianceHint": "Completed / due preventive tasks, last {{days}} days"
   },
   "notificationsCenter": {
     "title": "Notifications Center",

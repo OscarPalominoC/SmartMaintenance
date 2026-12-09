@@ -314,7 +314,8 @@ export interface ReportSummaryMetrics {
   corrective_count: number;
   total_incidents: number;
   preventive_compliance_rate: number;
-  mttr_hours: number;
+  /** Null when the selection has no repairs (C-25). */
+  mttr_hours: number | null;
 }
 
 export interface ReportPreviewData {
@@ -360,6 +361,7 @@ export interface ReportItem {
   generated_at: string;
 }
 
+/** Tenant KPIs aggregated in SQL (C-25). Reliability KPIs are null without data. */
 export interface DashboardMetrics {
   total_equipment: number;
   active_equipment: number;
@@ -372,8 +374,18 @@ export interface DashboardMetrics {
   open_incidents: number;
   overdue_maintenances: number;
   upcoming_maintenances?: number;
-  preventive_compliance_rate?: number;
-  mttr_hours?: number;
+  /** Days covered by compliance, MTTR, MTBF and availability. */
+  reliability_window_days?: number;
+  /** Completed / due preventive occurrences, 0..100. */
+  preventive_compliance_rate?: number | null;
+  mttr_hours?: number | null;
+  mttr_p50_hours?: number | null;
+  mttr_p90_hours?: number | null;
+  mtbf_hours?: number | null;
+  /** MTBF / (MTBF + MTTR), a 0..1 fraction. */
+  availability?: number | null;
+  repairs_count?: number;
+  failures_count?: number;
   top_failing_equipment?: Array<{
     equipment_id: number;
     code: string;
@@ -381,6 +393,8 @@ export interface DashboardMetrics {
     incidents_count: number;
   }>;
   monthly_trends?: Array<{
+    /** YYYY-MM (UTC); formatted with formatMonth. */
+    month: string;
     name: string;
     Completed: number;
     Scheduled: number;

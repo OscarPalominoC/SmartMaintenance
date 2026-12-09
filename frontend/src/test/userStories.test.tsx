@@ -292,7 +292,7 @@ describe('TDD-011: Reports — KPIs cargados del backend (no hardcodeados)', () 
     renderWithProviders(<ReportsPage />);
     // KPI cards render once the (mocked) metrics arrive; zeros are never shown as data (C-05).
     expect(await screen.findByTestId('kpi-total-equipment')).toBeInTheDocument();
-    expect(screen.getByTestId('kpi-active-equipment')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-availability')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-pending-maintenance')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-completed-wo')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-critical-down')).toBeInTheDocument();

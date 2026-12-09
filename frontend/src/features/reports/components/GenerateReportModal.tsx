@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatDate } from '../../../lib/utils/formatters';
+import { formatDate, formatNumber } from '../../../lib/utils/formatters';
 import { equipmentApi, reportsApi, companyApi } from '../../../lib/api/services';
 import { Equipment, ReportGenerateRequest, ReportPreviewData, ReportItem, Company } from '../../../types/domain';
 import { useToast } from '../../../app/providers/ToastProvider';
@@ -668,7 +668,7 @@ export const GenerateReportModal: React.FC<GenerateReportModalProps> = ({
                   </div>
                   <div className="p-3 rounded-xl bg-surface border border-border-light dark:border-slate-800">
                     <span className="text-[11px] text-secondary">{t('reports.modal.mttr')}</span>
-                    <div className="text-xl font-bold text-on-surface dark:text-white">{previewData.summary_metrics.mttr_hours} h</div>
+                    <div className="text-xl font-bold text-on-surface dark:text-white">{previewData.summary_metrics.mttr_hours == null ? formatNumber(null) : t('supervisor.hoursValue', { value: formatNumber(previewData.summary_metrics.mttr_hours) })}</div>
                   </div>
                 </div>
               </div>

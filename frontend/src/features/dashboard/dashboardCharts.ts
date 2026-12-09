@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { DashboardMetrics } from '../../types/domain';
+import { formatMonth } from '../../lib/utils/formatters';
 
 export interface StatusSlice {
   name: string;
@@ -22,8 +23,12 @@ export function buildStatusData(metrics: DashboardMetrics, t: TFunction): Status
   ];
 }
 
-/** Monthly trend as returned by the API; empty when the backend has no series (never synthesized). */
+/**
+ * Monthly trend as returned by the API, labelled in the active language from its YYYY-MM
+ * key; empty when the backend has no series (never synthesized).
+ */
 export function buildTrendData(metrics: DashboardMetrics): TrendPoint[] {
-  const trends = (metrics as DashboardMetrics & { monthly_trends?: TrendPoint[] }).monthly_trends;
-  return Array.isArray(trends) ? trends : [];
+  const trends = metrics.monthly_trends;
+  if (!Array.isArray(trends)) return [];
+  return trends.map((p) => ({ name: p.month ? formatMonth(p.month) : p.name, Completed: p.Completed, Scheduled: p.Scheduled }));
 }

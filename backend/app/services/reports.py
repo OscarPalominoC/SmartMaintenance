@@ -5,7 +5,7 @@ import csv
 import os
 import re
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -22,9 +22,7 @@ from app.core.config import get_settings
 from app.core.pagination import PageParams
 from app.enums import (
     AuditAction,
-    CalendarStatus,
     EquipmentStatus,
-    IncidentStatus,
     WorkOrderStatus,
 )
 from app.models import (
@@ -38,6 +36,7 @@ from app.repositories.audit import AuditRepository
 from app.repositories.companies import CompanyRepository
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.incidents import IncidentRepository
+from app.repositories.kpis import KpiRepository
 from app.repositories.maintenance import MaintenanceCalendarRepository
 from app.repositories.reports import ReportRepository
 from app.repositories.roles import RoleRepository
@@ -45,10 +44,15 @@ from app.repositories.work_orders import WorkOrderRepository
 from app.schemas import (
     DashboardStats,
     EquipmentReportSummaryItem,
+    MonthlyTrendPoint,
     ReportCreate,
     ReportPreviewResponse,
     ReportSummaryMetrics,
+    TopFailingEquipment,
 )
+
+# Reliability KPIs (MTTR, MTBF, availability, compliance) cover this many days (C-25).
+RELIABILITY_WINDOW_DAYS = 90
 
 
 class SmartMaintenancePDF(FPDF):
@@ -84,6 +88,11 @@ class SmartMaintenancePDF(FPDF):
         now_str = datetime.now(UTC).strftime("%d/%m/%Y %H:%M")
         self.cell(100, 8, f"Generado: {now_str}  |  Documento Confidencial", align="L")
         self.cell(90, 8, f"Página {self.page_no()} / {{nb}}", align="R")
+
+
+def _hours_text(hours: float | None) -> str:
+    """'4.5 h', or 'N/D' when there is no data (never a placeholder number, C-25)."""
+    return "N/D" if hours is None else f"{hours} h"
 
 
 def _today() -> date:
@@ -197,6 +206,7 @@ class ReportService:
         self.work_orders = WorkOrderRepository(session)
         self.incidents = IncidentRepository(session)
         self.calendar = MaintenanceCalendarRepository(session)
+        self.kpis = KpiRepository(session)
 
     async def _build_report_dataset(self, payload: ReportCreate, actor: User) -> dict:
         """Fetch and aggregate all operational data for selected equipment and period."""
@@ -304,14 +314,20 @@ class ReportService:
         preventive_orders = [o for o in matched_orders if o.maintenance_type_id and "prev" in type_map.get(o.maintenance_type_id, "").lower() or (o.description and "prev" in o.description.lower())]
         corrective_orders = [o for o in matched_orders if o not in preventive_orders]
 
-        # MTTR (Mean Time to Repair in hours)
-        durations = []
-        for o in completed_wo:
-            if o.start_date and o.completion_date:
-                durations.append((o.completion_date - o.start_date).total_seconds() / 3600.0)
-            elif o.estimated_hours:
-                durations.append(float(o.estimated_hours))
-        mttr = round(sum(durations) / len(durations), 1) if durations else 2.5
+        # MTTR in SQL with the dashboard's repair definition (C-25): no invented fallback.
+        def _period_bound(day: date | None, end: bool) -> datetime | None:
+            if day is None:
+                return None
+            moment = datetime.combine(day, time.max if end else time.min)
+            return moment.replace(tzinfo=UTC)
+
+        repairs = await self.kpis.repair_stats(
+            actor.company_id,
+            since=_period_bound(payload.start_date, end=False),
+            until=_period_bound(payload.end_date, end=True),
+            equipment_ids=eq_ids,
+        )
+        mttr = round(repairs.mean_hours, 1) if repairs.mean_hours is not None else None
 
         # Compliance rate
         total_planned = len(matched_orders)
@@ -641,7 +657,7 @@ class ReportService:
                 ("En Progreso", str(metrics.in_progress_work_orders), (254, 249, 195)),
                 ("Incidencias", str(metrics.total_incidents), (254, 242, 242)),
                 ("Cumplimiento Prev.", f"{metrics.preventive_compliance_rate}%", (239, 246, 255)),
-                ("MTTR Promedio", f"{metrics.mttr_hours} h", (248, 250, 252)),
+                ("MTTR Promedio", _hours_text(metrics.mttr_hours), (248, 250, 252)),
             ]
 
             card_w = 36
@@ -911,7 +927,7 @@ class ReportService:
             ("Mantenimientos Correctivos", metrics.corrective_count),
             ("Incidencias Reportadas", metrics.total_incidents),
             ("Tasa Cumplimiento Preventivo (%)", f"{metrics.preventive_compliance_rate}%"),
-            ("Tiempo Promedio Reparación (MTTR)", f"{metrics.mttr_hours} h"),
+            ("Tiempo Promedio Reparación (MTTR)", _hours_text(metrics.mttr_hours)),
         ]
         for label, val in kpis:
             ws1.append([label, val])
@@ -1061,87 +1077,58 @@ class ReportService:
         return await self.reports.page_by_company(actor.company_id, params.offset, params.size, *conditions)
 
     async def get_dashboard_stats(self, actor: User) -> DashboardStats:
-        all_equipment = await self.equipment.list_by_company(actor.company_id)
-        active_eq = [e for e in all_equipment if e.status == EquipmentStatus.ACTIVE]
-        maint_eq = [e for e in all_equipment if e.status == EquipmentStatus.MAINTENANCE]
-        out_of_service_eq = [e for e in all_equipment if e.status == EquipmentStatus.OUT_OF_SERVICE]
+        """
+        Tenant KPIs, every figure aggregated in SQL (C-25).
 
-        orders = await self.work_orders.list_by_company(actor.company_id)
-        open_orders = [o for o in orders if o.status in {WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED}]
-        in_prog_orders = [o for o in orders if o.status == WorkOrderStatus.IN_PROGRESS]
-        comp_orders = [o for o in orders if o.status == WorkOrderStatus.COMPLETED]
-
-        all_incidents = await self.incidents.list_by_company(actor.company_id)
-        open_inc = [i for i in all_incidents if i.status in {IncidentStatus.OPEN, IncidentStatus.IN_PROGRESS}]
-
-        cal_items = await self.calendar.list_by_company(actor.company_id)
-        overdue_cal = [c for c in cal_items if c.status == CalendarStatus.OVERDUE]
-        upcoming_cal = [c for c in cal_items if c.status == CalendarStatus.PENDING]
-        completed_cal = [c for c in cal_items if c.status == CalendarStatus.COMPLETED]
-
-        total_cal = len(cal_items)
-        # No calendar data -> 0%, never an invented rate.
-        compliance_rate = (len(completed_cal) / total_cal * 100.0) if total_cal > 0 else 0.0
-
-        durations = []
-        for o in comp_orders:
-            if o.start_date and o.completion_date:
-                durations.append((o.completion_date - o.start_date).total_seconds() / 3600.0)
-        mttr = round(sum(durations) / len(durations), 1) if durations else 3.8
-
-        eq_incident_count: dict[int, int] = {}
-        for inc in all_incidents:
-            eq_incident_count[inc.equipment_id] = eq_incident_count.get(inc.equipment_id, 0) + 1
-
-        top_failing = []
-        for eq in all_equipment:
-            if eq.id in eq_incident_count:
-                top_failing.append({
-                    "equipment_id": eq.id,
-                    "code": eq.code,
-                    "name": eq.name,
-                    "incidents_count": eq_incident_count[eq.id],
-                })
-        top_failing.sort(key=lambda x: x["incidents_count"], reverse=True)
-
-        # Dynamic monthly trends for the past 6 months
+        Reliability KPIs cover the last RELIABILITY_WINDOW_DAYS days and stay null without
+        data (no placeholder numbers). Definitions: backend/docs/kpis.md.
+        """
         import calendar
+
+        company_id = actor.company_id
         now = datetime.now(UTC)
-        monthly_trends = []
-        for i in range(5, -1, -1):
-            month_num = (now.month - i - 1) % 12 + 1
-            year_num = now.year + (now.month - i - 1) // 12
-            month_abbr = calendar.month_abbr[month_num]
+        today = now.date()
+        kpis = self.kpis
+        equipment = await kpis.equipment_by_status(company_id)
+        orders = await kpis.work_orders_by_status(company_id)
+        cal = await kpis.calendar_counts(company_id, today, RELIABILITY_WINDOW_DAYS)
+        rel = await kpis.reliability(company_id, now, RELIABILITY_WINDOW_DAYS)
+        top = await kpis.top_failing_equipment(company_id, now - timedelta(days=RELIABILITY_WINDOW_DAYS))
+        trend = await kpis.monthly_trend(company_id, today, months=6)
 
-            comp_in_month = sum(
-                1 for o in comp_orders
-                if (o.completion_date and o.completion_date.year == year_num and o.completion_date.month == month_num)
-                or (o.created_at and o.created_at.year == year_num and o.created_at.month == month_num)
-            )
-            sched_in_month = sum(
-                1 for c in cal_items
-                if c.scheduled_date and c.scheduled_date.year == year_num and c.scheduled_date.month == month_num
-            )
-            monthly_trends.append({
-                "name": month_abbr,
-                "Completed": comp_in_month,
-                "Scheduled": max(sched_in_month, comp_in_month),
-            })
+        def rounded(value: float | None, digits: int = 1) -> float | None:
+            return None if value is None else round(value, digits)
 
+        active = equipment.get(EquipmentStatus.ACTIVE.value, 0)
         return DashboardStats(
-            total_equipment=len(all_equipment),
-            active_equipment=len(active_eq),
-            operational_equipment=len(active_eq),
-            out_of_service_equipment=len(out_of_service_eq),
-            in_maintenance_equipment=len(maint_eq),
-            open_work_orders=len(open_orders),
-            in_progress_work_orders=len(in_prog_orders),
-            completed_work_orders=len(comp_orders),
-            open_incidents=len(open_inc),
-            overdue_maintenances=len(overdue_cal),
-            upcoming_maintenances=len(upcoming_cal),
-            preventive_compliance_rate=round(compliance_rate, 1),
-            mttr_hours=mttr,
-            top_failing_equipment=top_failing[:5],
-            monthly_trends=monthly_trends,
+            total_equipment=sum(equipment.values()),
+            active_equipment=active,
+            operational_equipment=active,
+            out_of_service_equipment=equipment.get(EquipmentStatus.OUT_OF_SERVICE.value, 0),
+            in_maintenance_equipment=equipment.get(EquipmentStatus.MAINTENANCE.value, 0),
+            open_work_orders=orders.get(WorkOrderStatus.OPEN.value, 0) + orders.get(WorkOrderStatus.ASSIGNED.value, 0),
+            in_progress_work_orders=orders.get(WorkOrderStatus.IN_PROGRESS.value, 0),
+            completed_work_orders=orders.get(WorkOrderStatus.COMPLETED.value, 0),
+            open_incidents=await kpis.open_incidents(company_id),
+            overdue_maintenances=cal.overdue,
+            upcoming_maintenances=cal.upcoming,
+            reliability_window_days=RELIABILITY_WINDOW_DAYS,
+            preventive_compliance_rate=cal.compliance_rate,
+            mttr_hours=rounded(rel.repairs.mean_hours),
+            mttr_p50_hours=rounded(rel.repairs.p50_hours),
+            mttr_p90_hours=rounded(rel.repairs.p90_hours),
+            mtbf_hours=rounded(rel.mtbf_hours),
+            availability=rounded(rel.availability, 4),
+            repairs_count=rel.repairs.count,
+            failures_count=rel.failures,
+            top_failing_equipment=[TopFailingEquipment.model_validate(item) for item in top],
+            monthly_trends=[
+                MonthlyTrendPoint(
+                    month=point.month,
+                    name=calendar.month_abbr[int(point.month[5:])],
+                    Completed=point.completed,
+                    Scheduled=point.scheduled,
+                )
+                for point in trend
+            ],
         )

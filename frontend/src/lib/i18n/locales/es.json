@@ -121,7 +121,9 @@
       "totalEquipment": "Total Equipos",
       "activeRate": "{{active}} activos ({{rate}}%)",
       "activeEquipment": "Equipos Activos",
-      "availabilityRate": "{{rate}}% de disponibilidad",
+      "availability": "Disponibilidad operacional",
+      "reliabilityDetail": "MTBF {{mtbf}} h · MTTR {{mttr}} h · últimos {{days}} días",
+      "noReliabilityData": "Sin fallas ni reparaciones registradas en el periodo",
       "pendingMaintenance": "Mantenimientos Pendientes",
       "urgentCount": "{{count}} incidencias abiertas",
       "openWorkOrders": "Órdenes Activas",
@@ -447,7 +449,7 @@
       "criticalDown": "Críticos Caídos",
       "overdueMaintenances": "{{count}} vencidos",
       "compliance": "Cumplimiento %",
-      "complianceSub": "Ratio de disponibilidad"
+      "complianceSub": "Preventivos completados / vencidos"
     },
     "downloading": "Descargando reporte...",
     "downloadTitle": "Descarga",
@@ -994,7 +996,11 @@
       "status": "Estado",
       "nextMaintenance": "Próx. mant."
     },
-    "mttrHint": "Promedio de tiempo de resolución técnica"
+    "mttrHint": "Promedio de tiempo de resolución técnica",
+    "plantAvailability": "{{value}} de disponibilidad operacional",
+    "hoursValue": "{{value}} h",
+    "overdueCount_one": "{{count}} mantenimiento atrasado",
+    "overdueCount_other": "{{count}} mantenimientos atrasados"
   },
   "workshop": {
     "title": "Centro de Control del Taller",
@@ -1091,7 +1097,8 @@
     "assetRecords": "Hojas de vida de equipos",
     "viewAudit": "Ver auditoría",
     "viewRecord": "Consultar hoja de vida",
-    "criticality": "Criticidad {{level}}"
+    "criticality": "Criticidad {{level}}",
+    "complianceHint": "Preventivos completados / vencidos, últimos {{days}} días"
   },
   "notificationsCenter": {
     "title": "Centro de Notificaciones",

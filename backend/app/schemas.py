@@ -877,7 +877,8 @@ class ReportSummaryMetrics(BaseModel):
     corrective_count: int = 0
     total_incidents: int = 0
     preventive_compliance_rate: float = 0.0
-    mttr_hours: float = 0.0
+    # Mean repair hours of the selected equipment and period; null without repairs (C-25).
+    mttr_hours: float | None = None
 
 
 class ReportPreviewResponse(BaseModel):
@@ -893,8 +894,32 @@ class ReportPreviewResponse(BaseModel):
 
 
 
+class TopFailingEquipment(BaseModel):
+    """Equipment ranked by incidents in the reliability window."""
+
+    equipment_id: int
+    code: str
+    name: str
+    incidents_count: int
+
+
+class MonthlyTrendPoint(BaseModel):
+    """Completed work orders and scheduled preventive occurrences of one month."""
+
+    month: str = Field(description="YYYY-MM (UTC); the client formats it in the active language.")
+    name: str = Field(description="English month abbreviation, kept for older clients.")
+    Completed: int
+    Scheduled: int
+
+
 class DashboardStats(BaseModel):
-    """Executive KPI metrics for the tenant dashboard."""
+    """
+    Tenant KPIs, aggregated in SQL (C-25).
+
+    Counts describe the current state. Reliability KPIs cover the last
+    ``reliability_window_days`` days and are null when there is no data to compute them
+    (never a placeholder). Definitions: backend/docs/kpis.md.
+    """
 
     total_equipment: int
     active_equipment: int
@@ -907,10 +932,19 @@ class DashboardStats(BaseModel):
     open_incidents: int
     overdue_maintenances: int
     upcoming_maintenances: int = 0
-    preventive_compliance_rate: float = 0.0
-    mttr_hours: float = 4.2
-    top_failing_equipment: list[dict] = []
-    monthly_trends: list[dict] = []
+    reliability_window_days: int = 90
+    preventive_compliance_rate: float | None = Field(
+        default=None, description="Completed / due preventive occurrences in the window, 0..100."
+    )
+    mttr_hours: float | None = Field(default=None, description="Mean repair hours in the window.")
+    mttr_p50_hours: float | None = None
+    mttr_p90_hours: float | None = None
+    mtbf_hours: float | None = Field(default=None, description="Equipment hours minus repair hours, per failure.")
+    availability: float | None = Field(default=None, description="MTBF / (MTBF + MTTR), a 0..1 fraction.")
+    repairs_count: int = 0
+    failures_count: int = 0
+    top_failing_equipment: list[TopFailingEquipment] = []
+    monthly_trends: list[MonthlyTrendPoint] = []
 
 
 # --- Notification Schemas ---

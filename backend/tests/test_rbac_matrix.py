@@ -281,8 +281,8 @@ def test_deleting_evidence_requires_delete_permission(tenant: dict[str, dict[str
     assert response.status_code == 403
 
 
-def test_dashboard_compliance_is_zero_without_data(tenant: dict[str, dict[str, str]]) -> None:
-    """No invented 88.5% compliance for a tenant without maintenance calendar data."""
+def test_dashboard_compliance_is_null_without_data(tenant: dict[str, dict[str, str]]) -> None:
+    """No invented 88.5% compliance for a tenant without maintenance calendar data: null (C-25)."""
     with TestClient(app) as client:
         stats = client.get("/api/v1/reports/dashboard", headers=tenant["OWNER"]).json()
-    assert stats.get("preventive_compliance_rate", stats.get("compliance_rate", 0)) in (0, 0.0)
+    assert stats["preventive_compliance_rate"] is None

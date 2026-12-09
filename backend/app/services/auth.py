@@ -11,7 +11,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.security import create_token, hash_password, next_issue_us, verify_password
+from app.core.security import (
+    create_token,
+    hash_password_async,
+    next_issue_us,
+    verify_password_async,
+)
 from app.models import Company, Role, User, UserRole
 from app.repositories.companies import CompanyRepository
 from app.repositories.users import UserRepository
@@ -138,7 +143,7 @@ class AuthService:
             Authenticated User model.
         """
         user = await self.users.by_email(email)
-        if not user or not user.active or not verify_password(password, user.password_hash):
+        if not user or not user.active or not await verify_password_async(password, user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password",
@@ -201,7 +206,7 @@ class AuthService:
                 first_name=first_name,
                 last_name=last_name,
                 email=email,
-                password_hash=hash_password(password),
+                password_hash=await hash_password_async(password),
                 is_owner=True,
             )
             self.session.add(owner)

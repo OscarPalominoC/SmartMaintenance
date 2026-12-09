@@ -657,14 +657,31 @@
         "type": "string"
       },
       "DashboardStats": {
-        "description": "Executive KPI metrics for the tenant dashboard.",
+        "description": "Tenant KPIs, aggregated in SQL (C-25).\n\nCounts describe the current state. Reliability KPIs cover the last\n``reliability_window_days`` days and are null when there is no data to compute them\n(never a placeholder). Definitions: backend/docs/kpis.md.",
         "properties": {
           "active_equipment": {
             "title": "Active Equipment",
             "type": "integer"
           },
+          "availability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MTBF / (MTBF + MTTR), a 0..1 fraction.",
+            "title": "Availability"
+          },
           "completed_work_orders": {
             "title": "Completed Work Orders",
+            "type": "integer"
+          },
+          "failures_count": {
+            "default": 0,
+            "title": "Failures Count",
             "type": "integer"
           },
           "in_maintenance_equipment": {
@@ -679,16 +696,56 @@
           "monthly_trends": {
             "default": [],
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/MonthlyTrendPoint"
             },
             "title": "Monthly Trends",
             "type": "array"
           },
+          "mtbf_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Equipment hours minus repair hours, per failure.",
+            "title": "Mtbf Hours"
+          },
           "mttr_hours": {
-            "default": 4.2,
-            "title": "Mttr Hours",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean repair hours in the window.",
+            "title": "Mttr Hours"
+          },
+          "mttr_p50_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mttr P50 Hours"
+          },
+          "mttr_p90_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mttr P90 Hours"
           },
           "open_incidents": {
             "title": "Open Incidents",
@@ -713,15 +770,31 @@
             "type": "integer"
           },
           "preventive_compliance_rate": {
-            "default": 0.0,
-            "title": "Preventive Compliance Rate",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Completed / due preventive occurrences in the window, 0..100.",
+            "title": "Preventive Compliance Rate"
+          },
+          "reliability_window_days": {
+            "default": 90,
+            "title": "Reliability Window Days",
+            "type": "integer"
+          },
+          "repairs_count": {
+            "default": 0,
+            "title": "Repairs Count",
+            "type": "integer"
           },
           "top_failing_equipment": {
             "default": [],
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/TopFailingEquipment"
             },
             "title": "Top Failing Equipment",
             "type": "array"
@@ -2102,6 +2175,37 @@
         "title": "ModuleRead",
         "type": "object"
       },
+      "MonthlyTrendPoint": {
+        "description": "Completed work orders and scheduled preventive occurrences of one month.",
+        "properties": {
+          "Completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "Scheduled": {
+            "title": "Scheduled",
+            "type": "integer"
+          },
+          "month": {
+            "description": "YYYY-MM (UTC); the client formats it in the active language.",
+            "title": "Month",
+            "type": "string"
+          },
+          "name": {
+            "description": "English month abbreviation, kept for older clients.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "name",
+          "Completed",
+          "Scheduled"
+        ],
+        "title": "MonthlyTrendPoint",
+        "type": "object"
+      },
       "NotificationRead": {
         "description": "Notification response schema.",
         "properties": {
@@ -2856,9 +2960,15 @@
             "type": "integer"
           },
           "mttr_hours": {
-            "default": 0.0,
-            "title": "Mttr Hours",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mttr Hours"
           },
           "open_work_orders": {
             "default": 0,
@@ -3521,6 +3631,35 @@
           "refresh_token"
         ],
         "title": "TokenPair",
+        "type": "object"
+      },
+      "TopFailingEquipment": {
+        "description": "Equipment ranked by incidents in the reliability window.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "equipment_id": {
+            "title": "Equipment Id",
+            "type": "integer"
+          },
+          "incidents_count": {
+            "title": "Incidents Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "equipment_id",
+          "code",
+          "name",
+          "incidents_count"
+        ],
+        "title": "TopFailingEquipment",
         "type": "object"
       },
       "Urgency": {

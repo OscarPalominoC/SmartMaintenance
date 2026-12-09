@@ -1,5 +1,6 @@
 """Password hashing and JWT handling."""
 
+import asyncio
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -21,6 +22,16 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, hashed_password: str) -> bool:
     """Verify a password against its stored hash."""
     return password_hash.verify(password, hashed_password)
+
+
+async def hash_password_async(password: str) -> str:
+    """hash_password in a worker thread: argon2 must not stall the event loop (C-25)."""
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password: str, hashed_password: str) -> bool:
+    """verify_password in a worker thread: argon2 must not stall the event loop (C-25)."""
+    return await asyncio.to_thread(verify_password, password, hashed_password)
 
 
 _last_issue_us = 0

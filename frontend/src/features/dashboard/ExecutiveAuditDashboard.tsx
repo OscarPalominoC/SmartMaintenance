@@ -16,7 +16,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { formatTime } from '../../lib/utils/formatters';
+import { formatPercent, formatTime } from '../../lib/utils/formatters';
 
 interface ExecutiveAuditDashboardProps {
   metrics: DashboardMetrics;
@@ -95,10 +95,12 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('executiveAudit.compliance')}</span>
-          <p className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white mt-2">
-            {metrics.preventive_compliance_rate ?? 94.2}%
+          <p className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white mt-2" data-testid="kpi-audit-compliance">
+            {formatPercent(metrics.preventive_compliance_rate == null ? null : metrics.preventive_compliance_rate / 100)}
           </p>
-          <p className="text-xs text-emerald-600 mt-1">Conformidad con normas ISO 55001 / RCM</p>
+          <p className="text-xs text-emerald-600 mt-1">
+            {t('executiveAudit.complianceHint', { days: metrics.reliability_window_days ?? 90 })}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">

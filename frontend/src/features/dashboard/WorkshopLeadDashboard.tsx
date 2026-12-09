@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
+import { ErrorState } from '../../components/ui/FeedbackStates';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../../lib/utils/formatters';
 import { WorkOrder, User, DashboardMetrics } from '../../types/domain';
@@ -35,29 +36,23 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
 }) => {
   const { t } = useTranslation();
   const [techWorkload, setTechWorkload] = useState<Array<{ user_id: number; name: string; email: string; active_orders: number; is_available: boolean }>>([]);
+  // The workload comes from the server only (C-25): a failure shows an error with retry,
+  // never a figure recomputed from the work orders this page happened to load.
+  const [workloadError, setWorkloadError] = useState(false);
+
+  const loadWorkload = useCallback(async () => {
+    setWorkloadError(false);
+    try {
+      setTechWorkload(await usersApi.getTechniciansWorkload());
+    } catch {
+      setTechWorkload([]);
+      setWorkloadError(true);
+    }
+  }, []);
 
   useEffect(() => {
-    const loadWorkload = async () => {
-      try {
-        const data = await usersApi.getTechniciansWorkload();
-        setTechWorkload(data);
-      } catch {
-        // Fallback calculation from passed props
-        const fallback = technicians.map(tech => {
-          const count = workOrders.filter(o => o.technician_id === tech.id && o.status !== 'COMPLETED' && o.status !== 'CANCELLED').length;
-          return {
-            user_id: tech.id,
-            name: `${tech.first_name} ${tech.last_name || ''}`.trim(),
-            email: tech.email,
-            active_orders: count,
-            is_available: count < 3,
-          };
-        });
-        setTechWorkload(fallback);
-      }
-    };
     loadWorkload();
-  }, [technicians, workOrders]);
+  }, [loadWorkload, technicians]);
 
   const pendingOrders = workOrders.filter(o => o.status === 'OPEN');
   const assignedOrders = workOrders.filter(o => o.status === 'ASSIGNED');
@@ -163,7 +158,11 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
           </div>
 
           <div className="space-y-3" data-testid="tech-workload-list">
-            {techWorkload.length === 0 ? (
+            {workloadError ? (
+              <div data-testid="workload-error">
+                <ErrorState onRetry={loadWorkload} />
+              </div>
+            ) : techWorkload.length === 0 ? (
               <p className="text-xs text-slate-400 py-4 text-center">{t('workshop.noTechnicians')}</p>
             ) : (
               techWorkload.map(tech => (

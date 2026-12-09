@@ -15,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.security import hash_password
+from app.core.security import hash_password_async
 from app.enums import AuditAction
 from app.models import PasswordResetToken, User
 from app.repositories.revoked_tokens import RevokedTokenRepository
@@ -117,7 +117,7 @@ class PasswordResetService:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, INVALID_LINK)
 
         user_id = user.id
-        user.password_hash = hash_password(new_password)
+        user.password_hash = await hash_password_async(new_password)
         await self._void_open_links(user_id, now)
         await AuditService(self.session).record(
             user, "usuarios", user_id, AuditAction.UPDATE, ip=ip, details="password reset by email link"

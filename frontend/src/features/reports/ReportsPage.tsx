@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { reportsApi } from '../../lib/api/services';
-import { ReportItem } from '../../types/domain';
+import { DashboardMetrics, ReportItem } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
-import { formatDate, formatNumber } from '../../lib/utils/formatters';
+import { formatDate, formatNumber, formatPercent } from '../../lib/utils/formatters';
 import { GenerateReportModal } from './components/GenerateReportModal';
 import { useReportDownloadErrorToast } from './downloadError';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
@@ -43,7 +43,7 @@ export const ReportsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [metrics, setMetrics] = useState({
+  const [metrics, setMetrics] = useState<DashboardMetrics>({
     total_equipment: 0,
     active_equipment: 0,
     open_work_orders: 0,
@@ -55,11 +55,6 @@ export const ReportsPage: React.FC = () => {
 
   const { info } = useToast();
   const showDownloadError = useReportDownloadErrorToast();
-
-  const compliancePct =
-    metrics.total_equipment > 0
-      ? Math.round((metrics.active_equipment / metrics.total_equipment) * 1000) / 10
-      : 0;
 
   const loadReports = async () => {
     setLoadError(false);
@@ -159,10 +154,11 @@ export const ReportsPage: React.FC = () => {
           <ErrorState onRetry={fetchMetrics} />
         </div>
       ) : (() => {
+        // Share of active equipment; availability and compliance come from the server (C-25).
         const uptimePct =
           metrics.total_equipment > 0
             ? Math.round((metrics.active_equipment / metrics.total_equipment) * 100)
-            : 100;
+            : 0;
 
         return (
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -183,18 +179,24 @@ export const ReportsPage: React.FC = () => {
             </div>
 
             <div
-              data-testid="kpi-active-equipment"
+              data-testid="kpi-availability"
               className="bg-surface-container-lowest dark:bg-card-dark p-4 rounded-xl border border-border-light shadow-soft flex flex-col gap-2"
             >
               <span className="text-[11px] font-bold text-secondary uppercase">
-                {t('reports.kpi.activeEquipment')}
+                {t('dashboard.kpi.availability')}
               </span>
               <div className="tabular-nums text-2xl font-black text-on-surface dark:text-white">
-                {formatNumber(metrics.active_equipment)}
+                {formatPercent(metrics.availability)}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
                 <CheckCircle className="w-3 h-3" />{' '}
-                {t('dashboard.kpi.availabilityRate', { rate: uptimePct })}
+                {metrics.availability == null
+                  ? t('dashboard.kpi.noReliabilityData')
+                  : t('dashboard.kpi.reliabilityDetail', {
+                      mtbf: formatNumber(metrics.mtbf_hours),
+                      mttr: formatNumber(metrics.mttr_hours),
+                      days: metrics.reliability_window_days ?? 90,
+                    })}
               </span>
             </div>
 
@@ -254,7 +256,9 @@ export const ReportsPage: React.FC = () => {
               <span className="text-[11px] font-bold text-secondary uppercase">
                 {t('reports.kpi.compliance')}
               </span>
-              <div className="tabular-nums text-2xl font-black text-primary">{compliancePct}%</div>
+              <div className="tabular-nums text-2xl font-black text-primary">
+                {formatPercent(metrics.preventive_compliance_rate == null ? null : metrics.preventive_compliance_rate / 100)}
+              </div>
               <span className="text-[11px] font-semibold text-secondary flex items-center gap-1">
                 {t('reports.kpi.complianceSub')}
               </span>

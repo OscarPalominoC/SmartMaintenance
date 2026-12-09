@@ -48,3 +48,6 @@ yarn.lock
 /plan_de_correcciones.md
 # Local OpenAPI export (C-11); the versioned contract is backend/openapi-baseline.json.
 backend/openapi.json
+
+# Locust output (C-25)
+backend/loadtest/results/

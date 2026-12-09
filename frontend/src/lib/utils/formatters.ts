@@ -56,6 +56,14 @@ export function formatNumber(value: number | null | undefined, lang?: string, ma
   return new Intl.NumberFormat(resolveLocale(lang), { maximumFractionDigits: maxFractionDigits }).format(value);
 }
 
+/** A "YYYY-MM" month key as a short month name and year in the active language ("jul 2026"). */
+export function formatMonth(month: string | null | undefined, lang?: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(month ?? '');
+  if (!match) return month || EMPTY;
+  const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
+  return new Intl.DateTimeFormat(resolveLocale(lang), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
+}
+
 /** A 0..1 fraction as a percentage (availability 0.973 -> 97.3% / 97,3 %). */
 export function formatPercent(fraction: number | null | undefined, lang?: string, digits = 1): string {
   if (fraction === null || fraction === undefined || Number.isNaN(fraction)) return EMPTY;

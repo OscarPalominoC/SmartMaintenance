@@ -7,6 +7,7 @@ import { DashboardMetrics, WorkOrder, Equipment, User, Incident } from '../../ty
 import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { buildStatusData, buildTrendData } from './dashboardCharts';
+import { formatNumber, formatPercent } from '../../lib/utils/formatters';
 import { ErrorState, Spinner } from '../../components/ui/FeedbackStates';
 import { Modal } from '../../components/ui/Modal';
 import {
@@ -149,10 +150,11 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* KPI 1: Total Equipment */}
         {(() => {
+          // Share of active equipment (not availability, which comes from the server).
           const uptimeRate =
             metrics.total_equipment > 0
               ? Math.round((metrics.active_equipment / metrics.total_equipment) * 100)
-              : 100;
+              : 0;
           const totalActiveOrders = metrics.open_work_orders + metrics.in_progress_work_orders;
 
           return (
@@ -175,26 +177,40 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* KPI 2: Active Equipment */}
-              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+              {/* KPI 2: Operational availability, MTBF / (MTBF + MTTR) from the server (C-25) */}
+              <div
+                data-testid="kpi-availability"
+                className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between"
+              >
                 <div className="flex justify-between items-start mb-4">
                   <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
-                    {t('dashboard.kpi.activeEquipment')}
+                    {t('dashboard.kpi.availability')}
                   </span>
                   <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-success">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">{metrics.active_equipment}</div>
+                  <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
+                    {formatPercent(metrics.availability)}
+                  </div>
                   <div className="text-[11px] text-on-surface-variant font-medium">
-                    {t('dashboard.kpi.availabilityRate', { rate: uptimeRate })}
+                    {metrics.availability == null
+                      ? t('dashboard.kpi.noReliabilityData')
+                      : t('dashboard.kpi.reliabilityDetail', {
+                          mtbf: formatNumber(metrics.mtbf_hours),
+                          mttr: formatNumber(metrics.mttr_hours),
+                          days: metrics.reliability_window_days ?? 90,
+                        })}
                   </div>
                 </div>
               </div>
 
-              {/* KPI 3: Pending Maintenance / Overdue */}
-              <div className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between">
+              {/* KPI 3: Overdue preventive maintenance */}
+              <div
+                data-testid="kpi-overdue"
+                className="bg-surface-container-lowest dark:bg-card-dark rounded-xl p-6 border border-border-light dark:border-border-dark shadow-soft flex flex-col justify-between"
+              >
                 <div className="flex justify-between items-start mb-4">
                   <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
                     {t('dashboard.kpi.pendingMaintenance')}
@@ -205,7 +221,7 @@ export const DashboardPage: React.FC = () => {
                 </div>
                 <div>
                   <div className="tabular-nums text-3xl font-black text-on-surface dark:text-white mb-1">
-                    {metrics.overdue_maintenances || metrics.open_incidents}
+                    {metrics.overdue_maintenances}
                   </div>
                   <div className="flex items-center gap-1 text-danger text-[11px] font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-danger" />

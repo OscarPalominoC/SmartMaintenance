@@ -14,7 +14,7 @@ import {
   Gauge
 } from 'lucide-react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
-import { formatDate } from '../../lib/utils/formatters';
+import { formatDate, formatNumber, formatPercent } from '../../lib/utils/formatters';
 import { useNextMaintenance } from './useNextMaintenance';
 
 interface SupervisorDashboardProps {
@@ -40,8 +40,9 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
   const outOfServiceCount = metrics.out_of_service_equipment ?? equipments.filter(e => e.status === 'OUT_OF_SERVICE').length;
   const totalCount = metrics.total_equipment || equipments.length || 1;
 
-  const complianceRate = metrics.preventive_compliance_rate ?? 88.5;
-  const mttr = metrics.mttr_hours ?? 3.8;
+  // Server KPIs (C-25): null means "no data" and is shown as "—", never a placeholder.
+  const complianceRate = metrics.preventive_compliance_rate ?? null;
+  const mttr = metrics.mttr_hours ?? null;
 
   const statusPieData = [
     { name: t('supervisor.operating'), value: operationalCount, color: '#10B981' },
@@ -93,14 +94,11 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
           </div>
           <div className="mt-4 flex items-baseline gap-2">
             <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white" data-testid="kpi-compliance">
-              {complianceRate}%
-            </span>
-            <span className="text-xs font-medium text-emerald-600 flex items-center">
-              <TrendingUp className="w-3.5 h-3.5 mr-0.5" /> +2.4%
+              {formatPercent(complianceRate == null ? null : complianceRate / 100)}
             </span>
           </div>
           <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
-            <div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${complianceRate}%` }} />
+            <div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${complianceRate ?? 0}%` }} />
           </div>
         </div>
 
@@ -120,8 +118,8 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </span>
             <span className="text-xs text-slate-500">/ {totalCount} {t('nav.equipment').toLowerCase()}</span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
-            {Math.round((operationalCount / totalCount) * 100)}% de disponibilidad de planta
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3" data-testid="kpi-plant-availability">
+            {t('supervisor.plantAvailability', { value: formatPercent(metrics.availability) })}
           </p>
         </div>
 
@@ -136,8 +134,8 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white">
-              {mttr} h
+            <span className="tabular-nums text-3xl font-bold text-slate-900 dark:text-white" data-testid="kpi-mttr">
+              {mttr == null ? formatNumber(null) : t('supervisor.hoursValue', { value: formatNumber(mttr) })}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
@@ -162,7 +160,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             <span className="text-xs text-slate-500">{t('supervisor.openIncidents')}</span>
           </div>
           <p className="text-xs text-red-500 font-medium mt-3">
-            {metrics.overdue_maintenances} mantenimiento(s) atrasado(s)
+            {t('supervisor.overdueCount', { count: metrics.overdue_maintenances })}
           </p>
         </div>
       </div>

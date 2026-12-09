@@ -277,7 +277,8 @@ class MaintenancePlan(Base):
 
     __tablename__ = "planes_mantenimiento"
     id: Mapped[int] = mapped_column(primary_key=True)
-    equipment_id: Mapped[int] = mapped_column("equipo_id", ForeignKey("equipos.id"))
+    # Indexed (C-25): the calendar reaches its tenant through plan -> equipment.
+    equipment_id: Mapped[int] = mapped_column("equipo_id", ForeignKey("equipos.id"), index=True)
     maintenance_type_id: Mapped[int] = mapped_column(
         "tipo_mantenimiento_id", ForeignKey("tipos_mantenimiento.id")
     )
@@ -291,7 +292,11 @@ class MaintenanceCalendar(Base):
 
     __tablename__ = "calendario_mantenimientos"
     # One occurrence per plan and day: the automatic recurrence is idempotent (C-28).
-    __table_args__ = (UniqueConstraint("plan_id", "fecha_programada", name="uq_calendario_plan_fecha"),)
+    __table_args__ = (
+        UniqueConstraint("plan_id", "fecha_programada", name="uq_calendario_plan_fecha"),
+        # Overdue/upcoming counts and the compliance window filter by date and status (C-25).
+        Index("ix_calendario_fecha_estado", "fecha_programada", "estado"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     plan_id: Mapped[int] = mapped_column(
         "plan_id", ForeignKey("planes_mantenimiento.id", ondelete="CASCADE")
@@ -308,6 +313,12 @@ class WorkOrder(Base, TimestampedModel):
     """Maintenance execution task."""
 
     __tablename__ = "ordenes_trabajo"
+    # Tenant + date/status indexes for the paged list, the KPI counts and MTTR (C-25).
+    __table_args__ = (
+        Index("ix_ordenes_trabajo_empresa_fecha", "empresa_id", "fecha_creacion"),
+        Index("ix_ordenes_trabajo_empresa_estado", "empresa_id", "estado"),
+        Index("ix_ordenes_trabajo_empresa_cierre", "empresa_id", "fecha_cierre"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
     equipment_id: Mapped[int] = mapped_column("equipo_id", ForeignKey("equipos.id"))
@@ -448,6 +459,8 @@ class Incident(Base):
     """Anomalies or operational incidents reported for equipment."""
 
     __tablename__ = "incidencias"
+    # The paged list (newest first) and the failures of the KPI window (C-25).
+    __table_args__ = (Index("ix_incidencias_empresa_fecha", "empresa_id", "fecha_reporte"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column("empresa_id", ForeignKey("empresas.id"), index=True)
     equipment_id: Mapped[int] = mapped_column("equipo_id", ForeignKey("equipos.id"))
@@ -540,6 +553,8 @@ class AuditLog(Base):
     """Audited user actions in the application."""
 
     __tablename__ = "auditoria"
+    # The tenant's trail is reached through its users, newest first (C-25).
+    __table_args__ = (Index("ix_auditoria_usuario_fecha", "usuario_id", "fecha"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = mapped_column("usuario_id", ForeignKey("usuarios.id"))
     table_name: Mapped[str | None] = mapped_column("tabla", String(100))
