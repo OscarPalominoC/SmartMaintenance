@@ -106,9 +106,7 @@ export const DashboardPage: React.FC = () => {
     fetchDashboard();
   }, []);
 
-  const roleName = user?.is_owner
-    ? 'Director General (Propietario)'
-    : user?.roles?.[0]?.name || (user?.is_owner ? 'Propietario' : 'Colaborador');
+  const roleName = user?.is_owner ? t('personnel.owner') : user?.roles?.[0]?.name || t('personnel.member');
 
   const statusData = buildStatusData(metrics, t);
   const trendData = buildTrendData(metrics);
@@ -128,7 +126,7 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 bg-primary/10 text-primary border border-primary/20 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm">
             <Shield className="w-3.5 h-3.5" />
-            Rol: {roleName}
+            {t('dashboard.roleLabel', { role: roleName })}
           </span>
         </div>
       </div>
@@ -309,7 +307,7 @@ export const DashboardPage: React.FC = () => {
           <div className="space-y-3 flex-1">
             {incidents.filter((i) => i.status !== 'CLOSED').length === 0 ? (
               <div className="text-center py-8 text-xs text-on-surface-variant">
-                No hay alertas críticas pendientes
+                {t('dashboard.noCriticalAlerts')}
               </div>
             ) : (
               incidents
@@ -317,7 +315,7 @@ export const DashboardPage: React.FC = () => {
                 .slice(0, 3)
                 .map((inc) => {
                   const eq = equipmentList.find((e) => e.id === inc.equipment_id);
-                  const titleStr = `Incidencia #${inc.id} — ${eq ? `${eq.name} (${eq.code})` : 'Equipo'}`;
+                  const titleStr = t('dashboard.incidentTitle', { id: inc.id, equipment: eq ? `${eq.name} (${eq.code})` : t('dashboard.unknownEquipment') });
                   return (
                     <div
                       key={inc.id}
@@ -325,7 +323,7 @@ export const DashboardPage: React.FC = () => {
                       onClick={() =>
                         setSelectedAlert({
                           title: titleStr,
-                          desc: inc.description || 'Sin descripción adicional.',
+                          desc: inc.description || t('dashboard.noDescription'),
                         })
                       }
                       className="flex gap-3 p-3 rounded-lg bg-surface-container-low border border-surface-container-high border-l-4 border-l-danger cursor-pointer hover:bg-surface-container-medium hover:shadow-xs transition-all"
@@ -336,10 +334,10 @@ export const DashboardPage: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-on-surface mb-0.5 truncate">
                           {eq ? `[${eq.code}] ` : ''}
-                          {inc.description?.slice(0, 40) || `Incidencia #${inc.id}`}
+                          {inc.description?.slice(0, 40) || t('dashboard.incidentNumber', { id: inc.id })}
                         </div>
                         <div className="text-xs text-on-surface-variant line-clamp-2">
-                          {inc.description || 'Falla mecánica reportada'}
+                          {inc.description || t('dashboard.noDescription')}
                         </div>
                       </div>
                     </div>
@@ -383,7 +381,7 @@ export const DashboardPage: React.FC = () => {
                 {recentOrders.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-6 text-center text-xs text-on-surface-variant">
-                      No hay órdenes de trabajo recientes
+                      {t('dashboard.noRecentOrders')}
                     </td>
                   </tr>
                 ) : (
@@ -395,9 +393,9 @@ export const DashboardPage: React.FC = () => {
                         <td className="py-4 px-6 font-medium text-primary-dark text-xs">
                           WO-{String(wo.id).padStart(4, '0')}
                         </td>
-                        <td className="py-4 px-6 font-medium">{eq ? eq.name : `Equipo #${wo.equipment_id}`}</td>
+                        <td className="py-4 px-6 font-medium">{eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}</td>
                         <td className="py-4 px-6 text-on-surface-variant">
-                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : 'Sin asignar'}
+                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : t('workOrders.unassigned')}
                         </td>
                         <td className="py-4 px-6">
                           <span className={`px-2 py-1 rounded text-xs font-semibold ${priorityBadge(wo.priority)}`}>
@@ -433,7 +431,7 @@ export const DashboardPage: React.FC = () => {
                 onClick={() => setSelectedAlert(null)}
                 className="px-4 py-2 bg-surface-container border border-border-light rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
               >
-                Cerrar
+                {t('common.close')}
               </button>
             </div>
           </div>

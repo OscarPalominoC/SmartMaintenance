@@ -13,7 +13,12 @@
     "signOut": "Sign Out",
     "newWorkOrder": "New Work Order",
     "roles": "Roles & Permissions",
-    "audit": "Audit Log"
+    "audit": "Audit Log",
+    "toggleLanguage": "Switch language",
+    "toggleTheme": "Switch theme",
+    "viewProfile": "View profile",
+    "contextualHelp": "Contextual help",
+    "help": "Help"
   },
   "auth": {
     "login": {
@@ -142,7 +147,14 @@
       "status": "Status",
       "dueDate": "Due Date",
       "actions": "Actions"
-    }
+    },
+    "noCriticalAlerts": "No pending critical alerts",
+    "noRecentOrders": "No recent work orders",
+    "incidentTitle": "Incident #{{id}} — {{equipment}}",
+    "unknownEquipment": "Unknown equipment",
+    "noDescription": "No description.",
+    "incidentNumber": "Incident #{{id}}",
+    "roleLabel": "Role: {{role}}"
   },
   "equipment": {
     "title": "Equipment Directory",
@@ -228,6 +240,71 @@
         "HIGH": "High",
         "CRITICAL": "Critical"
       }
+    },
+    "categories": {
+      "button": "Categories",
+      "title": "Equipment categories",
+      "addTitle": "Add a category",
+      "codePlaceholder": "Code (e.g. PUMP)",
+      "namePlaceholder": "Name (e.g. Pumps)",
+      "descriptionPlaceholder": "Optional description...",
+      "save": "Save category",
+      "existing": "Existing categories"
+    },
+    "actions": {
+      "view": "View record and details",
+      "reactivate": "Reactivate",
+      "disable": "Disable"
+    },
+    "card": {
+      "serial": "Serial"
+    },
+    "spec": {
+      "modalTitle": "Technical record — {{name}}",
+      "manufacturer": "Manufacturer",
+      "manufacturerPlaceholder": "E.g. Haas Automation Inc.",
+      "power": "Power",
+      "powerPlaceholder": "E.g. 22.4 kW (30 hp)",
+      "voltage": "Operating voltage",
+      "voltagePlaceholder": "E.g. 220 V / 380 V three-phase",
+      "current": "Rated current",
+      "currentPlaceholder": "E.g. 50 A",
+      "capacity": "Maximum capacity",
+      "capacityPlaceholder": "E.g. 1,500 kg load",
+      "weight": "Total weight",
+      "weightPlaceholder": "E.g. 3,400 kg",
+      "notes": "Technical notes and recommendations",
+      "notesPlaceholder": "Special preventive maintenance, oil type...",
+      "save": "Save technical record",
+      "title": "Technical record",
+      "edit": "Edit record",
+      "voltageShort": "Voltage",
+      "currentShort": "Current",
+      "capacityShort": "Capacity",
+      "weightShort": "Weight",
+      "empty": "No technical record yet."
+    },
+    "modal": {
+      "view": "Equipment details",
+      "edit": "Edit equipment",
+      "create": "Register equipment",
+      "noCategory": "No category",
+      "acquisitionDate": "Acquisition date"
+    },
+    "form": {
+      "code": "Equipment code",
+      "name": "Equipment name",
+      "codePlaceholder": "CNC-001",
+      "namePlaceholder": "Haas lathe",
+      "selectCategory": "Select a category...",
+      "serialPlaceholder": "SN-99824",
+      "brand": "Brand",
+      "brandPlaceholder": "Haas",
+      "model": "Model",
+      "modelPlaceholder": "VF-2",
+      "locationPlaceholder": "Plant A",
+      "saveChanges": "Save changes",
+      "create": "Register equipment"
     }
   },
   "workOrders": {
@@ -270,9 +347,67 @@
       "low": "Low"
     },
     "pagination": {
-      "showing": "Showing 1 to 10 of 42 results"
+      "count": "{{count}} orders"
     },
-    "unassigned": "Unassigned"
+    "unassigned": "Unassigned",
+    "equipmentNumber": "Equipment #{{id}}",
+    "kanban": {
+      "OPEN": "Pending",
+      "ASSIGNED": "Assigned",
+      "IN_PROGRESS": "In progress",
+      "IN_REVIEW": "In review",
+      "COMPLETED": "Completed",
+      "empty": "No orders"
+    },
+    "actions": {
+      "assign": "Assign",
+      "start": "Start",
+      "reopen": "Reopen",
+      "cancel": "Cancel"
+    },
+    "reschedule": {
+      "title": "Reschedule order WO-{{id}}",
+      "technician": "Reassign technician",
+      "reasonPlaceholder": "Why are the date or technician changing?",
+      "save": "Save new schedule"
+    },
+    "modal": {
+      "view": "Work order WO-{{code}}",
+      "edit": "Edit work order",
+      "create": "Create a work order",
+      "details": "Details",
+      "editShort": "Edit order"
+    },
+    "form": {
+      "type": "Maintenance type",
+      "typeGeneral": "General",
+      "scope": "Description and scope",
+      "notes": "Notes",
+      "scheduledDate": "Scheduled date",
+      "notScheduled": "Not scheduled",
+      "equipment": "Equipment",
+      "selectEquipment": "Select equipment...",
+      "technician": "Maintenance technician",
+      "selectTechnician": "Unassigned / select a technician...",
+      "selectType": "Select a type...",
+      "scopePlaceholder": "Detailed bearing inspection...",
+      "technicalNotes": "Technical notes",
+      "notesPlaceholder": "Special tools, spare parts needed...",
+      "saveChanges": "Save changes",
+      "create": "Create order"
+    },
+    "activities": {
+      "placeholder": "Add a checklist task (e.g. replace the O-ring)...",
+      "add": "Add",
+      "empty": "This order has no activities yet.",
+      "done": "Done"
+    },
+    "signatures": {
+      "title": "Recorded sign-off signatures",
+      "sign": "Sign on screen",
+      "empty": "No signatures yet.",
+      "validated": "Digital signature validated"
+    }
   },
   "alerts": {
     "title": "Alerts & Notifications",
@@ -281,7 +416,10 @@
     "filter": "Filter",
     "critical": "Critical",
     "warning": "Warning",
-    "info": "Info"
+    "info": "Info",
+    "equipmentCode": "Equipment code",
+    "equipmentName": "Equipment name",
+    "detailTitle": "Alert details"
   },
   "reports": {
     "title": "Reports & Analytics",
@@ -313,7 +451,70 @@
     "downloading": "Downloading report...",
     "downloadTitle": "Download",
     "generatedOk": "{{format}} report generated successfully",
-    "generatedTitle": "Done"
+    "generatedTitle": "Done",
+    "openStart": "From the start",
+    "openEnd": "Today",
+    "sections": {
+      "summary": "Executive summary and KPIs",
+      "equipment": "Equipment status and inventory",
+      "maintenance": "Completed maintenance and work orders",
+      "pending_maintenance": "Pending and overdue maintenance",
+      "technicians": "Responsible technicians",
+      "approvals_signatures": "Approvals and digital signatures",
+      "evidence": "Photo evidence",
+      "history": "History and timeline",
+      "metrics": "Indicators and MTTR",
+      "charts": "Trend charts",
+      "audit": "Traceability and audit"
+    },
+    "modal": {
+      "errorNoEquipment": "Select at least one piece of equipment to generate the report.",
+      "errorDates": "The start date cannot be after the end date.",
+      "title": "Generate a maintenance report",
+      "company": "Company",
+      "equipmentTitle": "Equipment to include",
+      "selectedCount": "{{count}} selected",
+      "selectAll": "Select all",
+      "deselectAll": "Deselect all",
+      "searchPlaceholder": "Search by code, name, location...",
+      "allStatuses": "All statuses",
+      "allCriticalities": "Any criticality",
+      "loadingEquipment": "Loading equipment...",
+      "noMatches": "No equipment matches the filters.",
+      "location": "Location",
+      "brand": "Brand",
+      "periodTitle": "Report period",
+      "quick": "Quick",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "last3m": "Last 3 months",
+      "last6m": "Last 6 months",
+      "thisYear": "This year",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "format": "Export format",
+      "sectionsTitle": "Sections in the document",
+      "sectionsCount": "{{selected}} of {{total}} selected",
+      "willProcess": "{{count}} pieces of equipment will be processed with their real data.",
+      "selectToContinue": "Select equipment to continue",
+      "preview": "Preview",
+      "generate": "Generate {{format}}",
+      "previewTitle": "Maintenance report preview",
+      "scope": "Scope",
+      "evaluated": "{{count}} pieces of equipment evaluated",
+      "kpis": "Key indicators",
+      "totalOrders": "Total orders",
+      "completedOrders": "Completed",
+      "compliance": "Prev. compliance",
+      "mttr": "Average MTTR",
+      "includedEquipment": "Included equipment",
+      "code": "Code",
+      "equipment": "Equipment",
+      "criticality": "Criticality",
+      "workOrders": "WOs",
+      "backToEdit": "Back to editing",
+      "confirmGenerate": "Confirm and generate {{format}}"
+    }
   },
   "calendar": {
     "title": "Maintenance Calendar",
@@ -335,7 +536,34 @@
       "week": "Week",
       "day": "Day",
       "agenda": "Agenda"
-    }
+    },
+    "toast": {
+      "planCreated": "Recurring plan created",
+      "scheduled": "Maintenance date scheduled",
+      "statusUpdated": "Event status updated"
+    },
+    "defaultPlanDescription": "Recurring preventive maintenance",
+    "planForm": {
+      "title": "Create a recurring maintenance plan",
+      "equipment": "Equipment",
+      "selectEquipment": "Select equipment...",
+      "type": "Maintenance type",
+      "selectType": "Select a type...",
+      "frequency": "Frequency (days)",
+      "description": "Plan instructions and scope",
+      "descriptionPlaceholder": "Lubrication check, balancing...",
+      "submit": "Save plan"
+    },
+    "scheduleForm": {
+      "title": "Schedule maintenance on the calendar",
+      "plan": "Base maintenance plan",
+      "selectPlan": "Select a plan...",
+      "date": "Scheduled date",
+      "submit": "Schedule",
+      "planOption": "{{equipment}} (every {{count}} days)",
+      "unknownEquipment": "Plan"
+    },
+    "planNumber": "Plan #{{id}} equipment"
   },
   "incidents": {
     "title": "Incidents",
@@ -357,7 +585,15 @@
     },
     "selectEquipment": "Select the equipment...",
     "convertAction": "Create WO",
-    "workOrderLink": "WO #{{id}}"
+    "workOrderLink": "WO #{{id}}",
+    "resolve": "Resolve",
+    "descriptionPlaceholder": "Describe what happened...",
+    "urgency": {
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High",
+      "CRITICAL": "Critical / full stop"
+    }
   },
   "personnel": {
     "title": "Personnel & Roles",
@@ -370,7 +606,10 @@
       "role": "Role",
       "status": "Status",
       "lastActive": "Last Active",
-      "actions": "Actions"
+      "actions": "Actions",
+      "phone": "Phone",
+      "accountType": "Account type",
+      "lastLogin": "Last sign-in"
     },
     "roles": {
       "admin": "Administrator",
@@ -381,6 +620,50 @@
     "tabs": {
       "users": "Users",
       "roles": "Roles & Permissions"
+    },
+    "toast": {
+      "created": "Team member registered",
+      "roleCreated": "Role created",
+      "enabled": "Team member enabled",
+      "disabled": "Team member disabled: they can no longer sign in",
+      "updated": "Team member updated"
+    },
+    "pageTitle": "Staff, roles and permission matrix",
+    "pageSubtitle": "Company users, system roles and per-module permissions (RBAC)",
+    "newMember": "New team member",
+    "newRole": "New role",
+    "owner": "Owner",
+    "member": "Team member",
+    "active": "Active",
+    "inactive": "Inactive",
+    "disable": "Disable team member",
+    "enable": "Enable team member",
+    "systemRole": "System",
+    "permissions": "Permissions",
+    "modal": {
+      "view": "Team member details",
+      "edit": "Edit team member",
+      "create": "Register a team member"
+    },
+    "form": {
+      "firstNamePlaceholder": "Andrew",
+      "lastNamePlaceholder": "Martin",
+      "email": "Email",
+      "initialPassword": "Initial password",
+      "role": "Role and permissions",
+      "selectRole": "Select a role...",
+      "mobile": "Mobile phone",
+      "saveChanges": "Save changes",
+      "saveUser": "Save user"
+    },
+    "roleForm": {
+      "title": "Create a custom role",
+      "code": "Unique code (uppercase, no spaces)",
+      "name": "Role name",
+      "namePlaceholder": "Specialist technician",
+      "description": "Description",
+      "descriptionPlaceholder": "The role's duties and scope...",
+      "submit": "Create role"
     }
   },
   "audit": {
@@ -581,6 +864,25 @@
     "footer": "© 2026 SmartMaintenance Lite. All rights reserved."
   },
   "common": {
+    "status": {
+      "ACTIVE": "Active",
+      "MAINTENANCE": "In maintenance",
+      "OUT_OF_SERVICE": "Out of service",
+      "DECOMMISSIONED": "Decommissioned",
+      "OPEN": "Open",
+      "ASSIGNED": "Assigned",
+      "IN_PROGRESS": "In progress",
+      "IN_REVIEW": "In review",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled",
+      "CLOSED": "Closed",
+      "PENDING": "Pending",
+      "OVERDUE": "Overdue",
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High",
+      "CRITICAL": "Critical"
+    },
     "search": "Search",
     "quickAdd": "Quick Add",
     "save": "Save",
@@ -639,6 +941,14 @@
       "select": "Enter to open",
       "escape": "Esc to close",
       "results": "{{count}} results"
+    },
+    "close": "Close",
+    "noLocation": "No location",
+    "forbiddenPage": {
+      "code": "Error 403: forbidden",
+      "title": "Access denied",
+      "body": "You don't have permission to open this resource. Navigation and actions depend on your role's permissions.",
+      "back": "Back to the dashboard"
     }
   },
   "roles": {
@@ -659,7 +969,15 @@
     "recentActivity": "Recent Activity Log",
     "operating": "Operating",
     "inMaint": "Under Maintenance",
-    "outOfService": "Out of Service"
+    "outOfService": "Out of Service",
+    "openIncidents": "open incidents",
+    "table": {
+      "location": "Location",
+      "criticality": "Criticality",
+      "status": "Status",
+      "nextMaintenance": "Next maint."
+    },
+    "mttrHint": "Average technical resolution time"
   },
   "workshop": {
     "title": "Workshop Control Center",
@@ -674,7 +992,21 @@
     "newDate": "New Scheduled Date",
     "reason": "Reschedule Reason",
     "reviewWork": "Review Technical Work",
-    "approveAndClose": "Approve & Complete Order"
+    "approveAndClose": "Approve & Complete Order",
+    "kpi": {
+      "pending": "Pending",
+      "pendingHint": "Unassigned",
+      "assigned": "Assigned",
+      "assignedHint": "Ready to start",
+      "inProgress": "In progress",
+      "inProgressHint": "Needs approval",
+      "completed": "Completed",
+      "completedHint": "Closed with a signature"
+    },
+    "noTechnicians": "No technicians registered",
+    "manage": "Manage",
+    "todayAndReview": "Today's work orders and those in review",
+    "supervise": "Supervise"
   },
   "technician": {
     "title": "My Work Orders",
@@ -686,7 +1018,15 @@
     "signAndComplete": "Sign & Complete Order",
     "finalEquipmentState": "Final Equipment State",
     "technicianSignature": "Technician Signature",
-    "resolutionNotes": "Completion Notes"
+    "resolutionNotes": "Completion Notes",
+    "resolutionPlaceholder": "Details of the work done...",
+    "checklist": {
+      "loto": "Equipment lockout/tagout (LOTO)",
+      "inspection": "Visual check of components and leaks",
+      "consumables": "Replace consumables / lubricate",
+      "test": "Run test and calibration"
+    },
+    "executionTitle": "Technical execution - WO #{{id}}"
   },
   "operator": {
     "title": "Machine Operator Dashboard",
@@ -698,7 +1038,24 @@
     "attachPhoto": "Photo of Problem",
     "sendReport": "Send Report to Workshop",
     "reportStatus": "Reports Status Timeline",
-    "nextStop": "Next Scheduled Maintenance Stop"
+    "nextStop": "Next Scheduled Maintenance Stop",
+    "nextStopNone": "Not scheduled",
+    "operationalStatus": "Operating status",
+    "urgency": {
+      "LOW": "LOW (not urgent)",
+      "MEDIUM": "MEDIUM (attend during the regular shift)",
+      "HIGH": "HIGH / CRITICAL (immediate stop required)"
+    },
+    "noRecentReports": "No recent reports for this machine",
+    "noModel": "No model",
+    "reportSent": "Report sent to the maintenance team!",
+    "photoPlaceholder": "Photo URL or capture...",
+    "failurePlaceholder": "Describe the noise, leak, overheating or failure you saw on the machine...",
+    "incidentStatus": {
+      "OPEN": "Reported / received",
+      "IN_PROGRESS": "Being handled",
+      "CLOSED": "Resolved"
+    }
   },
   "executiveAudit": {
     "title": "Audit & Compliance Dashboard",
@@ -706,7 +1063,17 @@
     "history": "Interventions History",
     "digitalSignatures": "Digital Signatures",
     "evidenceGallery": "Evidence Gallery",
-    "exportAudit": "Export Audit Package (PDF)"
+    "exportAudit": "Export Audit Package (PDF)",
+    "compliance": "Audit compliance",
+    "signedOrders": "Orders certified with a signature",
+    "signedOrdersHint": "With photo evidence and traceability",
+    "auditedEquipment": "Audited equipment",
+    "auditedEquipmentHint": "Asset records and full history",
+    "trail": "Traceability and immutable history",
+    "assetRecords": "Equipment records",
+    "viewAudit": "View audit",
+    "viewRecord": "View record",
+    "criticality": "Criticality {{level}}"
   },
   "notificationsCenter": {
     "title": "Notifications Center",
@@ -714,7 +1081,9 @@
     "empty": "No pending notifications",
     "criticalAlert": "Critical Alert",
     "orderAssigned": "Order Assigned",
-    "incidentReported": "New Incident"
+    "incidentReported": "New Incident",
+    "unread": "{{count}} unread",
+    "markRead": "Mark as read"
   },
   "rolesPage": {
     "badge": "Owner Exclusive",
@@ -886,5 +1255,22 @@
     "useDeviceCamera": "Open the device camera",
     "previewAlt": "Selfie preview",
     "videoLabel": "Front camera"
+  },
+  "profile": {
+    "title": "My profile and preferences",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "phone": "Phone",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "subtitle": "Manage your personal information, security and app preferences",
+    "updatePassword": "Update password"
+  },
+  "signaturePad": {
+    "title": "Sign off",
+    "clear": "Clear",
+    "hint": "Sign with the mouse or your finger inside the box.",
+    "save": "Save signature"
   }
 }

@@ -9,6 +9,7 @@ import { usePermissions } from '../../lib/auth/usePermissions';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/FeedbackStates';
 import type { EquipmentHistory, EquipmentHistoryEvent, EquipmentHistoryFilters } from '../../types/domain';
+import { formatDateTime } from '../../lib/utils/formatters';
 
 const inputClass =
   'w-full rounded-lg border border-border-light bg-surface px-3 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40';
@@ -18,7 +19,7 @@ const inputClass =
  * newest first, filtered by dates and type, exportable as a PDF report.
  */
 export const EquipmentHistoryPage: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const equipmentId = Number(id);
   const { canRead } = usePermissions();
@@ -81,8 +82,6 @@ export const EquipmentHistoryPage: React.FC = () => {
     }
   };
 
-  const formatDate = (value: string) =>
-    new Date(value).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
 
   const label = (group: 'status' | 'priority', value?: string | null) =>
     value ? t(`equipment.history.${group}.${value}`, { defaultValue: value }) : '';
@@ -115,7 +114,7 @@ export const EquipmentHistoryPage: React.FC = () => {
               <span className="px-2 py-0.5 rounded bg-surface-container-low text-[10px]">{label('priority', event.priority)}</span>
             )}
             <time className="ml-auto text-[11px] text-secondary tabular-nums" dateTime={event.occurred_at}>
-              {formatDate(event.occurred_at)}
+              {formatDateTime(event.occurred_at)}
             </time>
           </div>
           <p className="text-xs text-on-surface-variant">{event.description || t('equipment.history.noDescription')}</p>

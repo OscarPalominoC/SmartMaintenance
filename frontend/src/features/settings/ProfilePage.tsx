@@ -6,6 +6,7 @@ import { usersApi } from '../../lib/api/services';
 import { User, Mail, Phone, Lock, Globe, Moon, Sun, Shield, Save, CheckCircle2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { AlertEmailPreferences } from './components/AlertEmailPreferences';
+import { LANGUAGE_SHORT_NAMES } from '../../lib/brand';
 
 export const ProfilePage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -76,9 +77,9 @@ export const ProfilePage: React.FC = () => {
     <div className="space-y-6 max-w-4xl mx-auto" data-testid="profile-page">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Mi Perfil y Preferencias</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t('profile.title')}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Gestiona tu información personal, seguridad y preferencias de la aplicación
+          {t('profile.subtitle')}
         </p>
       </div>
 
@@ -106,7 +107,7 @@ export const ProfilePage: React.FC = () => {
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">{user?.email}</p>
           <span className="mt-3 px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 text-xs font-semibold">
-            {user?.is_owner ? 'Propietario / Admin' : 'Colaborador Autorizado'}
+            {user?.is_owner ? t('personnel.owner') : t('personnel.member')}
           </span>
         </div>
 
@@ -119,7 +120,7 @@ export const ProfilePage: React.FC = () => {
           <form onSubmit={handleUpdateProfile} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.firstName')}</label>
                 <input
                   type="text"
                   value={firstName}
@@ -128,7 +129,7 @@ export const ProfilePage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Apellidos</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.lastName')}</label>
                 <input
                   type="text"
                   value={lastName}
@@ -139,7 +140,7 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Teléfono</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.phone')}</label>
               <input
                 type="text"
                 value={phone}
@@ -166,7 +167,7 @@ export const ProfilePage: React.FC = () => {
 
           <form onSubmit={handleChangePassword} className="space-y-3">
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Contraseña Actual</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.currentPassword')}</label>
               <input
                 type="password"
                 required
@@ -176,7 +177,7 @@ export const ProfilePage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nueva Contraseña</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.newPassword')}</label>
               <input
                 type="password"
                 required
@@ -186,7 +187,7 @@ export const ProfilePage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Confirmar Nueva Contraseña</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('profile.confirmPassword')}</label>
               <input
                 type="password"
                 required
@@ -197,7 +198,7 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             <Button type="submit" variant="secondary" isLoading={isSavingPass}>
-              Actualizar Contraseña
+              {t('profile.updatePassword')}
             </Button>
           </form>
         </div>
@@ -210,7 +211,7 @@ export const ProfilePage: React.FC = () => {
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-900 dark:text-white">Idioma del Sistema</p>
+              <p className="text-xs font-semibold text-slate-900 dark:text-white">{t('settings.regional.languageLabel')}</p>
               <p className="text-[11px] text-slate-500">Español / English (Multilenguaje)</p>
             </div>
             <div className="flex gap-2">
@@ -223,7 +224,7 @@ export const ProfilePage: React.FC = () => {
                     : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700'
                 }`}
               >
-                Español
+                {LANGUAGE_SHORT_NAMES.es}
               </button>
               <button
                 type="button"
@@ -234,15 +235,15 @@ export const ProfilePage: React.FC = () => {
                     : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700'
                 }`}
               >
-                English
+                {LANGUAGE_SHORT_NAMES.en}
               </button>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-900 dark:text-white">Tema de Interfaz</p>
-              <p className="text-[11px] text-slate-500">{theme === 'dark' ? 'Modo Oscuro' : 'Modo Claro'}</p>
+              <p className="text-xs font-semibold text-slate-900 dark:text-white">{t('settings.regional.themeLabel')}</p>
+              <p className="text-[11px] text-slate-500">{theme === 'dark' ? t('settings.regional.themes.dark') : t('settings.regional.themes.light')}</p>
             </div>
             <button
               type="button"
@@ -250,7 +251,7 @@ export const ProfilePage: React.FC = () => {
               className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-xs font-medium"
             >
               {theme === 'dark' ? <Moon className="w-4 h-4 text-blue-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
-              {theme === 'dark' ? 'Oscuro' : 'Claro'}
+              {theme === 'dark' ? t('settings.regional.themes.dark') : t('settings.regional.themes.light')}
             </button>
           </div>
         </div>

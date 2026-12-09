@@ -121,7 +121,7 @@ export const CalendarPage: React.FC = () => {
       });
       setPlans([...plans, p]);
       setIsPlanModalOpen(false);
-      success('Plan periódico configurado correctamente', '📅 Plan Creado');
+      success(t('calendar.toast.planCreated'));
     } catch (err) {
       showApiError(err); // keep the modal/state as it was
     }
@@ -136,7 +136,7 @@ export const CalendarPage: React.FC = () => {
       });
       setEvents([...events, ev]);
       setIsScheduleModalOpen(false);
-      success('Fecha de mantenimiento agendada en calendario', '📅 Agendado');
+      success(t('calendar.toast.scheduled'));
     } catch (err) {
       showApiError(err); // keep the modal/state as it was
     }
@@ -146,7 +146,7 @@ export const CalendarPage: React.FC = () => {
     try {
       await maintenanceApi.updateCalendarStatus(eventId, newStatus);
       setEvents(events.map((ev) => (ev.id === eventId ? { ...ev, status: newStatus } : ev)));
-      success('Estado del evento actualizado');
+      success(t('calendar.toast.statusUpdated'));
     } catch (err) {
       showApiError(err); // keep the modal/state as it was
     }
@@ -159,10 +159,10 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <CalendarDays className="w-5 h-5 text-brand-500" />
-            {t('calendar.title') || 'Calendario de Mantenimiento'}
+            {t('calendar.title')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {t('calendar.subtitle') || 'Programa y rastrea todas las tareas de mantenimiento preventivo.'}
+            {t('calendar.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -171,14 +171,14 @@ export const CalendarPage: React.FC = () => {
             onClick={() => setIsPlanModalOpen(true)}
             leftIcon={<Repeat className="w-4 h-4" />}
           >
-            {t('calendar.newPlan') || 'Nuevo Plan'}
+            {t('calendar.newPlan')}
           </Button>
           <Button
             variant="primary"
             onClick={() => setIsScheduleModalOpen(true)}
             leftIcon={<Plus className="w-4 h-4" />}
           >
-            {t('calendar.addEvent') || 'Agendar Fecha'}
+            {t('calendar.addEvent')}
           </Button>
         </div>
       </div>
@@ -197,13 +197,13 @@ export const CalendarPage: React.FC = () => {
               <CardHeader>
                 <CardTitle>
                   <CalendarDays className="w-4 h-4 text-brand-500" />
-                  {t('calendar.upcomingEvents') || 'Próximos Eventos Programados'}
+                  {t('calendar.upcomingEvents')}
                 </CardTitle>
-                <Badge variant="info">{events.length} {t('calendar.events') || 'Eventos'}</Badge>
+                <Badge variant="info">{events.length} {t('calendar.events')}</Badge>
               </CardHeader>
               <CardContent className="space-y-3">
                 {events.length === 0 ? (
-                  <EmptyState title={t('calendar.noScheduled') || 'No hay fechas de mantenimiento programadas'} emoji="📅" />
+                  <EmptyState title={t('calendar.noScheduled')} emoji="📅" />
                 ) : (
                   events.map((ev) => {
                     const plan = plans.find((p) => p.id === ev.plan_id);
@@ -216,15 +216,15 @@ export const CalendarPage: React.FC = () => {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                              {eq ? eq.name : `Equipo de Plan #${ev.plan_id}`}
+                              {eq ? eq.name : t('calendar.planNumber', { id: ev.plan_id })}
                             </span>
                             <Badge status={ev.status} />
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {plan?.description || 'Mantenimiento Preventivo Periódico'}
+                            {plan?.description || t('calendar.defaultPlanDescription')}
                           </p>
                           <p className="text-xs font-mono font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" /> {t('calendar.dueDate') || 'Fecha Programada'}: {formatDate(ev.scheduled_date)}
+                            <Clock className="w-3.5 h-3.5" /> {t('calendar.dueDate')}: {formatDate(ev.scheduled_date)}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -248,7 +248,7 @@ export const CalendarPage: React.FC = () => {
                               onClick={() => handleUpdateStatus(ev.id, 'COMPLETED')}
                               leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                             >
-                              {t('calendar.complete') || 'Completar'}
+                              {t('calendar.complete')}
                             </Button>
                           )}
                         </div>
@@ -266,12 +266,12 @@ export const CalendarPage: React.FC = () => {
               <CardHeader>
                 <CardTitle>
                   <Repeat className="w-4 h-4 text-brand-500" />
-                  {t('calendar.activePlans') || 'Planes Periódicos Activos'}
+                  {t('calendar.activePlans')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3">
                 {plans.length === 0 ? (
-                  <EmptyState title={t('calendar.noPlans') || 'Sin planes configurados'} emoji="⚙️" />
+                  <EmptyState title={t('calendar.noPlans')} emoji="⚙️" />
                 ) : (
                   plans.map((p) => {
                     const eq = equipmentList.find((e) => e.id === p.equipment_id);
@@ -281,8 +281,8 @@ export const CalendarPage: React.FC = () => {
                         className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 space-y-1"
                       >
                         <div className="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-slate-200">
-                          <span>{eq?.name || `Equipo #${p.equipment_id}`}</span>
-                          <Badge variant="purple">{t('calendar.everyDays', { count: p.frequency_days }) || `Cada ${p.frequency_days} días`}</Badge>
+                          <span>{eq?.name || t('workOrders.equipmentNumber', { id: p.equipment_id })}</span>
+                          <Badge variant="purple">{t('calendar.everyDays', { count: p.frequency_days })}</Badge>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.description}</p>
                       </div>
@@ -299,27 +299,27 @@ export const CalendarPage: React.FC = () => {
       <Modal
         isOpen={isPlanModalOpen}
         onClose={() => setIsPlanModalOpen(false)}
-        title="Crear Plan de Mantenimiento Periódico"
+        title={t('calendar.planForm.title')}
       >
         <form onSubmit={handleCreatePlan} className="space-y-4">
           <Select
-            label="Equipo *"
+            label={`${t('calendar.planForm.equipment')} *`}
             required
             value={planForm.equipment_id}
             onChange={(e) => setPlanForm({ ...planForm, equipment_id: e.target.value })}
             options={equipmentList.map((eq) => ({ value: eq.id, label: `${eq.code} - ${eq.name}` }))}
-            placeholder="Seleccionar equipo..."
+            placeholder={t('calendar.planForm.selectEquipment')}
           />
           <Select
-            label="Tipo de Mantenimiento"
+            label={t('calendar.planForm.type')}
             value={planForm.maintenance_type_id}
             onChange={(e) => setPlanForm({ ...planForm, maintenance_type_id: e.target.value })}
             options={types.map((t) => ({ value: t.id, label: t.name }))}
-            placeholder="Seleccionar tipo..."
+            placeholder={t('calendar.planForm.selectType')}
             required
           />
           <Input
-            label="Frecuencia de Intervención (en días) *"
+            label={`${t('calendar.planForm.frequency')} *`}
             type="number"
             min={1}
             required
@@ -327,17 +327,17 @@ export const CalendarPage: React.FC = () => {
             onChange={(e) => setPlanForm({ ...planForm, frequency_days: Number(e.target.value) })}
           />
           <Input
-            label="Instrucciones y Alcance del Plan"
+            label={t('calendar.planForm.description')}
             value={planForm.description}
             onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })}
-            placeholder="Inspección de lubricación, balanceo..."
+            placeholder={t('calendar.planForm.descriptionPlaceholder')}
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setIsPlanModalOpen(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button variant="primary" type="submit">
-              Guardar Plan
+              {t('calendar.planForm.submit')}
             </Button>
           </div>
         </form>
@@ -347,22 +347,22 @@ export const CalendarPage: React.FC = () => {
       <Modal
         isOpen={isScheduleModalOpen}
         onClose={() => setIsScheduleModalOpen(false)}
-        title="Agendar Mantenimiento en Calendario"
+        title={t('calendar.scheduleForm.title')}
       >
         <form onSubmit={handleScheduleEvent} className="space-y-4">
           <Select
-            label="Plan de Mantenimiento Base *"
+            label={`${t('calendar.scheduleForm.plan')} *`}
             required
             value={scheduleForm.plan_id}
             onChange={(e) => setScheduleForm({ ...scheduleForm, plan_id: e.target.value })}
             options={plans.map((p) => {
               const eq = equipmentList.find((e) => e.id === p.equipment_id);
-              return { value: p.id, label: `${eq?.name || 'Plan'} (Cada ${p.frequency_days} días)` };
+              return { value: p.id, label: t('calendar.scheduleForm.planOption', { equipment: eq?.name ?? t('calendar.scheduleForm.unknownEquipment'), count: p.frequency_days }) };
             })}
-            placeholder="Seleccionar plan..."
+            placeholder={t('calendar.scheduleForm.selectPlan')}
           />
           <Input
-            label="Fecha Programada *"
+            label={`${t('calendar.scheduleForm.date')} *`}
             type="date"
             required
             value={scheduleForm.scheduled_date}
@@ -370,10 +370,10 @@ export const CalendarPage: React.FC = () => {
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setIsScheduleModalOpen(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button variant="primary" type="submit">
-              Agendar
+              {t('calendar.scheduleForm.submit')}
             </Button>
           </div>
         </form>

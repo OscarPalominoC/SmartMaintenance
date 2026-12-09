@@ -16,6 +16,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { formatTime } from '../../lib/utils/formatters';
 
 interface ExecutiveAuditDashboardProps {
   metrics: DashboardMetrics;
@@ -93,7 +94,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Cumplimiento Auditoría</span>
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('executiveAudit.compliance')}</span>
           <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">
             {metrics.preventive_compliance_rate ?? 94.2}%
           </p>
@@ -101,17 +102,17 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Órdenes Certificadas con Firma</span>
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('executiveAudit.signedOrders')}</span>
           <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">
             {workOrders.filter(o => o.status === 'COMPLETED').length}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Con evidencia fotográfica y trazabilidad</p>
+          <p className="text-xs text-slate-500 mt-1">{t('executiveAudit.signedOrdersHint')}</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Equipos Auditados</span>
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('executiveAudit.auditedEquipment')}</span>
           <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">{equipments.length}</p>
-          <p className="text-xs text-slate-500 mt-1">Hojas de vida e historial completo</p>
+          <p className="text-xs text-slate-500 mt-1">{t('executiveAudit.auditedEquipmentHint')}</p>
         </div>
       </div>
 
@@ -121,7 +122,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-4">
             <History className="w-4 h-4 text-purple-600" />
-            Trazabilidad e Historial Inmutable
+            {t('executiveAudit.trail')}
           </h3>
           <div className="space-y-3">
             {auditLogs.length === 0 ? (
@@ -138,7 +139,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
                       {log.table_name || '—'}{log.record_id != null ? ` #${log.record_id}` : ''}
                     </span>
                   </div>
-                  <span className="text-slate-400">{new Date(log.created_at).toLocaleTimeString()}</span>
+                  <span className="text-slate-400">{formatTime(log.created_at)}</span>
                 </div>
               ))
             )}
@@ -150,13 +151,13 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <FileText className="w-4 h-4 text-blue-600" />
-              Hojas de Vida de Equipos
+              {t('executiveAudit.assetRecords')}
             </h3>
             <button
               onClick={() => onNavigate('/audit')}
               className="text-xs text-purple-600 hover:text-purple-500 font-medium"
             >
-              Ver Auditoría
+              {t('executiveAudit.viewAudit')}
             </button>
           </div>
 
@@ -168,13 +169,13 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
               >
                 <div>
                   <p className="font-semibold text-xs text-slate-900 dark:text-white">{eq.code} - {eq.name}</p>
-                  <p className="text-[11px] text-slate-500">{eq.location || 'Planta'} • Criticidad {eq.criticality}</p>
+                  <p className="text-[11px] text-slate-500">{eq.location || t('common.noLocation')} • {t('executiveAudit.criticality', { level: t(`common.status.${eq.criticality}`, { defaultValue: eq.criticality }) })}</p>
                 </div>
                 <button
                   onClick={() => onNavigate(`/equipment?id=${eq.id}`)}
                   className="px-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium hover:bg-slate-50"
                 >
-                  Consultar Hoja de Vida
+                  {t('executiveAudit.viewRecord')}
                 </button>
               </div>
             ))}

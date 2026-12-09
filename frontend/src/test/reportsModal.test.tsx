@@ -154,8 +154,9 @@ const renderWithProviders = (component: React.ReactNode) => {
 };
 
 describe('TDD: Professional Maintenance Report Modal & Workflow', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    await i18n.changeLanguage('es'); // the assertions below read the Spanish texts
   });
 
   it('renders GenerateReportModal with equipment list, search, and tenant company info', async () => {
@@ -265,8 +266,9 @@ describe('TDD: Professional Maintenance Report Modal & Workflow', () => {
 });
 
 describe('C-06 follow-ups: download feedback', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    await i18n.changeLanguage('es');
   });
 
   const toastOf = (text: string) => screen.getByText(text).closest('[data-toast-type]') as HTMLElement;

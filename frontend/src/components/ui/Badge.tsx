@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn, getStatusBadgeVariant } from '../../lib/utils/formatters';
 
 export interface BadgeProps {
@@ -9,6 +10,7 @@ export interface BadgeProps {
 }
 
 export const Badge: React.FC<BadgeProps> = ({ variant = 'default', status, className, children }) => {
+  const { t } = useTranslation();
   if (status) {
     const s = getStatusBadgeVariant(status);
     return (
@@ -20,7 +22,7 @@ export const Badge: React.FC<BadgeProps> = ({ variant = 'default', status, class
           className
         )}
       >
-        {children || s.label}
+        {children || t(`common.status.${status}`, { defaultValue: status })}
       </span>
     );
   }

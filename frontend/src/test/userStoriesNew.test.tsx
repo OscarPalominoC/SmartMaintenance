@@ -99,6 +99,8 @@ vi.mock('../lib/api/services', () => ({
   },
   maintenanceApi: {
     getTypes: vi.fn().mockResolvedValue([{ id: 1, name: 'Preventivo' }, { id: 2, name: 'Correctivo' }]),
+    getPlans: vi.fn().mockResolvedValue([]),
+    getCalendar: vi.fn().mockResolvedValue([]),
   },
 }));
 

@@ -13,7 +13,12 @@
     "signOut": "Cerrar Sesión",
     "newWorkOrder": "Nueva Orden de Trabajo",
     "roles": "Roles y Permisos",
-    "audit": "Auditoría"
+    "audit": "Auditoría",
+    "toggleLanguage": "Cambiar idioma",
+    "toggleTheme": "Cambiar tema",
+    "viewProfile": "Ver perfil",
+    "contextualHelp": "Ayuda contextual",
+    "help": "Ayuda"
   },
   "auth": {
     "login": {
@@ -142,7 +147,14 @@
       "status": "Estado",
       "dueDate": "Fecha Límite",
       "actions": "Acciones"
-    }
+    },
+    "noCriticalAlerts": "No hay alertas críticas pendientes",
+    "noRecentOrders": "No hay órdenes de trabajo recientes",
+    "incidentTitle": "Incidencia #{{id}} — {{equipment}}",
+    "unknownEquipment": "Equipo desconocido",
+    "noDescription": "Sin descripción.",
+    "incidentNumber": "Incidencia #{{id}}",
+    "roleLabel": "Rol: {{role}}"
   },
   "equipment": {
     "title": "Directorio de Equipos",
@@ -228,6 +240,71 @@
         "HIGH": "Alta",
         "CRITICAL": "Crítica"
       }
+    },
+    "categories": {
+      "button": "Categorías",
+      "title": "Gestión de categorías de equipos",
+      "addTitle": "Agregar nueva categoría",
+      "codePlaceholder": "Código (ej.: PUMP)",
+      "namePlaceholder": "Nombre (ej.: Bombas)",
+      "descriptionPlaceholder": "Descripción opcional...",
+      "save": "Guardar categoría",
+      "existing": "Categorías existentes"
+    },
+    "actions": {
+      "view": "Ver ficha y detalles",
+      "reactivate": "Reactivar",
+      "disable": "Inhabilitar"
+    },
+    "card": {
+      "serial": "Serie"
+    },
+    "spec": {
+      "modalTitle": "Ficha técnica — {{name}}",
+      "manufacturer": "Fabricante",
+      "manufacturerPlaceholder": "Ej.: Haas Automation Inc.",
+      "power": "Potencia",
+      "powerPlaceholder": "Ej.: 22,4 kW (30 hp)",
+      "voltage": "Voltaje operativo",
+      "voltagePlaceholder": "Ej.: 220 V / 380 V trifásico",
+      "current": "Corriente nominal",
+      "currentPlaceholder": "Ej.: 50 A",
+      "capacity": "Capacidad máxima",
+      "capacityPlaceholder": "Ej.: 1.500 kg de carga",
+      "weight": "Peso total",
+      "weightPlaceholder": "Ej.: 3.400 kg",
+      "notes": "Observaciones técnicas y recomendaciones",
+      "notesPlaceholder": "Mantenimiento preventivo especial, tipo de aceite...",
+      "save": "Guardar ficha técnica",
+      "title": "Ficha Técnica",
+      "edit": "Editar ficha",
+      "voltageShort": "Voltaje",
+      "currentShort": "Corriente",
+      "capacityShort": "Capacidad",
+      "weightShort": "Peso",
+      "empty": "Sin ficha técnica cargada."
+    },
+    "modal": {
+      "view": "Detalles del equipo",
+      "edit": "Editar equipo",
+      "create": "Registrar nuevo equipo",
+      "noCategory": "Sin categoría",
+      "acquisitionDate": "Fecha de adquisición"
+    },
+    "form": {
+      "code": "Código del equipo",
+      "name": "Nombre del equipo",
+      "codePlaceholder": "CNC-001",
+      "namePlaceholder": "Torno Haas",
+      "selectCategory": "Seleccionar categoría...",
+      "serialPlaceholder": "SN-99824",
+      "brand": "Marca",
+      "brandPlaceholder": "Haas",
+      "model": "Modelo",
+      "modelPlaceholder": "VF-2",
+      "locationPlaceholder": "Planta A",
+      "saveChanges": "Guardar cambios",
+      "create": "Registrar equipo"
     }
   },
   "workOrders": {
@@ -270,9 +347,67 @@
       "low": "Baja"
     },
     "pagination": {
-      "showing": "Mostrando 1 a 10 de 42 resultados"
+      "count": "{{count}} órdenes"
     },
-    "unassigned": "Sin Asignar"
+    "unassigned": "Sin Asignar",
+    "equipmentNumber": "Equipo #{{id}}",
+    "kanban": {
+      "OPEN": "Pendiente",
+      "ASSIGNED": "Asignada",
+      "IN_PROGRESS": "En Ejecución",
+      "IN_REVIEW": "En Revisión",
+      "COMPLETED": "Completada",
+      "empty": "Sin órdenes"
+    },
+    "actions": {
+      "assign": "Asignar",
+      "start": "Iniciar",
+      "reopen": "Reabrir",
+      "cancel": "Cancelar"
+    },
+    "reschedule": {
+      "title": "Reprogramar orden WO-{{id}}",
+      "technician": "Reasignar técnico",
+      "reasonPlaceholder": "Indique el motivo del cambio de fecha o técnico...",
+      "save": "Guardar reprogramación"
+    },
+    "modal": {
+      "view": "Orden de trabajo WO-{{code}}",
+      "edit": "Editar orden de trabajo",
+      "create": "Crear orden de trabajo",
+      "details": "Detalles",
+      "editShort": "Editar orden"
+    },
+    "form": {
+      "type": "Tipo de mantenimiento",
+      "typeGeneral": "General",
+      "scope": "Descripción y alcance",
+      "notes": "Observaciones",
+      "scheduledDate": "Fecha programada",
+      "notScheduled": "Sin programar",
+      "equipment": "Equipo",
+      "selectEquipment": "Seleccionar equipo...",
+      "technician": "Técnico de mantenimiento",
+      "selectTechnician": "Sin asignar / seleccionar técnico...",
+      "selectType": "Seleccionar tipo...",
+      "scopePlaceholder": "Inspección detallada de rodamientos...",
+      "technicalNotes": "Observaciones técnicas",
+      "notesPlaceholder": "Herramientas especiales, repuestos necesarios...",
+      "saveChanges": "Guardar cambios",
+      "create": "Crear orden"
+    },
+    "activities": {
+      "placeholder": "Agregar tarea al checklist (ej.: cambiar la junta tórica)...",
+      "add": "Agregar",
+      "empty": "No hay actividades registradas en esta orden.",
+      "done": "Completada"
+    },
+    "signatures": {
+      "title": "Firmas de conformidad registradas",
+      "sign": "Firmar en Pantalla",
+      "empty": "No hay firmas capturadas aún.",
+      "validated": "Firma digital validada"
+    }
   },
   "alerts": {
     "title": "Alertas y Notificaciones",
@@ -281,7 +416,10 @@
     "filter": "Filtrar",
     "critical": "Crítica",
     "warning": "Advertencia",
-    "info": "Info"
+    "info": "Info",
+    "equipmentCode": "Código del equipo",
+    "equipmentName": "Nombre del equipo",
+    "detailTitle": "Detalle de la alerta"
   },
   "reports": {
     "title": "Reportes y Analítica",
@@ -313,7 +451,70 @@
     "downloading": "Descargando reporte...",
     "downloadTitle": "Descarga",
     "generatedOk": "Reporte {{format}} generado con éxito",
-    "generatedTitle": "Listo"
+    "generatedTitle": "Listo",
+    "openStart": "Desde el inicio",
+    "openEnd": "Hoy",
+    "sections": {
+      "summary": "Resumen ejecutivo y KPIs",
+      "equipment": "Estado e inventario de equipos",
+      "maintenance": "Mantenimientos realizados y OTs",
+      "pending_maintenance": "Mantenimientos pendientes y atrasados",
+      "technicians": "Técnicos responsables",
+      "approvals_signatures": "Aprobaciones y firmas digitales",
+      "evidence": "Evidencias fotográficas",
+      "history": "Historial y línea de tiempo",
+      "metrics": "Indicadores y MTTR",
+      "charts": "Gráficos de tendencias",
+      "audit": "Trazabilidad y auditoría"
+    },
+    "modal": {
+      "errorNoEquipment": "Selecciona al menos un equipo para generar el reporte.",
+      "errorDates": "La fecha inicial no puede ser posterior a la fecha final.",
+      "title": "Generar reporte de mantenimiento",
+      "company": "Empresa",
+      "equipmentTitle": "Equipos / máquinas a incluir",
+      "selectedCount": "{{count}} equipos seleccionados",
+      "selectAll": "Seleccionar todos",
+      "deselectAll": "Deseleccionar todos",
+      "searchPlaceholder": "Buscar por código, nombre, ubicación...",
+      "allStatuses": "Todos los estados",
+      "allCriticalities": "Toda criticidad",
+      "loadingEquipment": "Cargando equipos...",
+      "noMatches": "No se encontraron equipos que coincidan con los filtros.",
+      "location": "Ubicación",
+      "brand": "Marca",
+      "periodTitle": "Período temporal del reporte",
+      "quick": "Rápido",
+      "last7": "Últimos 7 días",
+      "last30": "Últimos 30 días",
+      "last3m": "Últimos 3 meses",
+      "last6m": "Últimos 6 meses",
+      "thisYear": "Año actual",
+      "startDate": "Fecha inicial",
+      "endDate": "Fecha final",
+      "format": "Formato de exportación",
+      "sectionsTitle": "Secciones incluidas en el documento",
+      "sectionsCount": "{{selected}} de {{total}} seleccionadas",
+      "willProcess": "Se procesarán {{count}} equipos con sus datos reales.",
+      "selectToContinue": "Selecciona equipos para continuar",
+      "preview": "Vista previa",
+      "generate": "Generar {{format}}",
+      "previewTitle": "Vista previa del reporte de mantenimiento",
+      "scope": "Alcance",
+      "evaluated": "{{count}} equipos evaluados",
+      "kpis": "Indicadores clave",
+      "totalOrders": "Total de órdenes",
+      "completedOrders": "Completadas",
+      "compliance": "Cumplimiento prev.",
+      "mttr": "MTTR promedio",
+      "includedEquipment": "Equipos incluidos",
+      "code": "Código",
+      "equipment": "Equipo",
+      "criticality": "Criticidad",
+      "workOrders": "OTs",
+      "backToEdit": "Volver a editar",
+      "confirmGenerate": "Confirmar y generar {{format}}"
+    }
   },
   "calendar": {
     "title": "Calendario de Mantenimiento",
@@ -335,7 +536,34 @@
       "week": "Semana",
       "day": "Día",
       "agenda": "Agenda"
-    }
+    },
+    "toast": {
+      "planCreated": "Plan periódico configurado",
+      "scheduled": "Fecha de mantenimiento agendada",
+      "statusUpdated": "Estado del evento actualizado"
+    },
+    "defaultPlanDescription": "Mantenimiento preventivo periódico",
+    "planForm": {
+      "title": "Crear plan de mantenimiento periódico",
+      "equipment": "Equipo",
+      "selectEquipment": "Seleccionar equipo...",
+      "type": "Tipo de mantenimiento",
+      "selectType": "Seleccionar tipo...",
+      "frequency": "Frecuencia de intervención (en días)",
+      "description": "Instrucciones y alcance del plan",
+      "descriptionPlaceholder": "Inspección de lubricación, balanceo...",
+      "submit": "Guardar Plan"
+    },
+    "scheduleForm": {
+      "title": "Agendar mantenimiento en el calendario",
+      "plan": "Plan de mantenimiento base",
+      "selectPlan": "Seleccionar plan...",
+      "date": "Fecha programada",
+      "submit": "Agendar",
+      "planOption": "{{equipment}} (cada {{count}} días)",
+      "unknownEquipment": "Plan"
+    },
+    "planNumber": "Equipo del plan #{{id}}"
   },
   "incidents": {
     "title": "Incidentes",
@@ -357,7 +585,15 @@
     },
     "selectEquipment": "Selecciona el equipo...",
     "convertAction": "Crear OT",
-    "workOrderLink": "OT #{{id}}"
+    "workOrderLink": "OT #{{id}}",
+    "resolve": "Resolver",
+    "descriptionPlaceholder": "Describe lo que ocurrió...",
+    "urgency": {
+      "LOW": "Baja",
+      "MEDIUM": "Media",
+      "HIGH": "Alta",
+      "CRITICAL": "Crítica / paro total"
+    }
   },
   "personnel": {
     "title": "Personal y Roles",
@@ -370,7 +606,10 @@
       "role": "Rol",
       "status": "Estado",
       "lastActive": "Última Actividad",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "phone": "Teléfono",
+      "accountType": "Tipo de cuenta",
+      "lastLogin": "Último ingreso"
     },
     "roles": {
       "admin": "Administrador",
@@ -381,6 +620,50 @@
     "tabs": {
       "users": "Usuarios",
       "roles": "Roles y Permisos"
+    },
+    "toast": {
+      "created": "Colaborador registrado",
+      "roleCreated": "Rol creado",
+      "enabled": "Colaborador habilitado",
+      "disabled": "Colaborador inhabilitado: ya no podrá iniciar sesión",
+      "updated": "Colaborador actualizado"
+    },
+    "pageTitle": "Personal, Roles y Matriz de Permisos",
+    "pageSubtitle": "Control de usuarios corporativos, roles de sistema y permisos modulares (RBAC)",
+    "newMember": "Nuevo Colaborador",
+    "newRole": "Nuevo Rol",
+    "owner": "Propietario",
+    "member": "Colaborador",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "disable": "Inhabilitar colaborador",
+    "enable": "Habilitar colaborador",
+    "systemRole": "Sistema",
+    "permissions": "Permisos",
+    "modal": {
+      "view": "Detalles del colaborador",
+      "edit": "Editar colaborador",
+      "create": "Registrar nuevo colaborador"
+    },
+    "form": {
+      "firstNamePlaceholder": "Andrés",
+      "lastNamePlaceholder": "Martínez",
+      "email": "Correo electrónico",
+      "initialPassword": "Contraseña inicial",
+      "role": "Rol y permisos",
+      "selectRole": "Seleccionar rol...",
+      "mobile": "Teléfono móvil",
+      "saveChanges": "Guardar cambios",
+      "saveUser": "Guardar usuario"
+    },
+    "roleForm": {
+      "title": "Crear rol personalizado",
+      "code": "Código único (mayúsculas, sin espacios)",
+      "name": "Nombre del rol",
+      "namePlaceholder": "Técnico especialista",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Funciones y alcance del rol...",
+      "submit": "Crear Rol"
     }
   },
   "audit": {
@@ -581,6 +864,25 @@
     "footer": "© 2026 SmartMaintenance Lite. Todos los derechos reservados."
   },
   "common": {
+    "status": {
+      "ACTIVE": "Activo",
+      "MAINTENANCE": "En mantenimiento",
+      "OUT_OF_SERVICE": "Fuera de servicio",
+      "DECOMMISSIONED": "Dado de baja",
+      "OPEN": "Abierto",
+      "ASSIGNED": "Asignada",
+      "IN_PROGRESS": "En progreso",
+      "IN_REVIEW": "En revisión",
+      "COMPLETED": "Completado",
+      "CANCELLED": "Cancelado",
+      "CLOSED": "Cerrado",
+      "PENDING": "Pendiente",
+      "OVERDUE": "Vencido",
+      "LOW": "Baja",
+      "MEDIUM": "Media",
+      "HIGH": "Alta",
+      "CRITICAL": "Crítica"
+    },
     "search": "Buscar",
     "quickAdd": "Agregar Rápido",
     "save": "Guardar",
@@ -639,6 +941,14 @@
       "select": "Enter para abrir",
       "escape": "Esc para cerrar",
       "results": "{{count}} resultados"
+    },
+    "close": "Cerrar",
+    "noLocation": "Sin ubicación",
+    "forbiddenPage": {
+      "code": "Error 403: acceso prohibido",
+      "title": "Acceso Denegado",
+      "body": "No tienes permisos suficientes para acceder a este recurso. La navegación y las acciones dependen de los permisos de tu rol.",
+      "back": "Volver al panel"
     }
   },
   "roles": {
@@ -659,7 +969,15 @@
     "recentActivity": "Bitácora de Actividad Reciente",
     "operating": "Operativos",
     "inMaint": "En Mantenimiento",
-    "outOfService": "Fuera de Servicio"
+    "outOfService": "Fuera de Servicio",
+    "openIncidents": "incidencias abiertas",
+    "table": {
+      "location": "Ubicación",
+      "criticality": "Criticidad",
+      "status": "Estado",
+      "nextMaintenance": "Próx. mant."
+    },
+    "mttrHint": "Promedio de tiempo de resolución técnica"
   },
   "workshop": {
     "title": "Centro de Control del Taller",
@@ -674,7 +992,21 @@
     "newDate": "Nueva Fecha Programada",
     "reason": "Motivo de la Reprogramación",
     "reviewWork": "Revisar Trabajo Técnico",
-    "approveAndClose": "Aprobar y Completar Orden"
+    "approveAndClose": "Aprobar y Completar Orden",
+    "kpi": {
+      "pending": "Pendientes",
+      "pendingHint": "Sin asignar",
+      "assigned": "Asignadas",
+      "assignedHint": "Listas para iniciar",
+      "inProgress": "En ejecución",
+      "inProgressHint": "Requiere aprobación",
+      "completed": "Terminadas",
+      "completedHint": "Cerradas con firma"
+    },
+    "noTechnicians": "No hay técnicos registrados",
+    "manage": "Gestionar",
+    "todayAndReview": "Órdenes de trabajo del día y en revisión",
+    "supervise": "Supervisar"
   },
   "technician": {
     "title": "Mis Órdenes de Trabajo",
@@ -686,7 +1018,15 @@
     "signAndComplete": "Firmar y Cerrar Orden",
     "finalEquipmentState": "Estado Final del Equipo",
     "technicianSignature": "Firma del Técnico",
-    "resolutionNotes": "Observaciones de Cierre"
+    "resolutionNotes": "Observaciones de Cierre",
+    "resolutionPlaceholder": "Detalles del trabajo efectuado...",
+    "checklist": {
+      "loto": "Bloqueo y etiquetado LOTO del equipo",
+      "inspection": "Inspección visual de componentes y fugas",
+      "consumables": "Reemplazo de consumibles / lubricación",
+      "test": "Prueba de funcionamiento y calibración"
+    },
+    "executionTitle": "Ejecución técnica - OT #{{id}}"
   },
   "operator": {
     "title": "Panel del Operario",
@@ -698,7 +1038,24 @@
     "attachPhoto": "Foto del Problema",
     "sendReport": "Enviar Reporte al Taller",
     "reportStatus": "Trazabilidad de Reportes",
-    "nextStop": "Próxima Parada Programada"
+    "nextStop": "Próxima Parada Programada",
+    "nextStopNone": "Sin programar",
+    "operationalStatus": "Estado operativo",
+    "urgency": {
+      "LOW": "BAJA (baja urgencia)",
+      "MEDIUM": "MEDIA (atención en el turno regular)",
+      "HIGH": "ALTA / CRÍTICA (requiere parada inmediata)"
+    },
+    "noRecentReports": "No hay reportes recientes para esta máquina",
+    "noModel": "Sin modelo",
+    "reportSent": "¡Reporte enviado al equipo de mantenimiento!",
+    "photoPlaceholder": "URL o captura de foto...",
+    "failurePlaceholder": "Describa el ruido, fuga, sobrecalentamiento o falla observada en la máquina...",
+    "incidentStatus": {
+      "OPEN": "Reportado / recibido",
+      "IN_PROGRESS": "En atención",
+      "CLOSED": "Resuelto"
+    }
   },
   "executiveAudit": {
     "title": "Dashboard de Auditoría y Cumplimiento",
@@ -706,7 +1063,17 @@
     "history": "Historial de Intervenciones",
     "digitalSignatures": "Firmas Digitales",
     "evidenceGallery": "Galería de Evidencias",
-    "exportAudit": "Exportar Paquete de Auditoría (PDF)"
+    "exportAudit": "Exportar Paquete de Auditoría (PDF)",
+    "compliance": "Cumplimiento de auditoría",
+    "signedOrders": "Órdenes certificadas con firma",
+    "signedOrdersHint": "Con evidencia fotográfica y trazabilidad",
+    "auditedEquipment": "Total de equipos auditados",
+    "auditedEquipmentHint": "Hojas de vida e historial completo",
+    "trail": "Trazabilidad e historial inmutable",
+    "assetRecords": "Hojas de vida de equipos",
+    "viewAudit": "Ver auditoría",
+    "viewRecord": "Consultar hoja de vida",
+    "criticality": "Criticidad {{level}}"
   },
   "notificationsCenter": {
     "title": "Centro de Notificaciones",
@@ -714,7 +1081,9 @@
     "empty": "No tienes notificaciones pendientes",
     "criticalAlert": "Alerta Crítica",
     "orderAssigned": "Orden Asignada",
-    "incidentReported": "Nueva Incidencia"
+    "incidentReported": "Nueva Incidencia",
+    "unread": "{{count}} no leídas",
+    "markRead": "Marcar leídas"
   },
   "rolesPage": {
     "badge": "Exclusivo de Propietario",
@@ -886,5 +1255,22 @@
     "useDeviceCamera": "Abrir la cámara del dispositivo",
     "previewAlt": "Vista previa de la selfie",
     "videoLabel": "Cámara frontal"
+  },
+  "profile": {
+    "title": "Mi Perfil y Preferencias",
+    "firstName": "Nombre",
+    "lastName": "Apellidos",
+    "phone": "Teléfono",
+    "currentPassword": "Contraseña actual",
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Confirmar nueva contraseña",
+    "subtitle": "Gestiona tu información personal, tu seguridad y las preferencias de la aplicación",
+    "updatePassword": "Actualizar contraseña"
+  },
+  "signaturePad": {
+    "title": "Firmar conformidad",
+    "clear": "Limpiar trazo",
+    "hint": "Firme con el cursor o el dedo dentro del recuadro.",
+    "save": "Guardar firma"
   }
 }

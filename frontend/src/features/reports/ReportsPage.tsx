@@ -6,7 +6,7 @@ import { useToast } from '../../app/providers/ToastProvider';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Spinner, EmptyState, ErrorState } from '../../components/ui/FeedbackStates';
-import { formatDate } from '../../lib/utils/formatters';
+import { formatDate, formatNumber } from '../../lib/utils/formatters';
 import { GenerateReportModal } from './components/GenerateReportModal';
 import { useReportDownloadErrorToast } from './downloadError';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
@@ -167,7 +167,7 @@ export const ReportsPage: React.FC = () => {
                 {t('reports.kpi.totalEquipment')}
               </span>
               <div className="text-2xl font-black text-on-surface dark:text-white">
-                {metrics.total_equipment.toLocaleString()}
+                {formatNumber(metrics.total_equipment)}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
                 <TrendingUp className="w-3 h-3" />{' '}
@@ -183,7 +183,7 @@ export const ReportsPage: React.FC = () => {
                 {t('reports.kpi.activeEquipment')}
               </span>
               <div className="text-2xl font-black text-on-surface dark:text-white">
-                {metrics.active_equipment.toLocaleString()}
+                {formatNumber(metrics.active_equipment)}
               </div>
               <span className="text-[11px] font-semibold text-success flex items-center gap-1">
                 <CheckCircle className="w-3 h-3" />{' '}
@@ -299,7 +299,7 @@ export const ReportsPage: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-[11px] text-secondary mt-0.5">
-                        {t('reports.period')}: {r.start_date || 'Completo'} ~ {r.end_date || 'Actual'} • {t('reports.generated')}:{' '}
+                        {t('reports.period')}: {r.start_date ? formatDate(r.start_date) : t('reports.openStart')} ~ {r.end_date ? formatDate(r.end_date) : t('reports.openEnd')} • {t('reports.generated')}:{' '}
                         {formatDate(r.generated_at)}
                       </p>
                     </div>

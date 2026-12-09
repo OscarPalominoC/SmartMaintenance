@@ -5,6 +5,7 @@ import { useAuth } from '../../app/providers/AuthProvider';
 import { authApi } from '../../lib/api/services';
 import { loginErrorKey, registerErrorKey, LoginErrorKey, RegisterErrorKey } from './authErrors';
 import { Mail, Lock, Eye, EyeOff, Building, User, ArrowRight, Shield, TrendingUp, AlertTriangle } from 'lucide-react';
+import { APP_NAME } from '../../lib/brand';
 
 export const LoginPage: React.FC = () => {
   const { t } = useTranslation();
@@ -236,7 +237,7 @@ export const RegisterPage: React.FC = () => {
     try {
       tokens = await authApi.register({
         company: { name: companyName },
-        first_name: parts[0] || 'Admin',
+        first_name: parts[0],
         last_name: parts.slice(1).join(' ') || '',
         email,
         password,
@@ -269,7 +270,7 @@ export const RegisterPage: React.FC = () => {
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-6">
               <span className="p-1.5 rounded bg-primary-container text-white font-black text-sm">SM</span>
-              <h1 className="text-xl font-bold text-on-primary">SmartMaintenance</h1>
+              <h1 className="text-xl font-bold text-on-primary">{APP_NAME}</h1>
             </div>
             <h2 className="text-2xl font-bold mt-4 mb-3 leading-tight">{t('auth.register.hero.title')}</h2>
             <p className="text-sm opacity-80">{t('auth.register.hero.subtitle')}</p>

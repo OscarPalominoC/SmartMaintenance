@@ -141,7 +141,7 @@ export const AlertsPage: React.FC = () => {
       <Modal
         isOpen={!!selectedAlert}
         onClose={() => setSelectedAlert(null)}
-        title="Detalles de Alerta Crítica / Notificación"
+        title={t('alerts.detailTitle')}
       >
         {selectedAlert && (
           <div className="space-y-4 font-sans">
@@ -157,17 +157,17 @@ export const AlertsPage: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs border-t border-border-light pt-3">
               <div>
-                <span className="block text-[10px] uppercase font-bold text-secondary">Código Equipo</span>
+                <span className="block text-[10px] uppercase font-bold text-secondary">{t('alerts.equipmentCode')}</span>
                 <span className="font-mono text-on-surface dark:text-white">{selectedAlert.equipment_code}</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-bold text-secondary">Nombre Equipo</span>
+                <span className="block text-[10px] uppercase font-bold text-secondary">{t('alerts.equipmentName')}</span>
                 <span className="text-on-surface dark:text-white">{selectedAlert.equipment_name}</span>
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-3">
               <Button variant="outline" onClick={() => setSelectedAlert(null)}>
-                {t('common.close') || 'Cerrar'}
+                {t('common.close')}
               </Button>
               <Button variant="danger" onClick={() => handleDismiss(selectedAlert.id)}>
                 {t('common.archive')}

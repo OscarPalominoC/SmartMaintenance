@@ -24,7 +24,7 @@ interface ContextualHelpDrawerProps {
 export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOpen, onClose }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEn = i18n.language.startsWith('en');
 
   const [expandedFaqId, setExpandedFaqId] = useState<number | null>(null);
@@ -97,7 +97,7 @@ export const ContextualHelpDrawer: React.FC<ContextualHelpDrawerProps> = ({ isOp
               <button
                 onClick={onClose}
                 className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                title="Cerrar"
+                title={t('common.close')}
               >
                 <X className="w-5 h-5" />
               </button>

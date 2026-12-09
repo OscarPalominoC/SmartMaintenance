@@ -7,6 +7,7 @@ import { companiesApi, usersApi } from '../../lib/api/services';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { ErrorState } from '../../components/ui/FeedbackStates';
 import { Sun, Moon, Monitor, Globe, Clock, Calendar, Save, X, Search, Building2, Key, User, Image, Phone, Mail, MapPin } from 'lucide-react';
+import { ISO_DATE_FORMAT, LANGUAGE_NAMES } from '../../lib/brand';
 
 // ─── Complete IANA Timezone List ────────────────────────────────────────────
 const IANA_TIMEZONES: { value: string; label: string }[] = [
@@ -390,8 +391,8 @@ export const SettingsPage: React.FC = () => {
                     onChange={(e) => setLanguage(e.target.value)}
                     className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg pl-10 pr-4 py-2.5 text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none cursor-pointer"
                   >
-                    <option value="en">English (United States)</option>
-                    <option value="es">Español</option>
+                    <option value="en">{LANGUAGE_NAMES.en}</option>
+                    <option value="es">{LANGUAGE_NAMES.es}</option>
                   </select>
                 </div>
               </div>
@@ -452,7 +453,7 @@ export const SettingsPage: React.FC = () => {
                   >
                     <option value="MM/DD/YYYY">MM/DD/YYYY</option>
                     <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                    <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                    <option value={ISO_DATE_FORMAT}>{ISO_DATE_FORMAT}</option>
                   </select>
                 </div>
                 <div className="bg-surface-container-low dark:bg-slate-800 rounded p-3 border border-border-light/50 flex items-center gap-2 text-xs text-secondary">

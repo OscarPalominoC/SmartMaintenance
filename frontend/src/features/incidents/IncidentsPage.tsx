@@ -159,7 +159,7 @@ export const IncidentsPage: React.FC = () => {
                       <div>
                         <span className="text-xs font-mono font-bold text-primary">INC-#{inc.id}</span>
                         <h4 className="text-sm font-bold text-on-surface dark:text-white mt-0.5">
-                          {eq ? `${eq.code} - ${eq.name}` : `Equipo #${inc.equipment_id}`}
+                          {eq ? `${eq.code} - ${eq.name}` : t('workOrders.equipmentNumber', { id: inc.equipment_id })}
                         </h4>
                       </div>
                       <div className="flex gap-1.5">
@@ -208,7 +208,7 @@ export const IncidentsPage: React.FC = () => {
                           className="text-xs py-1 h-auto"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-success" />
-                          Resolver
+                          {t('incidents.resolve')}
                         </Button>
                       </div>
                     )}
@@ -224,7 +224,7 @@ export const IncidentsPage: React.FC = () => {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('incidents.reportIncident')}>
         <form onSubmit={handleCreate} className="space-y-4">
           <Select
-            label="Equipment"
+            label={t('incidents.table.equipment')}
             value={form.equipment_id}
             onChange={(e) => setForm({ ...form, equipment_id: e.target.value })}
             options={equipmentList.map((eq) => ({
@@ -235,21 +235,21 @@ export const IncidentsPage: React.FC = () => {
             required
           />
           <Select
-            label="Urgency"
+            label={t('incidents.table.severity')}
             value={form.urgency}
             onChange={(e) => setForm({ ...form, urgency: e.target.value as Urgency })}
             options={[
-              { value: 'LOW', label: 'Baja' },
-              { value: 'MEDIUM', label: 'Media' },
-              { value: 'HIGH', label: 'Alta' },
-              { value: 'CRITICAL', label: 'Crítica / Paro Total' },
+              { value: 'LOW', label: t('incidents.urgency.LOW') },
+              { value: 'MEDIUM', label: t('incidents.urgency.MEDIUM') },
+              { value: 'HIGH', label: t('incidents.urgency.HIGH') },
+              { value: 'CRITICAL', label: t('incidents.urgency.CRITICAL') },
             ]}
           />
           <Input
-            label="Description"
+            label={t('incidents.table.description')}
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="Describe what happened..."
+            placeholder={t('incidents.descriptionPlaceholder')}
             required
           />
           <div className="flex justify-end gap-2 pt-2">

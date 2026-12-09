@@ -48,11 +48,12 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
   // Execution Modal State
   const [execModalOpen, setExecModalOpen] = useState(false);
   const [selectedWo, setSelectedWo] = useState<WorkOrder | null>(null);
-  const [checklist, setChecklist] = useState<Array<{ id: number; text: string; done: boolean }>>([
-    { id: 1, text: 'Bloqueo y etiquetado LOTO del equipo', done: false },
-    { id: 2, text: 'Inspección visual de componentes y fugas', done: false },
-    { id: 3, text: 'Reemplazo de consumibles / lubricación', done: false },
-    { id: 4, text: 'Prueba de funcionamiento y calibración', done: false },
+  // Default safety checklist; each text is technician.checklist.<key>.
+  const [checklist, setChecklist] = useState<Array<{ id: number; key: string; done: boolean }>>([
+    { id: 1, key: 'loto', done: false },
+    { id: 2, key: 'inspection', done: false },
+    { id: 3, key: 'consumables', done: false },
+    { id: 4, key: 'test', done: false },
   ]);
   const [evidences, setEvidences] = useState<WorkOrderEvidence[]>([]);
   const [lastRejection, setLastRejection] = useState<string | null>(null);
@@ -277,10 +278,10 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                         </span>
                       </div>
                       <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-sm mt-1">
-                        {eq ? `${eq.code} - ${eq.name}` : `Equipo #${wo.equipment_id}`}
+                        {eq ? `${eq.code} - ${eq.name}` : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        {wo.description || 'Intervención técnica programada'}
+                        {wo.description || t('dashboard.noDescription')}
                       </p>
                     </div>
                   </div>
@@ -325,7 +326,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
         <Modal
           isOpen={execModalOpen}
           onClose={() => closeExecution()}
-          title={`Ejecución Técnica - OT #${selectedWo.id}`}
+          title={t('technician.executionTitle', { id: selectedWo.id })}
           size="lg"
         >
           <div className="space-y-6">
@@ -348,7 +349,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                       <Square className="w-5 h-5 text-slate-400 flex-shrink-0" />
                     )}
                     <span className={`text-xs ${item.done ? 'line-through text-slate-400 font-normal' : 'text-slate-800 dark:text-slate-200 font-medium'}`}>
-                      {item.text}
+                      {t(`technician.checklist.${item.key}`)}
                     </span>
                   </div>
                 ))}
@@ -382,9 +383,9 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                   onChange={e => setFinalState(e.target.value as 'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE')}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
                 >
-                  <option value="ACTIVE">OPERATIVO (ACTIVE)</option>
-                  <option value="MAINTENANCE">EN MANTENIMIENTO</option>
-                  <option value="OUT_OF_SERVICE">FUERA DE SERVICIO</option>
+                  <option value="ACTIVE">{t('common.status.ACTIVE')}</option>
+                  <option value="MAINTENANCE">{t('common.status.MAINTENANCE')}</option>
+                  <option value="OUT_OF_SERVICE">{t('common.status.OUT_OF_SERVICE')}</option>
                 </select>
               </div>
               <div>
@@ -395,7 +396,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                   type="text"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
-                  placeholder="Detalles del trabajo efectuado..."
+                  placeholder={t('technician.resolutionPlaceholder')}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
                 />
               </div>

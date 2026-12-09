@@ -8,6 +8,7 @@ import * as authProvider from '../app/providers/AuthProvider';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { ToastProvider } from '../app/providers/ToastProvider';
 import { ThemeProvider } from '../app/providers/ThemeProvider';
+import i18n from '../lib/i18n';
 
 describe('RBAC Frontend Authorization and 403 Guards', () => {
   it('renders Forbidden403Page with error message and action button', () => {
@@ -18,8 +19,8 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
     );
 
     expect(screen.getByTestId('forbidden-403-page')).toBeInTheDocument();
-    expect(screen.getByText(/403 Forbidden/i)).toBeInTheDocument();
-    expect(screen.getByText(/Acceso Denegado/i)).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('common.forbiddenPage.code'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('common.forbiddenPage.title'))).toBeInTheDocument();
     expect(screen.getByTestId('return-dashboard-btn')).toBeInTheDocument();
   });
 
@@ -171,7 +172,7 @@ describe('RBAC Frontend Authorization and 403 Guards', () => {
 
     // Verify modal elements render
     expect(screen.getByTestId('permission-matrix-modal')).toBeInTheDocument();
-    expect(screen.getByText(/Matriz de Permisos: Supervisor Técnico/i)).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('rolesPage.matrix.title', { name: 'Supervisor Técnico' }))).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId('active-perms-counter')).toHaveTextContent('1');

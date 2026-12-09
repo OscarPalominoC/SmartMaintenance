@@ -14,6 +14,8 @@ import {
   Gauge
 } from 'lucide-react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
+import { formatDate } from '../../lib/utils/formatters';
+import { useNextMaintenance } from './useNextMaintenance';
 
 interface SupervisorDashboardProps {
   metrics: DashboardMetrics;
@@ -31,6 +33,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
   onNavigate,
 }) => {
   const { t } = useTranslation();
+  const nextByEquipment = useNextMaintenance();
 
   const operationalCount = metrics.operational_equipment ?? equipments.filter(e => e.status === 'ACTIVE').length;
   const inMaintCount = metrics.in_maintenance_equipment ?? equipments.filter(e => e.status === 'MAINTENANCE').length;
@@ -136,10 +139,9 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             <span className="text-3xl font-bold text-slate-900 dark:text-white">
               {mttr} h
             </span>
-            <span className="text-xs text-emerald-600 font-medium">-18 min vs mes anterior</span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
-            Promedio de tiempo de resolución técnica
+            {t('supervisor.mttrHint')}
           </p>
         </div>
 
@@ -157,7 +159,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             <span className="text-3xl font-bold text-red-600 dark:text-red-400">
               {metrics.open_incidents}
             </span>
-            <span className="text-xs text-slate-500">incidencias abiertas</span>
+            <span className="text-xs text-slate-500">{t('supervisor.openIncidents')}</span>
           </div>
           <p className="text-xs text-red-500 font-medium mt-3">
             {metrics.overdue_maintenances} mantenimiento(s) atrasado(s)
@@ -215,10 +217,10 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
               <thead className="border-b border-slate-100 dark:border-slate-800 text-slate-500 uppercase tracking-wider">
                 <tr>
                   <th className="pb-3 font-semibold">Código / Equipo</th>
-                  <th className="pb-3 font-semibold">Ubicación</th>
-                  <th className="pb-3 font-semibold">Criticidad</th>
-                  <th className="pb-3 font-semibold">Estado</th>
-                  <th className="pb-3 font-semibold text-right">Próx. Mant.</th>
+                  <th className="pb-3 font-semibold">{t('supervisor.table.location')}</th>
+                  <th className="pb-3 font-semibold">{t('supervisor.table.criticality')}</th>
+                  <th className="pb-3 font-semibold">{t('supervisor.table.status')}</th>
+                  <th className="pb-3 font-semibold text-right">{t('supervisor.table.nextMaintenance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -228,7 +230,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
                       <p className="font-semibold text-slate-900 dark:text-white">{eq.code}</p>
                       <p className="text-slate-500">{eq.name}</p>
                     </td>
-                    <td className="py-3 text-slate-600 dark:text-slate-400">{eq.location || 'Planta Principal'}</td>
+                    <td className="py-3 text-slate-600 dark:text-slate-400">{eq.location || t('common.noLocation')}</td>
                     <td className="py-3">
                       <span className={`px-2 py-0.5 rounded-full font-medium ${
                         eq.criticality === 'HIGH' ? 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-400' :
@@ -247,8 +249,8 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
                         {eq.status}
                       </span>
                     </td>
-                    <td className="py-3 text-right text-slate-600 dark:text-slate-400">
-                      En 4 días
+                    <td className="py-3 text-right text-slate-600 dark:text-slate-400" data-testid={`supervisor-next-${eq.id}`}>
+                      {nextByEquipment.has(eq.id) ? formatDate(nextByEquipment.get(eq.id) as string) : t('operator.nextStopNone')}
                     </td>
                   </tr>
                 ))}

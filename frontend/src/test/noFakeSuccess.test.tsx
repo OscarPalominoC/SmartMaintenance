@@ -67,6 +67,14 @@ describe('EquipmentPage', () => {
 });
 
 describe('WorkOrdersPage', () => {
+  it('the list footer counts the real orders, not an invented "1 to 10 of 42" (C-22)', async () => {
+    renderPage(<WorkOrdersPage />);
+    expect(await screen.findByTestId('wo-list-count')).toHaveTextContent(
+      i18n.t('workOrders.pagination.count', { count: SAMPLE_WORK_ORDERS.length }),
+    );
+    expect(screen.queryByText(/42/)).not.toBeInTheDocument();
+  });
+
   it('shows an error state (not invented orders) when loading fails', async () => {
     vi.mocked(workOrdersApi.getAll).mockRejectedValue(new ApiError(503, 'down'));
     renderPage(<WorkOrdersPage />);
@@ -278,7 +286,7 @@ describe('C-05 code review follow-ups', () => {
     const create = vi.spyOn(services.maintenanceApi, 'createPlan').mockResolvedValue({} as never);
     renderPage(<CalendarPage />);
     await userEvent.click(await screen.findByRole('button', { name: i18n.t('calendar.newPlan') }));
-    const typeSelect = await screen.findByLabelText(/Tipo de Mantenimiento/);
+    const typeSelect = await screen.findByLabelText(i18n.t('calendar.planForm.type'));
     expect(typeSelect).toBeRequired();
     fireEvent.submit(typeSelect.closest('form') as HTMLFormElement);
     expect(create).not.toHaveBeenCalled();
@@ -340,7 +348,7 @@ describe('C-05 second code review follow-ups', () => {
   it('reporting an incident requires an explicit equipment choice (no silent first item / id 0)', async () => {
     renderPage(<IncidentsPage />);
     await userEvent.click(await screen.findByRole('button', { name: i18n.t('incidents.reportIncident') }));
-    const select = (await screen.findByLabelText('Equipment')) as HTMLSelectElement;
+    const select = (await screen.findByLabelText(i18n.t('incidents.table.equipment'))) as HTMLSelectElement;
     const form = select.closest('form') as HTMLFormElement;
     expect(select.value).toBe('');
     fireEvent.submit(form);

@@ -177,7 +177,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
     try {
       setIsSaving(true);
       await rolesApi.assignPermissions(role.id, selectedPermIds);
-      success(t('rolesPage.matrix.saveSuccess', { name: role.name, defaultValue: `Matriz de permisos para "${role.name}" guardada exitosamente` }));
+      success(t('rolesPage.matrix.saveSuccess', { name: role.name }));
       if (onSaveSuccess) onSaveSuccess();
       onClose();
     } catch (err) {
@@ -202,19 +202,19 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                  {t('rolesPage.matrix.title', { name: role.name, defaultValue: `Matriz de Permisos: ${role.name}` })}
+                  {t('rolesPage.matrix.title', { name: role.name })}
                 </h2>
                 <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 uppercase">
                   {role.code}
                 </span>
                 {role.system && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
-                    {t('rolesPage.table.system', { defaultValue: 'Sistema' })}
+                    {t('rolesPage.table.system')}
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {role.description || t('rolesPage.matrix.subtitle', { defaultValue: 'Configura el acceso granular de lectura, escritura, eliminación y aprobación.' })}
+                {role.description || t('rolesPage.matrix.subtitle')}
               </p>
             </div>
           </div>
@@ -233,13 +233,13 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-700 dark:text-slate-300">
-                {t('rolesPage.matrix.activePerms', { defaultValue: 'Permisos Activos:' })}
+                {t('rolesPage.matrix.activePerms')}
               </span>
               <span className="px-2 py-0.5 rounded-full font-black text-xs bg-blue-600 text-white" data-testid="active-perms-counter">
                 {selectedPermIds.length}
               </span>
               <span className="text-slate-400 text-[11px]">
-                {t('rolesPage.matrix.ofAvailable', { total: modules.length * 4, defaultValue: `de ${modules.length * 4} disponibles` })}
+                {t('rolesPage.matrix.ofAvailable', { total: modules.length * 4 })}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -249,7 +249,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                 className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer"
                 data-testid="select-all-perms-btn"
               >
-                {t('rolesPage.matrix.selectAll', { defaultValue: 'Seleccionar Todos' })}
+                {t('rolesPage.matrix.selectAll')}
               </button>
               <button
                 type="button"
@@ -257,7 +257,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                 className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer"
                 data-testid="deselect-all-perms-btn"
               >
-                {t('rolesPage.matrix.deselectAll', { defaultValue: 'Deseleccionar Todos' })}
+                {t('rolesPage.matrix.deselectAll')}
               </button>
             </div>
           </div>
@@ -277,12 +277,12 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                 <table className="w-full text-xs text-left" data-testid="permission-matrix-table">
                   <thead className="bg-slate-100 dark:bg-slate-800/80 sticky top-0 z-10 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-700">
                     <tr>
-                      <th className="p-3.5 min-w-[200px]">{t('rolesPage.matrix.moduleResource', { defaultValue: 'Módulo / Recurso' })}</th>
-                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.read', { defaultValue: 'Lectura' })}</th>
-                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.write', { defaultValue: 'Escritura' })}</th>
-                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.delete', { defaultValue: 'Eliminación' })}</th>
-                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.approve', { defaultValue: 'Aprobación' })}</th>
-                      <th className="p-3.5 text-center min-w-[90px]">{t('rolesPage.matrix.all', { defaultValue: 'Todo' })}</th>
+                      <th className="p-3.5 min-w-[200px]">{t('rolesPage.matrix.moduleResource')}</th>
+                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.read')}</th>
+                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.write')}</th>
+                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.delete')}</th>
+                      <th className="p-3.5 text-center min-w-[100px]">{t('rolesPage.matrix.approve')}</th>
+                      <th className="p-3.5 text-center min-w-[90px]">{t('rolesPage.matrix.all')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -324,7 +324,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-300 hover:text-slate-500 hover:border-slate-300'
                               }`}
                               data-testid={`checkbox-${mod.code.toLowerCase()}-read`}
-                              title={`${t('rolesPage.matrix.read', { defaultValue: 'Lectura' })} (${mod.code})`}
+                              title={`${t('rolesPage.matrix.read')} (${mod.code})`}
                             >
                               {isReadChecked ? <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" /> : <Square className="w-4 h-4 text-slate-400" />}
                             </button>
@@ -343,7 +343,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-300 hover:text-slate-500 hover:border-slate-300'
                               }`}
                               data-testid={`checkbox-${mod.code.toLowerCase()}-write`}
-                              title={`${t('rolesPage.matrix.write', { defaultValue: 'Escritura' })} (${mod.code})`}
+                              title={`${t('rolesPage.matrix.write')} (${mod.code})`}
                             >
                               {isWriteChecked ? <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" /> : <Square className="w-4 h-4 text-slate-400" />}
                             </button>
@@ -362,7 +362,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-300 hover:text-slate-500 hover:border-slate-300'
                               }`}
                               data-testid={`checkbox-${mod.code.toLowerCase()}-delete`}
-                              title={`${t('rolesPage.matrix.delete', { defaultValue: 'Eliminación' })} (${mod.code})`}
+                              title={`${t('rolesPage.matrix.delete')} (${mod.code})`}
                             >
                               {isDeleteChecked ? <CheckSquare className="w-4 h-4 text-red-600 dark:text-red-400" /> : <Square className="w-4 h-4 text-slate-400" />}
                             </button>
@@ -381,7 +381,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-300 hover:text-slate-500 hover:border-slate-300'
                               }`}
                               data-testid={`checkbox-${mod.code.toLowerCase()}-approve`}
-                              title={`${t('rolesPage.matrix.approve', { defaultValue: 'Aprobación' })} (${mod.code})`}
+                              title={`${t('rolesPage.matrix.approve')} (${mod.code})`}
                             >
                               {isApproveChecked ? <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Square className="w-4 h-4 text-slate-400" />}
                             </button>
@@ -399,7 +399,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
                               }`}
                               data-testid={`btn-toggle-all-${mod.code.toLowerCase()}`}
                             >
-                              {isModAllChecked ? t('rolesPage.matrix.allOn', { defaultValue: 'Todo ON' }) : t('rolesPage.matrix.allOff', { defaultValue: 'Todos' })}
+                              {isModAllChecked ? t('rolesPage.matrix.allOn') : t('rolesPage.matrix.allOff')}
                             </button>
                           </td>
                         </tr>
@@ -418,7 +418,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
             >
-              {t('rolesPage.matrix.cancel', { defaultValue: 'Cancelar' })}
+              {t('rolesPage.matrix.cancel')}
             </button>
             <button
               type="submit"
@@ -427,7 +427,7 @@ export const PermissionMatrixModal: React.FC<PermissionMatrixModalProps> = ({
               data-testid="save-permissions-matrix-btn"
             >
               {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-              {t('rolesPage.matrix.saveMatrix', { defaultValue: 'Guardar Matriz de Permisos' })}
+              {t('rolesPage.matrix.saveMatrix')}
             </button>
           </div>
         </form>

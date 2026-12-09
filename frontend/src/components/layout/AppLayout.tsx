@@ -25,12 +25,13 @@ import {
   Search,
   Package
 } from 'lucide-react';
-import { cn } from '../../lib/utils/formatters';
+import { cn, formatTime } from '../../lib/utils/formatters';
 import { GlobalSearchModal } from '../common/GlobalSearchModal';
 import { ContextualHelpDrawer } from '../../features/help/components/ContextualHelpDrawer';
 import { notificationsApi } from '../../lib/api/services';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { NotificationItem } from '../../types/domain';
+import { APP_EDITION_SIDEBAR, APP_INITIALS, APP_NAME } from '../../lib/brand';
 
 export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const { user, company, logout } = useAuth();
@@ -127,11 +128,11 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
         <div className="px-6 mb-8 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded bg-primary-container flex items-center justify-center text-white font-black text-sm shrink-0">
-              SM
+              {APP_INITIALS}
             </div>
             <div>
-              <div className="text-sm font-bold text-white leading-tight">SmartMaintenance</div>
-              <div className="text-[10px] text-outline-variant">Lite Edition</div>
+              <div className="text-sm font-bold text-white leading-tight">{APP_NAME}</div>
+              <div className="text-[10px] text-outline-variant">{APP_EDITION_SIDEBAR}</div>
             </div>
           </div>
           <button
@@ -241,10 +242,10 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
               onClick={() => setHelpDrawerOpen(true)}
               data-testid="header-help-button"
               className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
-              title={i18n.language.startsWith('en') ? 'Contextual Help' : 'Ayuda Contextual'}
+              title={t('nav.contextualHelp')}
             >
               <HelpCircle className="w-4 h-4 text-blue-500" />
-              <span className="hidden sm:inline">{i18n.language.startsWith('en') ? 'Help' : 'Ayuda'}</span>
+              <span className="hidden sm:inline">{t('nav.help')}</span>
             </button>
 
             {/* Language toggle */}
@@ -255,7 +256,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                 localStorage.setItem('sm-lang', next);
               }}
               className="hidden md:flex items-center gap-1 text-xs font-bold text-secondary hover:text-primary bg-surface-container-low px-2.5 py-1.5 rounded-xl border border-border-light dark:border-slate-800 transition-colors cursor-pointer"
-              title="Toggle language"
+              title={t('nav.toggleLanguage')}
             >
               {i18n.language.startsWith('en') ? '🇺🇸 EN' : '🇪🇸 ES'}
             </button>
@@ -264,7 +265,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
             <button
               onClick={toggleTheme}
               className="text-secondary hover:bg-surface-container-low rounded-xl p-2 transition-colors flex items-center justify-center cursor-pointer"
-              title="Toggle theme"
+              title={t('nav.toggleTheme')}
             >
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
@@ -285,14 +286,14 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
               {notifOpen && (
                 <div data-testid="notification-dropdown" className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-card-dark rounded-2xl shadow-2xl border border-border-light dark:border-border-dark z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                   <div className="px-4 py-3 border-b border-border-light dark:border-border-dark flex justify-between items-center bg-slate-50 dark:bg-slate-800/40">
-                    <h4 className="text-xs font-bold text-on-surface dark:text-white">Centro de Notificaciones</h4>
+                    <h4 className="text-xs font-bold text-on-surface dark:text-white">{t('notificationsCenter.title')}</h4>
                     <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                      {notifications.filter(n => !n.read).length} no leídas
+                      {t('notificationsCenter.unread', { count: notifications.filter(n => !n.read).length })}
                     </span>
                   </div>
                   <div className="max-h-72 overflow-y-auto divide-y divide-border-light dark:divide-border-dark">
                     {notifications.length === 0 ? (
-                      <div className="px-4 py-6 text-center text-xs text-secondary">Sin notificaciones nuevas</div>
+                      <div className="px-4 py-6 text-center text-xs text-secondary">{t('notificationsCenter.empty')}</div>
                     ) : (
                       notifications.map((item) => (
                         <div
@@ -319,7 +320,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                               <p className="text-xs font-semibold text-on-surface dark:text-white">{item.title}</p>
                               <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{item.message}</p>
                               <span className="text-[10px] text-slate-400 mt-1 block">
-                                {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                {formatTime(item.created_at)}
                               </span>
                             </div>
                           </div>
@@ -340,7 +341,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
                       data-testid="notification-mark-all-btn"
                       className="flex-1 px-3 py-2.5 text-center text-[11px] font-bold text-primary hover:bg-surface-container-low dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                     >
-                      Marcar leídas
+                      {t('notificationsCenter.markRead')}
                     </button>
                     {canOpenAlerts && (
                     <button
@@ -374,7 +375,7 @@ export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }
               onClick={() => navigate('/profile')}
               data-testid="user-avatar-btn"
               className="h-8 w-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold cursor-pointer shadow-sm ml-1 hover:scale-105 transition"
-              title="Ver Perfil"
+              title={t('nav.viewProfile')}
             >
               {user?.first_name?.[0] ?? 'U'}
             </div>

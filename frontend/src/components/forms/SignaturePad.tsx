@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
 import { Eraser, Check } from 'lucide-react';
 
@@ -8,7 +9,8 @@ interface SignaturePadProps {
   title?: string;
 }
 
-export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, title = 'Firmar Conformidad' }) => {
+export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, title }) => {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -89,14 +91,14 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">{title}</h4>
+        <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">{title ?? t('signaturePad.title')}</h4>
         <button
           type="button"
           onClick={clearCanvas}
           className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 flex items-center gap-1 cursor-pointer"
         >
           <Eraser className="w-3.5 h-3.5" />
-          Limpiar trazo
+          {t('signaturePad.clear')}
         </button>
       </div>
 
@@ -116,11 +118,11 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
         />
       </div>
 
-      <p className="text-xs text-slate-400 text-center">Firme con el cursor o el dedo dentro del recuadro.</p>
+      <p className="text-xs text-slate-400 text-center">{t('signaturePad.hint')}</p>
 
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="secondary" size="sm" onClick={onCancel}>
-          Cancelar
+          {t('common.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -129,7 +131,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
           onClick={handleSave}
           leftIcon={<Check className="w-4 h-4" />}
         >
-          Guardar Firma
+          {t('signaturePad.save')}
         </Button>
       </div>
     </div>

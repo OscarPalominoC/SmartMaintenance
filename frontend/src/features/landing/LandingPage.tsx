@@ -17,6 +17,7 @@ import {
   Globe
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { APP_EDITION, APP_INITIALS, APP_NAME, APP_NAME_FULL } from '../../lib/brand';
 
 export const LandingPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -59,14 +60,14 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-white font-black text-xl shadow-md">
-              SM
+              {APP_INITIALS}
             </div>
             <div>
               <span className="text-xl font-black tracking-tight text-on-surface dark:text-white block">
-                SmartMaintenance
+                {APP_NAME}
               </span>
               <span className="text-[10px] text-primary font-bold uppercase tracking-widest block -mt-1">
-                Lite SaaS
+                {APP_EDITION}
               </span>
             </div>
           </div>
@@ -301,9 +302,9 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-primary-container text-white flex items-center justify-center font-bold text-xs">
-              SM
+              {APP_INITIALS}
             </div>
-            <span className="font-bold text-on-surface dark:text-white">SmartMaintenance Lite</span>
+            <span className="font-bold text-on-surface dark:text-white">{APP_NAME_FULL}</span>
           </div>
           <p>{t('landing.footer')}</p>
         </div>

@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, ClipboardList, Search, Users, Wrench, X } fr
 import { searchApi } from '../../lib/api/services';
 import { apiErrorMessage } from '../../lib/api/apiErrors';
 import type { GlobalSearchItem, GlobalSearchResult } from '../../types/domain';
+import { KEY_ESCAPE } from '../../lib/brand';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -164,7 +165,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
             aria-label={t('common.searchModal.close')}
             className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 hover:bg-slate-200"
           >
-            Esc
+            {KEY_ESCAPE}
           </button>
         </div>
 

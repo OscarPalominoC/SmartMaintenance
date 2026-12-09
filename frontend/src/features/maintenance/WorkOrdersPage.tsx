@@ -25,8 +25,6 @@ import {
   Eye,
   Edit,
   Archive,
-  ChevronLeft,
-  ChevronRight,
   ListTodo,
   Camera,
   PenTool,
@@ -52,6 +50,7 @@ import { useToast } from '../../app/providers/ToastProvider';
 import { ReviewWorkOrderModal } from './components/ReviewWorkOrderModal';
 import { ClosureSummary } from './components/ClosureSummary';
 import { canCloseByException, canReviewOrder, isAssignedTechnician } from './reviewRules';
+import { formatDate } from '../../lib/utils/formatters';
 
 const priorityColors: Record<string, string> = {
   CRITICAL: 'bg-red-100 text-red-900',
@@ -463,11 +462,11 @@ export const WorkOrdersPage: React.FC = () => {
               >
                 <option value="">{t('workOrders.filters.allStatuses')}</option>
                 <option value="OPEN">{t('workOrders.filters.open')}</option>
-                <option value="ASSIGNED">Asignada</option>
+                <option value="ASSIGNED">{t('common.status.ASSIGNED')}</option>
                 <option value="IN_PROGRESS">{t('workOrders.filters.inProgress')}</option>
-                <option value="IN_REVIEW">En Revisión</option>
-                <option value="COMPLETED">Completada</option>
-                <option value="CANCELLED">Cancelada</option>
+                <option value="IN_REVIEW">{t('common.status.IN_REVIEW')}</option>
+                <option value="COMPLETED">{t('common.status.COMPLETED')}</option>
+                <option value="CANCELLED">{t('common.status.CANCELLED')}</option>
               </select>
             </div>
             <div className="flex items-center gap-2">
@@ -478,8 +477,8 @@ export const WorkOrdersPage: React.FC = () => {
                 className="border-border-light rounded-md py-1 pl-2 pr-8 text-xs focus:ring-primary-container focus:border-primary-container cursor-pointer"
               >
                 <option value="">{t('workOrders.filters.allPriorities')}</option>
-                <option value="LOW">Baja</option>
-                <option value="MEDIUM">Media</option>
+                <option value="LOW">{t('common.status.LOW')}</option>
+                <option value="MEDIUM">{t('common.status.MEDIUM')}</option>
                 <option value="HIGH">{t('workOrders.filters.high')}</option>
                 <option value="CRITICAL">{t('workOrders.filters.critical')}</option>
               </select>
@@ -529,17 +528,17 @@ export const WorkOrdersPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4">
                           <div className="text-xs font-semibold text-on-surface dark:text-white">
-                            {eq ? eq.name : `Equipo #${wo.equipment_id}`}
+                            {eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                           </div>
                           <div className="text-[11px] text-on-surface-variant">
                             {eq?.code || `EQ-${wo.equipment_id}`}
                           </div>
                         </td>
                         <td className="py-3 px-4 text-xs text-on-surface dark:text-slate-200">
-                          {wo.description || 'Sin descripción'}
+                          {wo.description || t('dashboard.noDescription')}
                         </td>
                         <td className="py-3 px-4 text-xs whitespace-nowrap">
-                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : <span className="text-slate-400 italic">Sin asignar</span>}
+                          {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : <span className="text-slate-400 italic">{t('workOrders.unassigned')}</span>}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${priorityColors[wo.priority] || priorityColors.Medium}`}>
@@ -552,7 +551,7 @@ export const WorkOrdersPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 text-xs text-on-surface-variant whitespace-nowrap">
-                          {wo.scheduled_date ? new Date(wo.scheduled_date).toLocaleDateString() : 'N/A'}
+                          {formatDate(wo.scheduled_date)}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
@@ -592,7 +591,7 @@ export const WorkOrdersPage: React.FC = () => {
                                 onClick={() => handleToggleArchive(wo)}
                                 data-testid="wo-archive-btn"
                                 className={`text-outline transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer ${wo.status === 'CANCELLED' ? 'hover:text-success' : 'hover:text-danger'}`}
-                                title={wo.status === 'CANCELLED' ? 'Reabrir' : 'Cancelar'}
+                                title={wo.status === 'CANCELLED' ? t('workOrders.actions.reopen') : t('workOrders.actions.cancel')}
                               >
                                 <Archive className="w-4 h-4" />
                               </button>
@@ -609,15 +608,9 @@ export const WorkOrdersPage: React.FC = () => {
 
           {/* Pagination */}
           <div className="p-4 border-t border-border-light flex items-center justify-between bg-white dark:bg-card-dark">
-            <span className="text-xs text-on-surface-variant">{t('workOrders.pagination.showing')}</span>
-            <div className="flex items-center gap-2">
-              <button className="p-1 border border-border-light rounded hover:bg-surface-container-low text-on-surface-variant disabled:opacity-50 cursor-pointer">
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button className="p-1 border border-border-light rounded hover:bg-surface-container-low text-on-surface-variant cursor-pointer">
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+            <span className="text-xs text-on-surface-variant" data-testid="wo-list-count">
+              {t('workOrders.pagination.count', { count: filtered.length })}
+            </span>
           </div>
         </div>
       ) : isLoading ? (
@@ -630,11 +623,11 @@ export const WorkOrdersPage: React.FC = () => {
         /* ─── Interactive Kanban Board (HU-018) ─── */
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4" data-testid="kanban-board">
           {[
-            { status: 'OPEN', label: 'Pendiente', bg: 'border-blue-200 dark:border-blue-900 bg-blue-50/30 dark:bg-blue-950/10' },
-            { status: 'ASSIGNED', label: 'Asignada', bg: 'border-amber-200 dark:border-amber-900 bg-amber-50/30 dark:bg-amber-950/10' },
-            { status: 'IN_PROGRESS', label: 'En Ejecución', bg: 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/30 dark:bg-emerald-950/10' },
-            { status: 'IN_REVIEW', label: 'En Revisión', bg: 'border-purple-200 dark:border-purple-900 bg-purple-50/30 dark:bg-purple-950/10' },
-            { status: 'COMPLETED', label: 'Completada', bg: 'border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/40' },
+            { status: 'OPEN', label: t('workOrders.kanban.OPEN'), bg: 'border-blue-200 dark:border-blue-900 bg-blue-50/30 dark:bg-blue-950/10' },
+            { status: 'ASSIGNED', label: t('workOrders.kanban.ASSIGNED'), bg: 'border-amber-200 dark:border-amber-900 bg-amber-50/30 dark:bg-amber-950/10' },
+            { status: 'IN_PROGRESS', label: t('workOrders.kanban.IN_PROGRESS'), bg: 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/30 dark:bg-emerald-950/10' },
+            { status: 'IN_REVIEW', label: t('workOrders.kanban.IN_REVIEW'), bg: 'border-purple-200 dark:border-purple-900 bg-purple-50/30 dark:bg-purple-950/10' },
+            { status: 'COMPLETED', label: t('workOrders.kanban.COMPLETED'), bg: 'border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/40' },
           ].map(col => {
             const colOrders = workOrders.filter(w => w.status === col.status);
             return (
@@ -651,7 +644,7 @@ export const WorkOrdersPage: React.FC = () => {
                 <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[600px]">
                   {colOrders.length === 0 ? (
                     <div className="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-                      Sin órdenes
+                      {t('workOrders.kanban.empty')}
                     </div>
                   ) : (
                     colOrders.map(wo => {
@@ -671,16 +664,16 @@ export const WorkOrdersPage: React.FC = () => {
 
                           <div>
                             <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">
-                              {eq ? eq.name : `Equipo #${wo.equipment_id}`}
+                              {eq ? eq.name : t('workOrders.equipmentNumber', { id: wo.equipment_id })}
                             </p>
                             <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
-                              {wo.description || 'Sin descripción'}
+                              {wo.description || t('dashboard.noDescription')}
                             </p>
                           </div>
 
                           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
                             <span className="text-slate-500 font-medium">
-                              {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : 'Sin asignar'}
+                              {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : t('workOrders.unassigned')}
                             </span>
                             <div className="flex items-center gap-1">
                               <button
@@ -692,14 +685,14 @@ export const WorkOrdersPage: React.FC = () => {
                                   setRescheduleModalOpen(true);
                                 }}
                                 className="p-1 text-slate-400 hover:text-blue-600 rounded"
-                                title="Reprogramar"
+                                title={t('common.reschedule')}
                               >
                                 <RefreshCw className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => openViewModal(wo)}
                                 className="p-1 text-slate-400 hover:text-blue-600 rounded"
-                                title="Ver detalles"
+                                title={t('common.viewDetails')}
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
@@ -713,7 +706,7 @@ export const WorkOrdersPage: React.FC = () => {
                                 onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'ASSIGNED' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 rounded"
                               >
-                                Asignar
+                                {t('workOrders.actions.assign')}
                               </button>
                             )}
                             {col.status === 'ASSIGNED' && canEdit && (
@@ -721,7 +714,7 @@ export const WorkOrdersPage: React.FC = () => {
                                 onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'IN_PROGRESS' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded"
                               >
-                                Iniciar
+                                {t('workOrders.actions.start')}
                               </button>
                             )}
                             {col.status === 'IN_PROGRESS' && isAssignedTechnician(user, wo) && (
@@ -760,7 +753,7 @@ export const WorkOrdersPage: React.FC = () => {
         <Modal
           isOpen={rescheduleModalOpen}
           onClose={() => setRescheduleModalOpen(false)}
-          title={`Reprogramar Orden WO-${rescheduleTarget.id}`}
+          title={t('workOrders.reschedule.title', { id: rescheduleTarget.id })}
         >
           <div className="space-y-4" data-testid="reschedule-modal">
             <div>
@@ -779,14 +772,14 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Reasignar Técnico
+                {t('workOrders.reschedule.technician')}
               </label>
               <select
                 value={rescheduleTechId}
                 onChange={e => setRescheduleTechId(e.target.value)}
                 className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
               >
-                <option value="">Sin asignar</option>
+                <option value="">{t('workOrders.unassigned')}</option>
                 {technicians.map(tech => (
                   <option key={tech.id} value={tech.id}>
                     {tech.first_name} {tech.last_name || ''}
@@ -803,7 +796,7 @@ export const WorkOrdersPage: React.FC = () => {
                 rows={2}
                 value={rescheduleReason}
                 onChange={e => setRescheduleReason(e.target.value)}
-                placeholder="Indique el motivo del cambio de fecha o técnico..."
+                placeholder={t('workOrders.reschedule.reasonPlaceholder')}
                 className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5"
               />
             </div>
@@ -829,7 +822,7 @@ export const WorkOrdersPage: React.FC = () => {
                   }
                 }}
               >
-                Guardar Reprogramación
+                {t('workOrders.reschedule.save')}
               </Button>
             </div>
           </div>
@@ -849,10 +842,10 @@ export const WorkOrdersPage: React.FC = () => {
         }
         title={
           modalMode === 'view'
-            ? `Orden de Trabajo WO-${String(selectedWo?.id || 0).padStart(4, '0')}`
+            ? t('workOrders.modal.view', { code: String(selectedWo?.id || 0).padStart(4, '0') })
             : modalMode === 'edit'
-            ? 'Editar Orden de Trabajo'
-            : 'Crear Nueva Orden de Trabajo'
+            ? t('workOrders.modal.edit')
+            : t('workOrders.modal.create')
         }
       >
         {modalMode === 'view' && selectedWo ? (
@@ -866,7 +859,7 @@ export const WorkOrdersPage: React.FC = () => {
                 }`}
               >
                 <FileText className="w-4 h-4" />
-                Detalles
+                {t('workOrders.modal.details')}
               </button>
               <button
                 data-testid="wo-tab-activities"
@@ -914,36 +907,36 @@ export const WorkOrdersPage: React.FC = () => {
                   <span className="text-xs text-secondary font-mono">ID: #{selectedWo.id}</span>
                 </div>
                 <div>
-                  <h4 className="text-[11px] font-bold text-secondary uppercase">Equipo</h4>
+                  <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.table.equipment')}</h4>
                   <p className="text-xs font-semibold text-on-surface dark:text-white">
-                    {equipmentList.find((e) => e.id === selectedWo.equipment_id)?.name || `Equipo #${selectedWo.equipment_id}`}
+                    {equipmentList.find((e) => e.id === selectedWo.equipment_id)?.name || t('workOrders.equipmentNumber', { id: selectedWo.equipment_id })}
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <h4 className="text-[11px] font-bold text-secondary uppercase">Técnico Asignado</h4>
+                    <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.table.assignedTech')}</h4>
                     <p className="font-semibold text-on-surface dark:text-white">
                       {(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))
                         ? `${(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))?.first_name} ${(technicians.find((u) => u.id === selectedWo.technician_id) || usersList.find((u) => u.id === selectedWo.technician_id))?.last_name || ''}`.trim()
-                        : 'Sin asignar'}
+                        : t('workOrders.unassigned')}
                     </p>
                   </div>
                   <div>
-                    <h4 className="text-[11px] font-bold text-secondary uppercase">Tipo de Mantenimiento</h4>
+                    <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.form.type')}</h4>
                     <p className="font-semibold text-on-surface dark:text-white">
-                      {maintTypes.find((m) => m.id === selectedWo.maintenance_type_id)?.name || 'General / Preventivo'}
+                      {maintTypes.find((m) => m.id === selectedWo.maintenance_type_id)?.name || t('workOrders.form.typeGeneral')}
                     </p>
                   </div>
                 </div>
                 <div>
-                  <h4 className="text-[11px] font-bold text-secondary uppercase">Descripción y Alcance</h4>
+                  <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.form.scope')}</h4>
                   <div className="p-2.5 bg-surface-container-low rounded text-xs text-on-surface leading-relaxed">
-                    {selectedWo.description || 'Sin descripción'}
+                    {selectedWo.description || t('dashboard.noDescription')}
                   </div>
                 </div>
                 {selectedWo.notes && (
                   <div>
-                    <h4 className="text-[11px] font-bold text-secondary uppercase">Observaciones</h4>
+                    <h4 className="text-[11px] font-bold text-secondary uppercase">{t('workOrders.form.notes')}</h4>
                     <div className="p-2.5 bg-surface-container-low rounded text-xs text-secondary leading-relaxed">
                       {selectedWo.notes}
                     </div>
@@ -951,12 +944,12 @@ export const WorkOrdersPage: React.FC = () => {
                 )}
                 <div className="grid grid-cols-2 gap-3 text-xs border-t border-border-light pt-3">
                   <div>
-                    <span className="block text-[10px] uppercase font-bold text-secondary">Prioridad</span>
+                    <span className="block text-[10px] uppercase font-bold text-secondary">{t('workOrders.table.priority')}</span>
                     <span className="font-semibold">{selectedWo.priority}</span>
                   </div>
                   <div>
-                    <span className="block text-[10px] uppercase font-bold text-secondary">Fecha Programada</span>
-                    <span className="font-semibold">{selectedWo.scheduled_date || 'Sin programar'}</span>
+                    <span className="block text-[10px] uppercase font-bold text-secondary">{t('workOrders.form.scheduledDate')}</span>
+                    <span className="font-semibold">{selectedWo.scheduled_date ? formatDate(selectedWo.scheduled_date) : t('workOrders.form.notScheduled')}</span>
                   </div>
                 </div>
               </div>
@@ -969,17 +962,17 @@ export const WorkOrdersPage: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="Agregar tarea al checklist (ej: Cambiar junta tórica)..."
+                    placeholder={t('workOrders.activities.placeholder')}
                     value={newActivityDesc}
                     onChange={(e) => setNewActivityDesc(e.target.value)}
                     className="flex-1 border border-border-light rounded px-2.5 py-1.5 text-xs outline-none"
                   />
-                  <Button size="sm" variant="primary" type="submit">Agregar</Button>
+                  <Button size="sm" variant="primary" type="submit">{t('workOrders.activities.add')}</Button>
                 </form>
 
                 <div className="space-y-1.5 max-h-60 overflow-y-auto">
                   {activities.length === 0 ? (
-                    <p className="text-xs text-secondary text-center py-4 italic">No hay actividades registradas en esta orden.</p>
+                    <p className="text-xs text-secondary text-center py-4 italic">{t('workOrders.activities.empty')}</p>
                   ) : (
                     activities.map((act) => (
                       <div
@@ -999,7 +992,7 @@ export const WorkOrdersPage: React.FC = () => {
                             {act.description}
                           </span>
                         </div>
-                        {act.completed && <span className="text-[10px] text-emerald-700 font-bold">Completada</span>}
+                        {act.completed && <span className="text-[10px] text-emerald-700 font-bold">{t('workOrders.activities.done')}</span>}
                       </div>
                     ))
                   )}
@@ -1027,11 +1020,11 @@ export const WorkOrdersPage: React.FC = () => {
                 {!isSigning ? (
                   <>
                     <div className="flex justify-between items-center">
-                      <h4 className="font-bold text-on-surface">Firmas de Conformidad Registradas</h4>
+                      <h4 className="font-bold text-on-surface">{t('workOrders.signatures.title')}</h4>
                       <div className="flex gap-2 items-center">
                         {canAddEvidence && selectedWo.status !== 'COMPLETED' && (
                           <Button size="sm" variant="primary" onClick={() => setIsSigning(true)}>
-                            Firmar en Pantalla
+                            {t('workOrders.signatures.sign')}
                           </Button>
                         )}
                       </div>
@@ -1041,7 +1034,7 @@ export const WorkOrdersPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
                       {signatures.length === 0 ? (
-                        <p className="col-span-3 text-xs text-secondary text-center py-6 italic">No hay firmas capturadas aún.</p>
+                        <p className="col-span-3 text-xs text-secondary text-center py-6 italic">{t('workOrders.signatures.empty')}</p>
                       ) : (
                         signatures.map((sig) => (
                           <div key={sig.id} className="border border-border-light rounded-lg p-2.5 bg-surface text-center space-y-1">
@@ -1052,7 +1045,7 @@ export const WorkOrdersPage: React.FC = () => {
                               {sig.signature.startsWith('data:image') ? (
                                 <img src={sig.signature} alt="Firma" className="max-h-14 max-w-full" />
                               ) : (
-                                <span className="font-mono text-[10px] text-secondary">Firma Digital Validada</span>
+                                <span className="font-mono text-[10px] text-secondary">{t('workOrders.signatures.validated')}</span>
                               )}
                             </div>
                             <span className="text-[10px] text-secondary block">{sig.signed_at?.split('T')[0]}</span>
@@ -1073,10 +1066,10 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="flex justify-end gap-2 pt-3 border-t border-border-light">
               <Button variant="outline" onClick={() => setIsModalOpen(false)}>
-                Cerrar
+                {t('common.close')}
               </Button>
               <Button variant="primary" onClick={() => openEditModal(selectedWo)}>
-                Editar Orden
+                {t('workOrders.modal.editShort')}
               </Button>
             </div>
           </div>
@@ -1084,7 +1077,7 @@ export const WorkOrdersPage: React.FC = () => {
           <form onSubmit={handleSaveWorkOrder} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Equipo *</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.equipment')} *</label>
                 <select
                   required
                   data-testid="wo-form-equipment"
@@ -1092,7 +1085,7 @@ export const WorkOrdersPage: React.FC = () => {
                   onChange={(e) => setWoForm({ ...woForm, equipment_id: e.target.value })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="">Seleccionar equipo...</option>
+                  <option value="">{t('workOrders.form.selectEquipment')}</option>
                   {equipmentList.map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.code} - {eq.name}
@@ -1102,14 +1095,14 @@ export const WorkOrdersPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Técnico de Mantenimiento</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.technician')}</label>
                 <select
                   data-testid="wo-form-technician"
                   value={woForm.technician_id}
                   onChange={(e) => setWoForm({ ...woForm, technician_id: e.target.value })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="">Sin asignar / Seleccionar técnico...</option>
+                  <option value="">{t('workOrders.form.selectTechnician')}</option>
                   {technicians.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.first_name} {t.last_name || ''} ({t.email})
@@ -1121,14 +1114,14 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Tipo de Mantenimiento</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.type')}</label>
                 <select
                   data-testid="wo-form-maint-type"
                   value={woForm.maintenance_type_id}
                   onChange={(e) => setWoForm({ ...woForm, maintenance_type_id: e.target.value })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="">Seleccionar Tipo...</option>
+                  <option value="">{t('workOrders.form.selectType')}</option>
                   {maintTypes.map((mt) => (
                     <option key={mt.id} value={mt.id}>
                       {mt.name} ({mt.code})
@@ -1138,7 +1131,7 @@ export const WorkOrdersPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Fecha Programada *</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.scheduledDate')} *</label>
                 <input
                   type="date"
                   required
@@ -1151,20 +1144,20 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Prioridad</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.table.priority')}</label>
                 <select
                   value={woForm.priority}
                   onChange={(e) => setWoForm({ ...woForm, priority: e.target.value as Priority })}
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
-                  <option value="LOW">BAJA</option>
-                  <option value="MEDIUM">MEDIA</option>
-                  <option value="HIGH">ALTA</option>
-                  <option value="CRITICAL">CRÍTICA</option>
+                  <option value="LOW">{t('common.status.LOW')}</option>
+                  <option value="MEDIUM">{t('common.status.MEDIUM')}</option>
+                  <option value="HIGH">{t('common.status.HIGH')}</option>
+                  <option value="CRITICAL">{t('common.status.CRITICAL')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">Estado</label>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.table.status')}</label>
                 <select
                   value={woForm.status}
                   onChange={(e) => setWoForm({ ...woForm, status: e.target.value as WorkOrderStatus })}
@@ -1172,34 +1165,34 @@ export const WorkOrdersPage: React.FC = () => {
                   className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                 >
                   {/* IN_REVIEW and COMPLETED only come from /submit and /approve (C-27). */}
-                  {woForm.status === 'IN_REVIEW' && <option value="IN_REVIEW" disabled>EN REVISIÓN</option>}
-                  <option value="OPEN">ABIERTO</option>
-                  <option value="ASSIGNED">ASIGNADO</option>
-                  <option value="IN_PROGRESS">EN PROGRESO</option>
-                  <option value="CANCELLED">CANCELADO</option>
+                  {woForm.status === 'IN_REVIEW' && <option value="IN_REVIEW" disabled>{t('common.status.IN_REVIEW')}</option>}
+                  <option value="OPEN">{t('common.status.OPEN')}</option>
+                  <option value="ASSIGNED">{t('common.status.ASSIGNED')}</option>
+                  <option value="IN_PROGRESS">{t('common.status.IN_PROGRESS')}</option>
+                  <option value="CANCELLED">{t('common.status.CANCELLED')}</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-on-surface mb-1.5">Descripción y Alcance *</label>
+              <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.scope')} *</label>
               <textarea
                 required
                 value={woForm.description}
                 onChange={(e) => setWoForm({ ...woForm, description: e.target.value })}
-                placeholder="Inspección detallada de rodamientos..."
+                placeholder={t('workOrders.form.scopePlaceholder')}
                 rows={2}
                 className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-on-surface mb-1.5">Observaciones Técnicas</label>
+              <label className="block text-xs font-semibold text-on-surface mb-1.5">{t('workOrders.form.technicalNotes')}</label>
               <textarea
                 data-testid="wo-form-notes"
                 value={woForm.notes}
                 onChange={(e) => setWoForm({ ...woForm, notes: e.target.value })}
-                placeholder="Herramientas especiales, repuestos necesarios..."
+                placeholder={t('workOrders.form.notesPlaceholder')}
                 rows={2}
                 className="w-full bg-surface dark:bg-card-dark border border-border-light rounded-lg px-3 py-2 text-xs text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
               />
@@ -1207,10 +1200,10 @@ export const WorkOrdersPage: React.FC = () => {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
-                Cancelar
+                {t('common.cancel')}
               </Button>
               <Button variant="primary" type="submit">
-                {modalMode === 'edit' ? 'Guardar Cambios' : 'Crear Orden'}
+                {modalMode === 'edit' ? t('workOrders.form.saveChanges') : t('workOrders.form.create')}
               </Button>
             </div>
           </form>
