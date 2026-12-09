@@ -643,3 +643,24 @@ export interface IncidentUpdatePayload {
   description?: string | null;
   photo?: string | null;
 }
+
+/** One invalid field of a 422 (never the submitted value). Mirrors `ValidationIssue`. */
+export interface ValidationIssue {
+  loc: (string | number)[];
+  msg: string;
+  type: string;
+}
+
+/**
+ * RFC 7807 body of every API error (C-10; `ProblemDetail` in the OpenAPI contract, C-11).
+ * `detail` is a readable text, or the field list of a 422 (also in `errors`).
+ */
+export interface ProblemDetail {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string | ValidationIssue[] | null;
+  instance?: string | null;
+  request_id?: string | null;
+  errors?: ValidationIssue[] | null;
+}

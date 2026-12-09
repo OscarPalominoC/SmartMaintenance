@@ -24,6 +24,7 @@ def test_ci_runs_every_quality_gate() -> None:
         "mypy",
         "bandit -r app -ll",
         "pip-audit -r requirements.txt",
+        "scripts/export_openapi.py --check",
         "pytest",
         "TEST_POSTGRES_URL",
         "postgres:17",

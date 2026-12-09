@@ -38,6 +38,29 @@ def _unique_ids(values: list[int]) -> list[int]:
 UniqueIds = Annotated[list[int], AfterValidator(_unique_ids)]
 
 
+class ValidationIssue(BaseModel):
+    """One invalid field of a 422: never the submitted value (C-10)."""
+
+    loc: list[str | int]
+    msg: str
+    type: str
+
+
+class ProblemDetail(BaseModel):
+    """
+    RFC 7807 error body of every 4xx/5xx (C-10, documented in OpenAPI since C-11).
+    `detail` is a readable text, or the field list of a 422 (also in `errors`).
+    """
+
+    type: str = "about:blank"
+    title: str
+    status: int
+    detail: str | list[ValidationIssue] | None = None
+    instance: str | None = None
+    request_id: str | None = None
+    errors: list[ValidationIssue] | None = None
+
+
 class StrictModel(BaseModel):
     """Base for request payloads: unknown fields are a 422, never silently ignored (C-09)."""
 

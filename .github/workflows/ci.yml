@@ -54,12 +54,15 @@ jobs:
         run: bandit -r app -ll
       - name: Vulnerable dependencies (pip-audit)
         run: pip-audit -r requirements.txt
+      - name: OpenAPI contract drift (C-11)
+        env:
+          PYTHONPATH: .
+        run: python scripts/export_openapi.py --check
       - name: Tests (pytest, SQLite + PostgreSQL migrations)
         env:
           PYTHONPATH: .
           TEST_POSTGRES_URL: postgresql+asyncpg://smtest:ci-throwaway-password@127.0.0.1:5432/smtest
         run: python -m pytest -q -p no:cacheprovider
-      # TODO(C-11): OpenAPI contract drift check against the committed baseline.
 
   frontend:
     runs-on: ubuntu-latest

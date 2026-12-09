@@ -163,6 +163,15 @@ class UnhandledErrorMiddleware:
                 raise  # too late for a clean error response
             response = await _unhandled_exception_handler(Request(scope), exc)
             await response(scope, receive, send)
+            if reraise_unhandled_errors():
+                raise  # tests see the real traceback, not only a 500 (C-11)
+
+
+def reraise_unhandled_errors() -> bool:
+    """In the test environment an unhandled error also propagates after its 500."""
+    from app.core.config import get_settings
+
+    return get_settings().environment == "test"
 
 
 async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -187,6 +196,55 @@ def register_problem_handlers(app: FastAPI) -> None:
     # Fallback for errors raised outside UnhandledErrorMiddleware (e.g. in CORS itself).
     app.add_exception_handler(Exception, _unhandled_exception_handler)
     app.add_middleware(UnhandledErrorMiddleware)
+    document_problem_responses(app)
+
+
+# Errors every /api/v1 operation may answer; 422 is documented where FastAPI found input.
+_COMMON_ERRORS = {
+    "401": "Missing, expired or invalid token",
+    "403": "Not allowed for the user's role",
+    "404": "Not found, or it belongs to another company",
+}
+_OPERATIONS = ("get", "post", "put", "patch", "delete")
+
+
+def document_problem_responses(app: FastAPI) -> None:
+    """
+    Describe every error response in OpenAPI as ``application/problem+json`` with the
+    ``ProblemDetail`` schema, instead of FastAPI's ``HTTPValidationError`` (C-11).
+    """
+    from app.schemas import ProblemDetail
+
+    build = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        if app.openapi_schema:
+            return app.openapi_schema
+        spec = build()
+        schemas = spec.setdefault("components", {}).setdefault("schemas", {})
+        problem = ProblemDetail.model_json_schema(ref_template="#/components/schemas/{model}")
+        schemas.update(problem.pop("$defs", {}))
+        schemas["ProblemDetail"] = problem
+        for name in ("HTTPValidationError", "ValidationError"):
+            schemas.pop(name, None)
+        content = {PROBLEM_JSON: {"schema": {"$ref": "#/components/schemas/ProblemDetail"}}}
+        for path, item in spec.get("paths", {}).items():
+            for method, operation in item.items():
+                if method not in _OPERATIONS:
+                    continue
+                responses = operation.setdefault("responses", {})
+                if path.startswith("/api/"):
+                    for code, description in _COMMON_ERRORS.items():
+                        responses.setdefault(code, {"description": description})
+                for code, response in responses.items():
+                    if code[0] in "45":
+                        if code == "422":
+                            response["description"] = "Invalid input: `detail` and `errors` list the fields"
+                        response["content"] = content
+        app.openapi_schema = spec
+        return spec
+
+    app.openapi = openapi  # type: ignore[method-assign]
 
 
 def register_request_id(app: FastAPI) -> None:

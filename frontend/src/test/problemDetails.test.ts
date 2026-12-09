@@ -41,6 +41,22 @@ describe('C-10: ApiError from a problem detail', () => {
   it('a non-JSON error still has the header request id', async () => {
     const error = await rejectionOf(new Response('<html>', { status: 503, headers: { 'X-Request-ID': 'hdr-9' } }));
     expect(error.requestId).toBe('hdr-9');
+    expect(error.problem).toBeUndefined();
+  });
+
+  it('C-11: exposes the typed problem detail, with the fields of a 422', async () => {
+    const issues = [{ loc: ['body', 'name'], msg: 'Field required', type: 'missing' }];
+    const error = await rejectionOf(
+      problem(422, { type: 'about:blank', title: 'Validation error', status: 422, detail: issues, errors: issues, instance: '/api/v1/x', request_id: 'r-2' }),
+    );
+    expect(error.problem?.status).toBe(422);
+    expect(error.problem?.errors?.[0].loc).toEqual(['body', 'name']);
+    expect(error.message).toBe('HTTP Error 422');
+  });
+
+  it('C-11: a body that is not a problem detail leaves problem empty', async () => {
+    const error = await rejectionOf(problem(400, { message: 'Readable reason' }));
+    expect(error.problem).toBeUndefined();
   });
 });
 

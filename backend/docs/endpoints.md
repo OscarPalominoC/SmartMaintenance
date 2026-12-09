@@ -28,6 +28,20 @@ El aislamiento de datos se gestiona a nivel de sesión y token JWT mediante el c
 - `404 Not Found`: Recurso no encontrado o no perteneciente al tenant.
 - `422 Unprocessable Entity`: Error de validación de esquema Pydantic.
 
+### 1.4 Cuerpo de los errores y contrato (C-10, C-11)
+Toda respuesta 4xx/5xx es `application/problem+json` con el esquema `ProblemDetail`:
+
+- `type`, `title`, `status`, `instance` y `request_id`;
+- `detail`: un texto, o la lista de campos de un 422;
+- `errors`: solo en un 422, con `loc`, `msg` y `type`, nunca el valor enviado.
+
+El OpenAPI (`/openapi.json`) los documenta así.
+
+El contrato está versionado en `backend/openapi-baseline.json`. `python scripts/export_openapi.py --check` (también en CI y en `tests/test_openapi_contract.py`) falla si la API cambia sin actualizar esa línea base. Si el cambio es intencional:
+
+1. Ejecuta `--write`.
+2. En el mismo commit, actualiza `frontend/src/types/domain.ts` y `services.ts`.
+
 ### 1.4 Enums del Sistema
 
 | Enum | Valores Permitidos |

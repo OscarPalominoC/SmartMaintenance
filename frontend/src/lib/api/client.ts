@@ -1,5 +1,6 @@
 import { tokenStorage } from '../auth/tokenStorage';
 import { API_BASE_URL } from './basePath';
+import type { ProblemDetail } from '../../types/domain';
 
 const BASE_URL = API_BASE_URL;
 
@@ -24,6 +25,8 @@ export class ApiError extends Error {
   requestId?: string;
   /** RFC 7807 `title`, when the server sent one. */
   title?: string;
+  /** The whole RFC 7807 body, when the response was one (C-11). */
+  problem?: ProblemDetail;
 
   constructor(status: number, message: string, data?: unknown, requestId?: string) {
     super(message);
@@ -57,7 +60,15 @@ async function errorFromResponse(response: Response): Promise<ApiError> {
     requestId,
   );
   if (typeof body.title === 'string') error.title = body.title;
+  if (isProblemDetail(data)) error.problem = data;
   return error;
+}
+
+/** A body shaped like the server's `ProblemDetail` (not, say, a proxy error page). */
+function isProblemDetail(data: unknown): data is ProblemDetail {
+  if (typeof data !== 'object' || data === null) return false;
+  const body = data as Record<string, unknown>;
+  return typeof body.status === 'number' && typeof body.title === 'string';
 }
 
 interface RequestOptions extends RequestInit {
