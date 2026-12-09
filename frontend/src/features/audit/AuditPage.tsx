@@ -54,7 +54,7 @@ export const AuditPage: React.FC = () => {
 
   const term = searchTerm.trim().toLowerCase();
   const filteredLogs = logs.filter((l) =>
-    [l.action, actionLabel(l.action), l.table_name, l.details, l.ip].some(
+    [l.action, actionLabel(l.action), l.table_name, l.details, l.ip, l.request_id].some(
       (value) => !!value && value.toLowerCase().includes(term),
     ),
   );
@@ -123,7 +123,14 @@ export const AuditPage: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 font-medium text-on-surface dark:text-white">{l.table_name || '—'}</td>
                     <td className="py-3 px-4 font-mono text-secondary">{l.record_id ?? '—'}</td>
-                    <td className="py-3 px-4 text-secondary break-words max-w-xs">{l.details || '—'}</td>
+                    <td className="py-3 px-4 text-secondary break-words max-w-xs">
+                      <div>{l.details || '—'}</div>
+                      {l.request_id && (
+                        <div className="mt-0.5 text-[10px] text-outline">
+                          {t('audit.table.requestId')} <span className="font-mono">{l.request_id}</span>
+                        </div>
+                      )}
+                    </td>
                     <td className="py-3 px-4 font-mono text-secondary">{l.ip || '—'}</td>
                     <td className="py-3 px-4 text-secondary">{formatDateTime(l.created_at)}</td>
                   </tr>

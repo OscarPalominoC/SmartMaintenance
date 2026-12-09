@@ -3,9 +3,10 @@
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.problems import http_problem_handler
 
 # First path segments owned by the backend: never answered with SPA files.
 _BACKEND_SEGMENTS = frozenset({"api", "docs", "redoc", "openapi.json", "health"})
@@ -74,4 +75,5 @@ def register_spa(app: FastAPI, static_dir: Path) -> None:
             spa_response = resolve_spa_file(route_path)
             if spa_response is not None:
                 return spa_response
-        return await http_exception_handler(request, exc)
+        # Keep RFC 7807 errors (C-10): this handler replaces the one for HTTPException.
+        return await http_problem_handler(request, exc)

@@ -502,6 +502,8 @@ CREATE TABLE smartmaintenance.auditoria (
 
     detalle             TEXT,
 
+    request_id          VARCHAR(64),
+
     fecha               TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

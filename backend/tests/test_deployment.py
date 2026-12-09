@@ -120,7 +120,8 @@ def test_api_routes_keep_priority(spa_client: TestClient) -> None:
 def test_unknown_api_route_returns_json_404_not_index(spa_client: TestClient) -> None:
     response = spa_client.get("/api/v1/does-not-exist")
     assert response.status_code == 404
-    assert response.headers["content-type"].startswith("application/json")
+    # RFC 7807 since C-10 (still JSON, never the SPA index).
+    assert response.headers["content-type"].startswith("application/problem+json")
 
 
 def test_path_traversal_does_not_leak_files(spa_client: TestClient) -> None:
@@ -152,7 +153,7 @@ def test_backend_prefixes_match_whole_segments(spa_client: TestClient) -> None:
     assert "id='root'" in spa_client.get("/health-dashboard").text
     bare_api = spa_client.get("/api")
     assert bare_api.status_code == 404
-    assert bare_api.headers["content-type"].startswith("application/json")
+    assert bare_api.headers["content-type"].startswith("application/problem+json")
 
 
 def test_unknown_api_path_with_other_methods_returns_404(spa_client: TestClient) -> None:
@@ -175,7 +176,9 @@ def test_wrong_method_on_existing_route_keeps_405(spa_client: TestClient) -> Non
 def test_api_404_raised_by_endpoint_keeps_its_detail(spa_client: TestClient) -> None:
     response = spa_client.get("/api/v1/missing-resource")
     assert response.status_code == 404
-    assert response.json() == {"detail": "Equipment not found"}
+    # The endpoint detail is kept inside the RFC 7807 body (C-10).
+    assert response.json()["detail"] == "Equipment not found"
+    assert response.json()["status"] == 404
 
 
 def test_non_get_request_to_spa_route_is_not_answered_with_html(spa_client: TestClient) -> None:

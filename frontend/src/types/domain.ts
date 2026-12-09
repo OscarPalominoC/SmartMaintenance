@@ -352,6 +352,8 @@ export interface AuditLog {
   ip: string | null;
   /** Context of the action, e.g. "OPEN -> ASSIGNED" (C-08). */
   details?: string | null;
+  /** X-Request-ID of the request that produced the entry (C-10). */
+  request_id?: string | null;
   created_at: string;
 }
 

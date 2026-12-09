@@ -428,6 +428,8 @@ class AuditLog(Base):
     ip: Mapped[str | None] = mapped_column(String(50))
     # Context of the action, e.g. "OPEN -> ASSIGNED" or the permission diff (C-08).
     details: Mapped[str | None] = mapped_column("detalle", Text())
+    # X-Request-ID of the request that produced the entry (C-10).
+    request_id: Mapped[str | None] = mapped_column("request_id", String(64))
     created_at: Mapped[datetime] = mapped_column(
         "fecha", DateTime(timezone=True), server_default=func.now()
     )

@@ -10,6 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.core.config import get_settings
+from app.core.problems import register_problem_handlers, register_request_id
 from app.core.spa import register_spa
 
 from app.database.base import Base
@@ -70,6 +71,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
                 f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'REACTIVATE';",
                 f"ALTER TYPE {DATABASE_SCHEMA}.accion_auditoria ADD VALUE IF NOT EXISTS 'STATUS_CHANGE';",
                 f"ALTER TABLE {DATABASE_SCHEMA}.auditoria ADD COLUMN IF NOT EXISTS detalle TEXT;",
+                # C-10: correlation id of the request that produced the entry.
+                f"ALTER TABLE {DATABASE_SCHEMA}.auditoria ADD COLUMN IF NOT EXISTS request_id VARCHAR(64);",
             )
             for statement in legacy_upgrades:
                 try:
@@ -120,6 +123,10 @@ app = FastAPI(
     root_path=settings.root_path,
 )
 
+# RFC 7807 errors that keep `detail`, and X-Request-ID on every response (C-10).
+# Registered before CORS so CORS stays outermost and also covers error responses.
+register_problem_handlers(app)
+
 # Enable CORS for frontend clients
 app.add_middleware(
     CORSMiddleware,
@@ -127,9 +134,13 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    # A cross-origin SPA must read the server-chosen download name (C-06).
-    expose_headers=["Content-Disposition"],
+    # A cross-origin SPA must read the server-chosen download name (C-06)
+    # and the correlation id it quotes when reporting an error (C-10).
+    expose_headers=["Content-Disposition", "X-Request-ID"],
 )
+# Outermost: every response, CORS preflights included, gets an X-Request-ID (C-10).
+register_request_id(app)
+
 
 # Register routers under /api/v1
 app.include_router(auth_router, prefix="/api/v1")

@@ -791,6 +791,7 @@ class AuditLogRead(ORMModel):
     action: AuditAction | None
     ip: str | None
     details: str | None = None
+    request_id: str | None = None
     created_at: datetime
 
 

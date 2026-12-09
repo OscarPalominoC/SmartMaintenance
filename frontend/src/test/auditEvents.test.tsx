@@ -69,6 +69,23 @@ describe('C-08: audit log events', () => {
     expect(await screen.findByText('#9')).toBeInTheDocument();
   });
 
+  it('search finds an entry by its request id (C-10)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue([{ ...LOGS[0], request_id: 'corr-77' }, LOGS[1]]);
+    renderPage();
+    await screen.findByText('#2');
+    await userEvent.type(screen.getByPlaceholderText(i18n.t('audit.searchPlaceholder')), 'corr-77');
+    expect(screen.getByText('#1')).toBeInTheDocument();
+    expect(screen.queryByText('#2')).not.toBeInTheDocument();
+  });
+
+  it('shows the request id of an entry so a reference code can be matched (C-10)', async () => {
+    vi.spyOn(auditApi, 'getAll').mockResolvedValue([{ ...LOGS[0], request_id: 'corr-88' }]);
+    renderPage();
+    const row = (await screen.findByText('#1')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('corr-88')).toBeInTheDocument();
+  });
+
   it('search also matches the translated label and the context', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     vi.spyOn(auditApi, 'getAll').mockResolvedValue(LOGS);

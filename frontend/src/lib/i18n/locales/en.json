@@ -331,7 +331,8 @@
       "status": "Status",
       "event": "# Event",
       "recordId": "Record ID",
-      "details": "Details"
+      "details": "Details",
+      "requestId": "Ref.:"
     },
     "tabs": {
       "overview": "Overview",
@@ -545,7 +546,8 @@
       "retry": "Retry",
       "tooLarge": "The file or data sent is too large.",
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
-      "unexpected": "The server rejected the request. Please try again."
+      "unexpected": "The server rejected the request. Please try again.",
+      "reference": "Reference code: {{id}}"
     },
     "searchNoResults": "No results found for \"{{query}}\""
   },

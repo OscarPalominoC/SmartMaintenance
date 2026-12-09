@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.problems import current_request_id
 from app.enums import AuditAction
 from app.models import AuditLog, User
 from app.repositories.audit import AuditRepository
@@ -49,6 +50,7 @@ class AuditService:
             record_id=record_id,
             action=action,
             ip=ip,
+            request_id=current_request_id(),
         )
         await self.audit.add(log_item)
         await self.audit.save()
@@ -87,6 +89,7 @@ class AuditService:
             action=action,
             ip=ip,
             details=details or None,
+            request_id=current_request_id(),
         )
         return await self.audit.add(entry)
 

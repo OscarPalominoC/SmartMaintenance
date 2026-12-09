@@ -331,7 +331,8 @@
       "status": "Estado",
       "event": "# Evento",
       "recordId": "ID de registro",
-      "details": "Detalle"
+      "details": "Detalle",
+      "requestId": "Ref.:"
     },
     "tabs": {
       "overview": "Resumen",
@@ -545,7 +546,8 @@
       "retry": "Reintentar",
       "tooLarge": "El archivo o los datos enviados son demasiado grandes.",
       "tooManyRequests": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
-      "unexpected": "El servidor rechazó la solicitud. Inténtalo de nuevo."
+      "unexpected": "El servidor rechazó la solicitud. Inténtalo de nuevo.",
+      "reference": "Código de referencia: {{id}}"
     },
     "searchNoResults": "No se encontraron resultados para \"{{query}}\""
   },

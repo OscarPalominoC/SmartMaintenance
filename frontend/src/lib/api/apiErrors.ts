@@ -62,7 +62,12 @@ export function apiErrorMessage(error: unknown, t: TFunction): string {
     const detail = (error.data as { detail?: unknown } | undefined)?.detail;
     if (typeof detail === 'string' && detail) return detail;
   }
-  return t(apiErrorKey(error));
+  const message = t(apiErrorKey(error));
+  // A server failure shows the reference code to quote when reporting it (C-10).
+  if (error instanceof ApiError && error.status >= 500 && error.requestId) {
+    return `${message} ${t('common.errors.reference', { id: error.requestId })}`;
+  }
+  return message;
 }
 
 /** True for a 403: used to treat optional lists the role may not read as empty. */

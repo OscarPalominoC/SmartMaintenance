@@ -20,13 +20,44 @@ function announceSessionEnd(): void {
 export class ApiError extends Error {
   status: number;
   data: unknown;
+  /** Correlation id of the failed request (RFC 7807 `request_id` / X-Request-ID, C-10). */
+  requestId?: string;
+  /** RFC 7807 `title`, when the server sent one. */
+  title?: string;
 
-  constructor(status: number, message: string, data?: unknown) {
+  constructor(status: number, message: string, data?: unknown, requestId?: string) {
     super(message);
     this.status = status;
     this.data = data;
+    this.requestId = requestId;
     this.name = 'ApiError';
   }
+}
+
+/**
+ * ApiError for a non-OK response. The body is an RFC 7807 problem detail that keeps
+ * `detail` (a string, or the field list of a 422); the request id comes from the
+ * body or, for non-JSON errors (proxy pages), from the X-Request-ID header.
+ */
+async function errorFromResponse(response: Response): Promise<ApiError> {
+  const data: unknown = await response.json().catch(() => ({}));
+  const body = (typeof data === 'object' && data !== null ? data : {}) as {
+    detail?: unknown;
+    message?: unknown;
+    title?: unknown;
+    request_id?: unknown;
+  };
+  const detail = body.detail || body.message;
+  const requestId =
+    (typeof body.request_id === 'string' && body.request_id) || response.headers.get('X-Request-ID') || undefined;
+  const error = new ApiError(
+    response.status,
+    typeof detail === 'string' && detail ? detail : `HTTP Error ${response.status}`,
+    data,
+    requestId,
+  );
+  if (typeof body.title === 'string') error.title = body.title;
+  return error;
 }
 
 interface RequestOptions extends RequestInit {
@@ -73,11 +104,10 @@ export async function requestTokenRefresh(refreshToken: string): Promise<Refresh
   } catch (error) {
     throw new ApiError(0, (error as Error).message || 'Network error');
   }
-  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new ApiError(response.status, data?.detail || `HTTP Error ${response.status}`, data);
+    throw await errorFromResponse(response);
   }
-  return data as RefreshedTokens;
+  return (await response.json().catch(() => ({}))) as RefreshedTokens;
 }
 
 type RefreshOutcome =
@@ -370,9 +400,7 @@ export async function apiFetch(endpoint: string, options: RequestOptions = {}): 
 /** Raise an ApiError for a non-OK response, using the server detail when present. */
 export async function throwIfNotOk(response: Response): Promise<void> {
   if (response.ok) return;
-  const data = await response.json().catch(() => ({}));
-  const detail = data?.detail || data?.message;
-  throw new ApiError(response.status, typeof detail === 'string' ? detail : `HTTP Error ${response.status}`, data);
+  throw await errorFromResponse(response);
 }
 
 export async function apiClient<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
