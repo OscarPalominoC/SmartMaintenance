@@ -180,5 +180,5 @@ def _is_blank(image: Image.Image) -> bool:
     """True when no pixel is both visible and darker than near-white: an empty pad."""
     canvas = Image.new("RGBA", image.size, (255, 255, 255, 255))
     canvas.alpha_composite(image.convert("RGBA"))
-    darkest, _ = canvas.convert("L").getextrema()
-    return darkest >= 250
+    # A single-band image: the histogram's first 250 bins are the visible, non-white pixels.
+    return sum(canvas.convert("L").histogram()[:250]) == 0

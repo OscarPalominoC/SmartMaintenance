@@ -38,26 +38,26 @@ Origen: [`informe-qa-perfiles.md`](informe-qa-perfiles.md), con H-01 a H-11 y M-
 - [x] 2.6 Commit 2 → `23fa4f7` (integrado en `main`)
 
 ### Carril 3 — Frontend (`sonnet-coder`, después del commit 1)
-- [ ] 3.1 `WorkOrdersPage.tsx`: panel de firmas, identidad del cliente y acciones del técnico
-- [ ] 3.2 `SignaturePad.tsx`: aviso de firma vacía
-- [ ] 3.3 `CameraEvidenceCapture.tsx` (captura en vivo) + aviso en `ReviewWorkOrderModal.tsx`
-- [ ] 3.4 `TechnicianDashboard.tsx` filtrado + `router.tsx` con tableros por rol
-- [ ] 3.5 `CalendarPage.tsx`: "Omitir" y "Reprogramar"
-- [ ] 3.6 `GlobalSearchModal.tsx` bilingüe
-- [ ] 3.7 Claves i18n `es`/`en` + los dos textos fijos
-- [ ] 3.8 Pruebas `qaSignatures`, `qaDashboardsByRole` y `qaCalendarSearch`
-- [ ] 3.9 Expectativas de `qa_perfiles.py` + quitar `continue-on-error` en `ci.yml`
-- [ ] 3.10 `haiku-runner`: `npm test`, `npm run build` y `qa_perfiles.py` 182/182, en verde
-- [ ] 3.11 Commit 3 → `_______`
+- [x] 3.1 `WorkOrdersPage.tsx`: panel de firmas, identidad del cliente y acciones del técnico
+- [x] 3.2 `SignaturePad.tsx`: aviso de firma vacía
+- [x] 3.3 `CameraEvidenceCapture.tsx` (captura en vivo) + aviso en `ReviewWorkOrderModal.tsx`
+- [x] 3.4 `TechnicianDashboard.tsx` filtrado + `router.tsx` con tableros por rol
+- [x] 3.5 `CalendarPage.tsx`: "Omitir" y "Reprogramar"
+- [x] 3.6 `GlobalSearchModal.tsx` bilingüe
+- [x] 3.7 Claves i18n `es`/`en` + los dos textos fijos
+- [x] 3.8 Pruebas `qaSignatures`, `qaDashboardsByRole` y `qaCalendarSearch`
+- [x] 3.9 Expectativas de `qa_perfiles.py` + quitar `continue-on-error` en `ci.yml`
+- [x] 3.10 `haiku-runner`: `npm test`, `npm run build` y `qa_perfiles.py` 182/182, en verde
+- [x] 3.11 Commit 3 → `719219c`
 
 ### Carril 4 — Documentación (`sonnet-coder`, en paralelo al 3)
 - [x] 4.1 `manual-usuario.md` (firmas, §6.3, §4.2, §5, §9, §10, encabezado)
 - [x] 4.2 `kpis.md`, regla 3 de `CLAUDE.md` y los dos `endpoints.md`
 - [x] 4.3 `.gitignore`: `!/docs/informe/`
-- [ ] 4.4 Commit 4 → `_______`
+- [x] 4.4 Commit 4 → `2c4abd7`
 
 ### Cierre (principal)
-- [ ] 5.1 `haiku-runner`: `mypy`, `bandit`, `pip-audit`, `npm audit` y los validadores de skills
+- [x] 5.1 `haiku-runner`: `mypy`, `bandit`, `pip-audit`, `npm audit` y los validadores de skills
 - [ ] 5.2 `/code-review` de `30523e7..HEAD` sin bloqueantes
 
 ### Fuera de los agentes
