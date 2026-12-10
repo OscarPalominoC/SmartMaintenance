@@ -7,6 +7,7 @@ Each test starts two simultaneous requests with asyncio.gather and checks that e
 """
 
 import asyncio
+import base64
 import io
 import os
 import uuid
@@ -37,6 +38,7 @@ def _image(fmt: str = "JPEG", size: tuple[int, int] = (320, 240), shade: int = 0
 
 SIGNATURE_PNG = _image("PNG", (300, 120))
 SELFIE_JPEG = _image("JPEG", (320, 240), 7)
+SUBMIT = {"signature": "data:image/png;base64," + base64.b64encode(SIGNATURE_PNG).decode()}
 
 
 @pytest.fixture(scope="module")
@@ -138,7 +140,7 @@ class Tenant:
         for stage in ("BEFORE", "AFTER"):
             up = await self.upload(order_id, stage)
             assert up.status_code == 201, up.text
-        submitted = await self.http.post(f"{API}/work-orders/{order_id}/submit", headers=self.h["FIELD_TECHNICIAN"])
+        submitted = await self.http.post(f"{API}/work-orders/{order_id}/submit", headers=self.h["FIELD_TECHNICIAN"], json=SUBMIT)
         assert submitted.status_code == 200, submitted.text
 
     def approve(self, order_id: int, role: str = "SUPERVISOR"):  # type: ignore[no-untyped-def]

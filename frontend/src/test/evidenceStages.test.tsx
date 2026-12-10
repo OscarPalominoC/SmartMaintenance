@@ -18,6 +18,15 @@ import { TechnicianDashboard } from '../features/dashboard/TechnicianDashboard';
 import type { WorkOrder, WorkOrderEvidence } from '../types/domain';
 import { mockOwnerSession } from './fixtures/authSession';
 
+// The finish button also needs the executor's signature: the pad is replaced by a one-click signer.
+vi.mock('../components/forms/SignaturePad', () => ({
+  SignaturePad: ({ onSave }: { onSave: (data: string) => void }) => (
+    <button type="button" data-testid="mock-sign" onClick={() => onSave('data:image/png;base64,iVBORw0KGgo=')}>
+      sign
+    </button>
+  ),
+}));
+
 const renderUi = (ui: React.ReactNode) =>
   render(
     <ThemeProvider>
@@ -197,6 +206,9 @@ describe('Technician: finishing requires start and end photos', () => {
     fireEvent.change(screen.getByTestId('gallery-file-input'), { target: { files: [photo()] } });
     await screen.findByTestId('queued-evidence');
     fireEvent.click(screen.getByTestId('confirm-upload-evidence-btn'));
+    await waitFor(() => expect(screen.getByTestId('signature-requirement-hint')).toBeInTheDocument());
+    expect(screen.getByTestId('confirm-complete-wo-btn')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('mock-sign'));
     await waitFor(() => expect(screen.getByTestId('confirm-complete-wo-btn')).toBeEnabled());
   });
 });

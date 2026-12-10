@@ -672,6 +672,24 @@ class WorkOrderApprovalRead(WorkOrderRead):
     next_maintenance: MaintenanceCalendarRead | None = None
 
 
+def _real_signature_png(value: str) -> str:
+    """A real, non-empty signature-pad PNG as a data URI (C-31)."""
+    from app.services.images import InvalidImageError, signature_from_data_uri
+
+    try:
+        return signature_from_data_uri(value)
+    except InvalidImageError as error:
+        raise ValueError(str(error)) from error
+
+
+class WorkOrderSubmitRequest(StrictModel):
+    """The executor's signature that the work is done, sent with the request for review."""
+
+    signature: str = Field(min_length=1)
+
+    real_png = field_validator("signature")(_real_signature_png)
+
+
 class WorkOrderRejectRequest(StrictModel):
     """Rejection of a closure request (C-27): the technician reads the reason."""
 
@@ -755,16 +773,7 @@ class SignatureCreate(StrictModel):
 
     strip_signer = field_validator("signer_name", "signer_document", mode="before")(_strip)
 
-    @field_validator("signature")
-    @classmethod
-    def _real_png(cls, value: str) -> str:
-        """A real, non-empty signature-pad PNG as a data URI (C-31)."""
-        from app.services.images import InvalidImageError, signature_from_data_uri
-
-        try:
-            return signature_from_data_uri(value)
-        except InvalidImageError as error:
-            raise ValueError(str(error)) from error
+    real_png = field_validator("signature")(_real_signature_png)
 
     @model_validator(mode="after")
     def _signer_matches_type(self) -> "SignatureCreate":

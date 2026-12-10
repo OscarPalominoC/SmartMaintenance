@@ -296,7 +296,9 @@ export const workOrdersApi = {
 
   // --- Closure review (C-27) ---
   /** The assigned technician says the work is done: IN_PROGRESS -> IN_REVIEW. */
-  submit: (orderId: number) => apiClient<WorkOrder>(`/work-orders/${orderId}/submit`, { method: 'POST' }),
+  /** The executor signs that the work is done; the order goes to review (IN_PROGRESS -> IN_REVIEW). */
+  submit: (orderId: number, signature: string) =>
+    apiClient<WorkOrder>(`/work-orders/${orderId}/submit`, { method: 'POST', body: JSON.stringify({ signature }) }),
   /** A reviewer closes the order with the pad signature (PNG) and a selfie taken now. */
   approve: (orderId: number, signature: Blob, selfie: Blob, notes?: string) => {
     const body = new FormData();

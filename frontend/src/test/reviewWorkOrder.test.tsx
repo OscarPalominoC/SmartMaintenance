@@ -162,7 +162,11 @@ describe('Kanban and detail', () => {
     expect(await screen.findByTestId(`kanban-submit-${inProgress.id}`)).toBeInTheDocument();
     expect(screen.queryByTestId('kanban-review-77')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(`kanban-submit-${inProgress.id}`));
-    await waitFor(() => expect(submit).toHaveBeenCalledWith(inProgress.id));
+    // "I finished" asks for the executor's signature and sends it with the request.
+    expect(await screen.findByTestId('submit-review-confirm')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('mock-sign'));
+    fireEvent.click(screen.getByTestId('submit-review-confirm'));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith(inProgress.id, 'data:image/png;base64,iVBORw0KGgo='));
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -191,9 +195,11 @@ describe('Technician dashboard', () => {
     fireEvent.click(screen.getByTestId(`resume-wo-${order.id}`));
     expect(await screen.findByTestId('last-rejection-reason')).toHaveTextContent('Falta la foto del sello nuevo');
     const finish = screen.getByTestId('confirm-complete-wo-btn');
+    expect(finish).toBeDisabled(); // no signature yet
+    fireEvent.click(screen.getByTestId('mock-sign'));
     await waitFor(() => expect(finish).toBeEnabled());
     fireEvent.click(finish);
-    await waitFor(() => expect(submit).toHaveBeenCalledWith(order.id));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith(order.id, 'data:image/png;base64,iVBORw0KGgo='));
     for (const call of update.mock.calls) {
       expect((call[1] as { status?: string }).status).not.toBe('IN_REVIEW');
     }

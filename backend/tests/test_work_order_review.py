@@ -47,6 +47,10 @@ def _signature_uri() -> str:
     return "data:image/png;base64," + base64.b64encode(SIGNATURE_PNG).decode()
 
 
+# POST /submit carries the executor's signature that the work is done.
+SUBMIT = {"signature": _signature_uri()}
+
+
 class Tenant:
     """A company with every role and an order IN_REVIEW with start and end photos."""
 
@@ -88,7 +92,7 @@ class Tenant:
                         files=[("files", ("p.jpg", _image(), "image/jpeg"))])
             assert up.status_code == 201, up.text
         if submit:
-            res = c.post(f"/api/v1/work-orders/{order['id']}/submit", headers=tech)
+            res = c.post(f"/api/v1/work-orders/{order['id']}/submit", headers=tech, json=SUBMIT)
             assert res.status_code == 200, res.text
         return int(order["id"])
 
@@ -119,14 +123,14 @@ def test_submit_by_the_assigned_technician_notifies_the_reviewers() -> None:
         t = Tenant(client)
         order_id = t.order(submit=False)
         _, other = t.user("other@review.co", "FIELD_TECHNICIAN")
-        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=other).status_code == 403
-        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["SUPERVISOR"]).status_code == 403
-        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"])
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=other, json=SUBMIT).status_code == 403
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["SUPERVISOR"], json=SUBMIT).status_code == 403
+        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"], json=SUBMIT)
         assert res.status_code == 200, res.text
         assert res.json()["status"] == "IN_REVIEW"
         for reviewer in ("SUPERVISOR", "WORKSHOP_MANAGER"):
             assert any(str(order_id) in n["message"] for n in _notifications(client, t.h[reviewer]))
-        again = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"])
+        again = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"], json=SUBMIT)
         assert again.status_code == 409
 
 
@@ -137,9 +141,9 @@ def test_submit_needs_photos_and_an_order_in_progress() -> None:
         order = client.post("/api/v1/work-orders", headers=t.owner,
                             json={"equipment_id": eq["id"], "technician_id": t.ids["FIELD_TECHNICIAN"]}).json()
         tech = t.h["FIELD_TECHNICIAN"]
-        assert client.post(f"/api/v1/work-orders/{order['id']}/submit", headers=tech).status_code == 409  # ASSIGNED
+        assert client.post(f"/api/v1/work-orders/{order['id']}/submit", headers=tech, json=SUBMIT).status_code == 409  # ASSIGNED
         client.patch(f"/api/v1/work-orders/{order['id']}", headers=tech, json={"status": "IN_PROGRESS"})
-        assert client.post(f"/api/v1/work-orders/{order['id']}/submit", headers=tech).status_code == 409  # no photos
+        assert client.post(f"/api/v1/work-orders/{order['id']}/submit", headers=tech, json=SUBMIT).status_code == 409  # no photos
 
 
 @pytest.mark.parametrize("reviewer", ["SUPERVISOR", "WORKSHOP_MANAGER"])
@@ -218,7 +222,8 @@ def test_approval_without_signature_or_selfie_is_422_and_changes_nothing() -> No
         assert t.approve(order_id, "SUPERVISOR", signature=b"not an image").status_code == 422
         assert t.approve(order_id, "SUPERVISOR", selfie=b"#!/bin/sh").status_code == 422
         assert t.status(order_id) == "IN_REVIEW"
-        assert client.get(f"/api/v1/work-orders/{order_id}/signatures", headers=t.owner).json() == []
+        signatures = client.get(f"/api/v1/work-orders/{order_id}/signatures", headers=t.owner).json()
+        assert [s["type"] for s in signatures] == ["TECHNICIAN"]  # only the executor's, from /submit
 
 
 def test_rejection_needs_a_reason_and_returns_the_order_to_the_technician() -> None:
@@ -238,7 +243,7 @@ def test_rejection_needs_a_reason_and_returns_the_order_to_the_technician() -> N
         assert any("Falta la foto del sello nuevo" in n["message"]
                    for n in _notifications(client, t.h["FIELD_TECHNICIAN"]))
         # The technician fixes it and asks again; the history keeps both decisions.
-        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"]).status_code == 200
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"], json=SUBMIT).status_code == 200
         assert t.approve(order_id, "WORKSHOP_MANAGER").status_code == 200
         decisions = [r["decision"] for r in client.get(f"/api/v1/work-orders/{order_id}/reviews", headers=t.owner).json()]
         assert decisions == ["REJECTED", "APPROVED"]
@@ -251,7 +256,7 @@ def test_review_decisions_outside_in_review_are_409() -> None:
         assert t.approve(order_id, "SUPERVISOR").status_code == 409
         assert client.post(f"/api/v1/work-orders/{order_id}/reject", headers=t.h["SUPERVISOR"],
                            json={"reason": "No corresponde todavía"}).status_code == 409
-        client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"])
+        client.post(f"/api/v1/work-orders/{order_id}/submit", headers=t.h["FIELD_TECHNICIAN"], json=SUBMIT)
         assert t.approve(order_id, "SUPERVISOR").status_code == 200
         assert t.approve(order_id, "WORKSHOP_MANAGER").status_code == 409
 
@@ -301,7 +306,7 @@ def test_another_company_order_is_not_found() -> None:
         assert other.approve(order_id, "SUPERVISOR").status_code == 404
         assert client.post(f"/api/v1/work-orders/{order_id}/reject", headers=other.h["SUPERVISOR"],
                            json={"reason": "No es de mi empresa"}).status_code == 404
-        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=other.h["FIELD_TECHNICIAN"]).status_code == 404
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=other.h["FIELD_TECHNICIAN"], json=SUBMIT).status_code == 404
         assert client.get(f"/api/v1/work-orders/{order_id}/reviews", headers=other.owner).status_code == 404
         assert client.post(f"/api/v1/work-orders/{order_id}/submit").status_code == 401
 

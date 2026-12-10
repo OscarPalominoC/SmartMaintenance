@@ -164,7 +164,7 @@ class QA:
                    self.req("OWNER", "GET", f"/work-orders/{oid}"),
                    note=f"status={wo['status']} technician_id={wo['technician_id']}")
         for role, exp, note in (
-            ("OPERATOR", 403, "sin SIGNATURES:write"),
+            ("OPERATOR", 403, "ejecuta sus OT, pero no es quien está asignado a esta"),
             ("EXTERNAL_CLIENT", 403, "sin SIGNATURES:write"),
             ("SUPERVISOR", 403, "tiene el permiso, pero no es el técnico asignado"),
             ("WORKSHOP_MANAGER", 403, "tiene el permiso, pero no es el técnico asignado"),
@@ -200,18 +200,18 @@ class QA:
                    self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences",
                             data={"stage": "DURING"}, files=[("files", ("a.jpg", jpeg_with_exif(), "image/jpeg"))]))
         self.check(F, "FIELD_TECHNICIAN", "solicitar cierre sin fotos de fin", [409, 422],
-                   self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit"))
+                   self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()}))
         self.check(F, "FIELD_TECHNICIAN", "subir 1 foto de fin (AFTER)", 201,
                    self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("AFTER", 1)))
 
         F = "Revisión OT"
         self.check(F, "SUPERVISOR", "solicitar cierre (no es el técnico)", 403,
-                   self.req("SUPERVISOR", "POST", f"/work-orders/{oid}/submit"))
-        self.check(F, "TECH2", "solicitar cierre de OT ajena", 403, self.req("TECH2", "POST", f"/work-orders/{oid}/submit"))
+                   self.req("SUPERVISOR", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()}))
+        self.check(F, "TECH2", "solicitar cierre de OT ajena", 403, self.req("TECH2", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()}))
         self.check(F, "FIELD_TECHNICIAN", "PATCH status=COMPLETED (atajo prohibido)", 409,
                    self.req("FIELD_TECHNICIAN", "PATCH", f"/work-orders/{oid}", json={"status": "COMPLETED"}))
         r = self.check(F, "FIELD_TECHNICIAN", "solicitar cierre con fotos de inicio y fin", 200,
-                       self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit"))
+                       self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()}))
         self.check(F, "-", "estado tras solicitar cierre = IN_REVIEW", 200, r, note=f"status={r.json().get('status')}")
         self.check(F, "FIELD_TECHNICIAN", "subir fotos con la OT en revisión", 409,
                    self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("AFTER")))
@@ -237,7 +237,7 @@ class QA:
         self.check(F, "FIELD_TECHNICIAN", "subir otra foto de fin tras el rechazo", 201,
                    self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("AFTER")))
         self.check(F, "FIELD_TECHNICIAN", "volver a solicitar cierre", 200,
-                   self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit"))
+                   self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()}))
         self.check(F, "SUPERVISOR", "aprobar sin aceptar el aviso de selfie (consent)", [400, 422], approve("SUPERVISOR", consent="false"))
         self.check(F, "SUPERVISOR", "aprobar sin selfie", [400, 422], approve("SUPERVISOR", f=None))
         self.check(F, "SUPERVISOR", "aprobar sin firma", [400, 422], approve("SUPERVISOR", s=None))
@@ -317,7 +317,7 @@ class QA:
         F = "Cierre excepción"
         self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("BEFORE"))
         self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("AFTER"))
-        self.check(F, "FIELD_TECHNICIAN", "solicitar cierre", 200, self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit"))
+        self.check(F, "FIELD_TECHNICIAN", "solicitar cierre", 200, self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()}))
         sig = ("firma.png", png_signature(), "image/png")
         just = "La cámara de la tablet del taller está dañada; se valida en sitio con el jefe."
         self.check(F, "WORKSHOP_MANAGER", "cierre por excepción (solo OWNER/ADMIN)", 403,
@@ -337,7 +337,7 @@ class QA:
         wo = self.order_by_desc("Fuga de refrigerante")
         oid = wo["id"]
         F = "Asignación"
-        for role, uid in (("OWNER", self.users["OWNER"]["id"]), ("OPERATOR", self.users["OPERATOR"]["id"]),
+        for role, uid in (("OWNER", self.users["OWNER"]["id"]),
                           ("EXTERNAL_CLIENT", self.users["EXTERNAL_CLIENT"]["id"])):
             self.check(F, "SUPERVISOR", f"asignar la OT a {role}", [400, 422],
                        self.req("SUPERVISOR", "PATCH", f"/work-orders/{oid}", json={"technician_id": uid}))
@@ -388,7 +388,7 @@ class QA:
         self.req("FIELD_TECHNICIAN", "PATCH", f"/work-orders/{oid}", json={"status": "IN_PROGRESS"})
         self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("BEFORE"))
         self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("AFTER"))
-        self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit")
+        self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()})
         r = self.check(F, "WORKSHOP_MANAGER", "aprobar la OT preventiva", 200,
                        self.req("WORKSHOP_MANAGER", "POST", f"/work-orders/{oid}/approve", data={"consent": "true"},
                                 files={"signature": ("f.png", png_signature(), "image/png"),
@@ -419,9 +419,9 @@ class QA:
         self.check(F, "EXTERNAL_CLIENT", "listar incidentes", 200, self.req("EXTERNAL_CLIENT", "GET", "/incidents"))
         self.check(F, "OPERATOR", "convertir incidente en OT", 403,
                    self.req("OPERATOR", "POST", f"/incidents/{iid}/convert", json={}))
-        self.check(F, "SUPERVISOR", "convertir con un operario como técnico", [400, 422],
+        self.check(F, "SUPERVISOR", "convertir con un cliente externo como ejecutor", [400, 422],
                    self.req("SUPERVISOR", "POST", f"/incidents/{iid}/convert",
-                            json={"technician_id": self.users["OPERATOR"]["id"]}))
+                            json={"technician_id": self.users["EXTERNAL_CLIENT"]["id"]}))
         r = self.check(F, "SUPERVISOR", "convertir incidente en OT asignada al técnico", [200, 201],
                        self.req("SUPERVISOR", "POST", f"/incidents/{iid}/convert",
                                 json={"technician_id": self.users["FIELD_TECHNICIAN"]["id"]}))
@@ -552,7 +552,7 @@ class QA:
                             files=[("files", ("a.jpg", jpeg_with_exif(), "image/jpeg")), ("files", ("b.png", png_signature(), "image/png"))]))
         self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/evidences", **self.photos("AFTER"))
         self.check(F, "FIELD_TECHNICIAN", "indicar que terminé (En revisión)", 200,
-                   self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit"))
+                   self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/submit", json={"signature": png_data_uri()}))
         for url, what in (("/equipment", "consultar equipos"), ("/maintenance/calendar", "consultar calendario"), ("/reports", "consultar reportes")):
             self.check(F, "FIELD_TECHNICIAN", what, 200, self.req("FIELD_TECHNICIAN", "GET", url))
         self.check(F, "FIELD_TECHNICIAN", "ver el motivo de un rechazo (historial de revisiones)", 200,

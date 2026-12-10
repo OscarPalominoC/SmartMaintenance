@@ -65,7 +65,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await perm_service.ensure_system_catalog()
         system_roles = (await session.scalars(select(Role).where(Role.system == True))).all()
         if system_roles:
-            await perm_service.assign_default_role_permissions(system_roles)
+            # Only roles with no permissions at all: never undo what the owner edited.
+            await perm_service.assign_default_role_permissions(system_roles, only_unset=True)
 
         # Base catalogs that fresh databases (create_all, no init SQL) must contain.
         from app.services.maintenance import MaintenanceService

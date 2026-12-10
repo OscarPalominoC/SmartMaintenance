@@ -88,9 +88,9 @@ def test_a_failing_order_leaves_the_incident_untouched() -> None:
     with TestClient(app) as client:
         t = Tenant(client)
         incident_id, equipment_id = _incident(t)
-        # An operator cannot be assigned work orders: 400, and nothing is half-done.
+        # An external client cannot be assigned work orders: 400, and nothing is half-done.
         res = client.post(f"{API}/incidents/{incident_id}/convert", headers=t.owner,
-                          json={"technician_id": t.ids["OPERATOR"]})
+                          json={"technician_id": t.ids["EXTERNAL_CLIENT"]})
         assert res.status_code == 400, res.text
         stored = client.get(f"{API}/incidents/{incident_id}", headers=t.owner).json()
         assert stored["status"] == "OPEN"
@@ -104,7 +104,8 @@ def test_conversion_needs_a_token_and_both_permissions() -> None:
         incident_id, _ = _incident(t)
         url = f"{API}/incidents/{incident_id}/convert"
         assert client.post(url).status_code == 401
-        # OPERATOR writes incidents but only reads work orders; EXTERNAL_CLIENT only reads.
+        # OPERATOR writes incidents and executes work orders, but creating one is for
+        # dispatchers (C-33); EXTERNAL_CLIENT only reads.
         assert client.post(url, headers=t.h["OPERATOR"]).status_code == 403
         assert client.post(url, headers=t.h["EXTERNAL_CLIENT"]).status_code == 403
 

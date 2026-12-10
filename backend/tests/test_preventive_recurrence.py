@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from fastapi.testclient import TestClient
 from test_work_order_review import (  # the closure-review fixtures (C-27)
     SIGNATURE_PNG,
+    SUBMIT,
     Tenant,
     _image,
     clean_database,  # noqa: F401  (autouse: fresh schema per test)
@@ -59,7 +60,7 @@ class Preventive:
                         files=[("files", ("p.jpg", _image(), "image/jpeg"))])
             assert up.status_code == 201, up.text
         if submit:
-            assert c.post(f"{API}/work-orders/{order_id}/submit", headers=tech).status_code == 200
+            assert c.post(f"{API}/work-orders/{order_id}/submit", headers=tech, json=SUBMIT).status_code == 200
         return order_id
 
     def calendar(self) -> list[dict]:  # type: ignore[type-arg]

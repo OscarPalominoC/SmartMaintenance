@@ -67,8 +67,15 @@ class PermissionService:
         await self.session.flush()
         return existing_modules, existing_perms
 
-    async def assign_default_role_permissions(self, roles: Sequence[Role]) -> None:
-        """Assign default permission matrices to system roles."""
+    async def assign_default_role_permissions(self, roles: Sequence[Role], *, only_unset: bool = False) -> None:
+        """
+        Assign default permission matrices to system roles.
+
+        Args:
+            roles: Roles to set up; only system role codes get a matrix.
+            only_unset: Skip roles that already hold permissions, so the owner's edits
+                survive every restart (the app calls it this way on startup).
+        """
         _, perms_map = await self.ensure_system_catalog()
 
         # Map role code to list of permission codes
@@ -94,8 +101,9 @@ class PermissionService:
                 "REPORTS_READ", "INCIDENTS_WRITE", "SIGNATURES_WRITE"
             ],
             "OPERATOR": [
-                # SIGNATURES_READ: operators can view work-order evidence and signatures (25/11/2026).
-                "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ", "INCIDENTS_WRITE", "SIGNATURES_READ"
+                # Operators execute the work orders assigned to them, like field technicians:
+                # start, photos, signature and the request for review (09/12/2026).
+                "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_WRITE", "INCIDENTS_WRITE", "SIGNATURES_WRITE"
             ],
             "EXTERNAL_CLIENT": [
                 "EQUIPMENT_READ", "MAINTENANCE_READ", "WORK_ORDERS_READ",
@@ -105,6 +113,8 @@ class PermissionService:
 
         for role in roles:
             if role.code in role_perm_defs:
+                if only_unset and await self.roles.get_role_permissions(role.id):
+                    continue
                 perm_codes = role_perm_defs[role.code]
                 perm_ids = [perms_map[c].id for c in perm_codes if c in perms_map]
                 await self.roles.set_role_permissions(role.id, perm_ids)

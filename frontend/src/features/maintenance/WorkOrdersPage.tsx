@@ -51,6 +51,7 @@ import { ReviewWorkOrderModal } from './components/ReviewWorkOrderModal';
 import { ClosureSummary } from './components/ClosureSummary';
 import { canCloseByException, canDispatchOrders, canReviewOrder, canSignOrder, isAssignedTechnician } from './reviewRules';
 import { SignPanel, SignatureList } from './components/OrderSignatures';
+import { SubmitForReviewModal } from './components/SubmitForReviewModal';
 import { formatDate, enumLabel } from '../../lib/utils/formatters';
 import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
@@ -86,7 +87,7 @@ const isMaintenanceTechnician = (user: User): boolean => {
   if (!user.active || user.is_owner) return false;
   if (user.roles && user.roles.length > 0) {
     return user.roles.some((r) =>
-      ['FIELD_TECHNICIAN', 'TECH', 'WORKSHOP_MANAGER', 'SUPERVISOR'].includes(r.code) ||
+      ['FIELD_TECHNICIAN', 'OPERATOR', 'TECH', 'WORKSHOP_MANAGER', 'SUPERVISOR'].includes(r.code) ||
       r.code.toUpperCase().includes('TECH') ||
       r.name.toLowerCase().includes('técnico') ||
       r.name.toLowerCase().includes('tecnico') ||
@@ -149,6 +150,8 @@ export const WorkOrdersPage: React.FC = () => {
   const [reviews, setReviews] = useState<WorkOrderReview[]>([]);
   // C-27: the closure review opened from the Kanban.
   const [reviewTarget, setReviewTarget] = useState<WorkOrder | null>(null);
+  // "I finished": the executor signs and sends the order to review.
+  const [submitTarget, setSubmitTarget] = useState<WorkOrder | null>(null);
 
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
 
@@ -446,7 +449,7 @@ export const WorkOrdersPage: React.FC = () => {
             <Download className="w-3.5 h-3.5" />
             {t('workOrders.export')}
           </button>
-          {canWrite('WORK_ORDERS') && (
+          {canWrite('WORK_ORDERS') && isDispatcher && (
             <button
               data-testid="create-wo-btn"
               onClick={openCreateModal}
@@ -736,7 +739,7 @@ export const WorkOrdersPage: React.FC = () => {
                             )}
                             {col.status === 'IN_PROGRESS' && isAssignedTechnician(user, wo) && (
                               <button
-                                onClick={() => runTransition(() => workOrdersApi.submit(wo.id), t('review.submitted'))}
+                                onClick={() => setSubmitTarget(wo)}
                                 className="w-full py-1 text-[10px] font-semibold bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded"
                                 data-testid={`kanban-submit-${wo.id}`}
                               >
@@ -1213,6 +1216,17 @@ export const WorkOrdersPage: React.FC = () => {
           </form>
         )}
       </Modal>
+      {submitTarget && (
+        <SubmitForReviewModal
+          order={submitTarget}
+          onClose={() => setSubmitTarget(null)}
+          onDone={(updated) => {
+            replaceOrder(updated);
+            setSubmitTarget(null);
+            success(t('review.submitted'));
+          }}
+        />
+      )}
       {reviewTarget && (
         <ReviewWorkOrderModal
           order={reviewTarget}

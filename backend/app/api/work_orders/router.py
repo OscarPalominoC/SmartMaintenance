@@ -24,6 +24,7 @@ from app.schemas import (
     WorkOrderRead,
     WorkOrderRejectRequest,
     WorkOrderReviewRead,
+    WorkOrderSubmitRequest,
     WorkOrderUpdate,
 )
 from app.services.work_orders import MAX_EVIDENCES_PER_STAGE, ClosureResult, WorkOrderService
@@ -340,9 +341,11 @@ _BINARY = {"type": "string", "format": "binary"}
     response_model=WorkOrderRead,
     dependencies=[Depends(require_permission("WORK_ORDERS", "write"))],
 )
-async def submit_work_order(order_id: int, actor: CurrentUser, session: SessionDep, ip: ClientIP) -> WorkOrderRead:
-    """The assigned technician says the work is done (IN_PROGRESS -> IN_REVIEW)."""
-    return await WorkOrderService(session).submit(order_id, actor, ip)
+async def submit_work_order(
+    order_id: int, payload: WorkOrderSubmitRequest, actor: CurrentUser, session: SessionDep, ip: ClientIP
+) -> WorkOrderRead:
+    """The assigned executor signs that the work is done (IN_PROGRESS -> IN_REVIEW)."""
+    return await WorkOrderService(session).submit(order_id, payload.signature, actor, ip)
 
 
 @router.post(

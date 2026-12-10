@@ -4760,6 +4760,22 @@
         "title": "WorkOrderStatus",
         "type": "string"
       },
+      "WorkOrderSubmitRequest": {
+        "additionalProperties": false,
+        "description": "The executor's signature that the work is done, sent with the request for review.",
+        "properties": {
+          "signature": {
+            "minLength": 1,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature"
+        ],
+        "title": "WorkOrderSubmitRequest",
+        "type": "object"
+      },
       "WorkOrderUpdate": {
         "additionalProperties": false,
         "description": "Payload to update work order attributes or transition state.",
@@ -11427,7 +11443,7 @@
     },
     "/api/v1/work-orders/{order_id}/submit": {
       "post": {
-        "description": "The assigned technician says the work is done (IN_PROGRESS -> IN_REVIEW).",
+        "description": "The assigned executor signs that the work is done (IN_PROGRESS -> IN_REVIEW).",
         "operationId": "submit_work_order_api_v1_work_orders__order_id__submit_post",
         "parameters": [
           {
@@ -11440,6 +11456,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderSubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

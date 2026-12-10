@@ -122,7 +122,19 @@ export const RoleDashboard: React.FC = () => {
     );
   }
   if (kind === 'operator') {
-    return <MachineOperatorDashboard equipments={equipments} incidents={incidents} onRefresh={() => void load(true)} />;
+    // Operators report failures and also execute the orders assigned to them.
+    return (
+      <div className="space-y-8">
+        <MachineOperatorDashboard equipments={equipments} incidents={incidents} onRefresh={() => void load(true)} />
+        <TechnicianDashboard
+          workOrders={workOrders}
+          equipments={equipments}
+          currentUserId={user?.id}
+          onRefresh={() => void load(true)}
+          onNavigate={navigate}
+        />
+      </div>
+    );
   }
   return <ExecutiveAuditDashboard metrics={metrics} equipments={equipments} workOrders={workOrders} onNavigate={navigate} />;
 };

@@ -81,7 +81,6 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
   // Opens the execution modal with the photos already uploaded (C-15).
   // The order whose execution modal is open: late answers for another one are dropped.
   const openOrderId = useRef<number | null>(null);
-  const savedSignature = useRef<string | null>(null);
   const openExecution = (wo: WorkOrder) => {
     openOrderId.current = wo.id;
     setSelectedWo(wo);
@@ -145,25 +144,15 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
   };
 
   const handleCompleteOrder = async () => {
-    if (!selectedWo || !canFinish) return;
+    if (!selectedWo || !canFinish || !signatureData) return;
     setIsSubmitting(true);
     try {
-      // 1. If a signature was drawn, attach it once: a retry after a failed review
-      //    request must not store the same signature again.
-      const signatureKey = `${selectedWo.id}:${signatureData}`;
-      if (signatureData && savedSignature.current !== signatureKey) {
-        await workOrdersApi.addSignature(selectedWo.id, {
-          type: 'TECHNICIAN',
-          signature: signatureData,
-        });
-        savedSignature.current = signatureKey;
-      }
-      // 2. Closure notes, then the review request (C-27: only /submit reaches IN_REVIEW;
-      //    the closure date is set by the reviewer's approval).
+      // Closure notes, then the review request with the executor's signature in the same
+      // request (C-27: only /submit reaches IN_REVIEW; the closure date is set by the approval).
       if (notes.trim()) {
         await workOrdersApi.update(selectedWo.id, { notes: notes.trim() });
       }
-      await workOrdersApi.submit(selectedWo.id);
+      await workOrdersApi.submit(selectedWo.id, signatureData);
       success(t('review.submitted'));
       setIsSubmitting(false);
       closeExecution();
@@ -428,6 +417,15 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
               </div>
             )}
             {/* Modal Actions */}
+            {canFinish && !signatureData && (
+              <p
+                id="signature-requirement-hint"
+                className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3"
+                data-testid="signature-requirement-hint"
+              >
+                {t('review.signatureRequired')}
+              </p>
+            )}
             {!canFinish && (
               <p
                 id="evidence-requirement-hint"
@@ -445,8 +443,8 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                 variant="primary"
                 onClick={handleCompleteOrder}
                 isLoading={isSubmitting}
-                disabled={!canFinish}
-                aria-describedby={canFinish ? undefined : 'evidence-requirement-hint'}
+                disabled={!canFinish || !signatureData}
+                aria-describedby={!canFinish ? 'evidence-requirement-hint' : signatureData ? undefined : 'signature-requirement-hint'}
                 data-testid="confirm-complete-wo-btn"
               >
                 {t('review.submitAction')}

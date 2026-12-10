@@ -78,6 +78,9 @@ _EXECUTION_FIELDS = frozenset({"technician_id", "start_date", "completion_date"}
 # Roles that plan and dispatch work (C-33): everyone else with WORK_ORDERS write, the
 # field technician, only works on their own orders.
 DISPATCHER_ROLES = frozenset({"SUPERVISOR", "WORKSHOP_MANAGER", "ADMIN"})
+# Who may be assigned an order and execute it: field technicians and operators do the work;
+# supervisors and workshop managers may take one themselves (never review their own).
+EXECUTOR_ROLES = frozenset({"FIELD_TECHNICIAN", "OPERATOR", "TECH", "WORKSHOP_MANAGER", "SUPERVISOR"})
 # What a technician may change on their own order: start it, and write notes.
 _TECHNICIAN_FIELDS = frozenset({"status", "notes"})
 
@@ -157,7 +160,7 @@ class WorkOrderService:
         roles = await RoleRepository(self.session).get_user_roles(tech.id)
         role_codes = {r.code for r in roles}
         is_valid = (
-            bool(role_codes.intersection({"FIELD_TECHNICIAN", "TECH", "WORKSHOP_MANAGER", "SUPERVISOR"}))
+            bool(role_codes.intersection(EXECUTOR_ROLES))
             or any("TECH" in c for c in role_codes)
         )
         if not is_valid and roles:
@@ -188,6 +191,13 @@ class WorkOrderService:
         Validate a new work order and build it without saving, so that a caller can add it
         to a larger transaction (C-29).
         """
+        # Creating an order (also from an incident) is assigning work (C-33): field
+        # technicians and operators execute what they are given, they do not create it.
+        if not await self._is_dispatcher(actor):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only a supervisor, workshop manager, ADMIN or the owner creates work orders",
+            )
         eq = await self.equipment.get(payload.equipment_id)
         if not eq or eq.company_id != actor.company_id:
             raise HTTPException(
@@ -427,10 +437,13 @@ class WorkOrderService:
             actor, "ordenes_trabajo", order.id, action, ip=ip, details=f"{previous} -> {order.status}: {details}"
         )
 
-    async def submit(self, order_id: int, actor: User, ip: str | None = None) -> WorkOrder:
+    async def submit(self, order_id: int, signature: str, actor: User, ip: str | None = None) -> WorkOrder:
         """
-        The assigned technician says the work is done: IN_PROGRESS -> IN_REVIEW, with at
-        least one start and one end photo (C-15). The reviewers of the company are notified.
+        The assigned executor (field technician or operator) signs that the work is done:
+        IN_PROGRESS -> IN_REVIEW, with at least one start and one end photo (C-15). The
+        signature is stored as TECHNICIAN in the same transaction, so a refused request keeps
+        none, and every new request after a rejection carries a new one. The reviewers of the
+        company are notified.
         """
         order = await self.get(order_id, actor)
         if order.technician_id != actor.id:
@@ -451,6 +464,16 @@ class WorkOrderService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Upload at least one start photo and one end photo before requesting review",
             )
+        from app.services.audit import AuditService
+
+        sig = DigitalSignature(order_id=locked.id, user_id=actor.id, type=SignatureType.TECHNICIAN,
+                               signature=signature)
+        await self.signatures.add(sig)
+        await self.session.flush()  # the audit entry points to the signature's own id
+        await AuditService(self.session).record(
+            actor, "firmas_digitales", sig.id, AuditAction.INSERT,
+            details=f"TECHNICIAN signature on work order #{locked.id}: work done, review requested",
+        )
         previous = locked.status
         locked.status = WorkOrderStatus.IN_REVIEW
         await self._record_status(actor, locked, previous, ip, "closure requested")

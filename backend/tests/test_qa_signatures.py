@@ -155,7 +155,8 @@ def test_the_exceptional_closure_signature_is_exception_type() -> None:
         )
         assert res.status_code == 200, res.text
         types = [s["type"] for s in client.get(_url(order_id), headers=t.owner).json()]
-        assert types == ["EXCEPTION"]
+        # The executor's signature from the request for review, then the exceptional closure.
+        assert types == ["TECHNICIAN", "EXCEPTION"]
 
 
 def test_a_blank_closure_signature_is_422() -> None:

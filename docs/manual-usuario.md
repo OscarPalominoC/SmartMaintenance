@@ -22,8 +22,11 @@ El menú lateral solo muestra lo que tu rol puede usar. Si abres una dirección 
 
 `Abierta → Asignada → En ejecución → En revisión → Completada` (o `Cancelada`).
 
-- Solo el técnico asignado pasa la OT a **En revisión**, y solo cuando tiene fotos de inicio y de fin.
-- Solo un supervisor o jefe de taller distinto del técnico la aprueba (queda **Completada**) o la rechaza (vuelve a **En ejecución** con el motivo).
+- **Quién ejecuta:** el técnico de campo o el operario asignado (también puede asignarse a un supervisor o jefe de taller).
+- **Quién la pasa a En revisión:** solo quien está asignado, con **Indicar que terminé**. Exige fotos de inicio y de fin y su firma de que terminó el trabajo.
+- **Quién decide el cierre:** un supervisor o jefe de taller distinto de quien la ejecutó.
+  - **Aprobar:** firma y selfie; la OT queda **Completada**.
+  - **Rechazar:** escribe una observación; la OT vuelve a **En ejecución** para que se revise de nuevo. Quien la ejecutó ve la observación, corrige y vuelve a firmar al indicar que terminó.
 - Una OT completada es de solo lectura. Las OT no se borran: se cancelan.
 
 ## 2. Propietario (`OWNER`)
@@ -32,6 +35,9 @@ Tiene acceso total y además es el único que:
 
 - edita el **perfil de la empresa** (Configuración → Empresa: nombre, NIT, dirección, logo);
 - gestiona **Roles y Permisos**: crea roles propios y marca, por módulo, leer / escribir / borrar / aprobar. Los permisos son acumulativos y un rol desactivado no otorga nada.
+  - Un cambio de permisos rige en el servidor desde la siguiente acción del usuario, sin que vuelva a iniciar sesión.
+  - Sus menús y botones se actualizan en el próximo minuto, o en cuanto vuelve a la ventana de la aplicación.
+  - Los cambios se conservan aunque se reinicie el servidor.
 
 Tareas habituales:
 
@@ -53,7 +59,9 @@ Planifica, asigna y aprueba.
    - En una ocurrencia pendiente o vencida, **Crear OT**: la OT queda ligada a esa ocurrencia. Una ocurrencia **Completada** no se marca a mano: se completa sola cuando se aprueba su OT.
    - **Omitir:** descarta una ocurrencia que no se hará. Exige un motivo de 10 a 500 caracteres y queda en la auditoría. Una ocurrencia **Omitida** no cuenta como cumplida ni como vencida, no genera alertas y no admite una OT nueva.
    - **Reprogramar:** cambia la fecha de una ocurrencia pendiente o vencida que no tenga una OT abierta. Si el plan ya tiene otra ocurrencia en esa fecha, la aplicación lo rechaza. Una vencida que se reprograma a una fecha futura vuelve a **Pendiente**. El cambio queda en la auditoría.
-3. **Órdenes de Trabajo:** crear, asignar (solo a técnicos de campo, supervisores o jefes de taller; nunca al propietario ni a operarios) y reprogramar. Vista de tabla o Kanban.
+3. **Órdenes de Trabajo:** crear, asignar y reprogramar. Vista de tabla o Kanban.
+   - Se asignan a técnicos de campo, operarios, supervisores o jefes de taller; nunca al propietario.
+   - Solo el supervisor, el jefe de taller, un ADMIN o el propietario crean OT. El técnico y el operario ejecutan las que les asignan.
 4. **Incidentes:** revisar los reportes de los operarios y **Crear OT** desde un incidente. Esto crea la OT y cierra el incidente en un solo paso; no se puede repetir.
 5. **Revisar el cierre** de una OT en revisión, si no fuiste el técnico asignado:
    - el resumen muestra las fotos de inicio y fin y las actividades;
@@ -101,7 +109,17 @@ Monitorea la operación y aprueba cierres.
 
 ## 6. Técnico de campo (`FIELD_TECHNICIAN`)
 
-Ejecuta las OT asignadas.
+Ejecuta las OT asignadas. El operario ejecuta las suyas de la misma forma (sección 7).
+
+**Quién hace qué en una OT:**
+
+| Paso | Quién |
+|---|---|
+| Crear y asignar la OT | Supervisor, jefe de taller, ADMIN o propietario |
+| Ejecutarla: iniciarla, subir las fotos de inicio y fin y marcar actividades | El técnico de campo o el operario asignado |
+| Firmar que terminó e **Indicar que terminé** | El mismo técnico u operario asignado |
+| Aprobar y cerrar, con firma y selfie | Supervisor o jefe de taller, distinto de quien ejecutó |
+| Rechazar y devolver con una observación | Supervisor o jefe de taller, distinto de quien ejecutó |
 
 1. En **Órdenes de Trabajo** (o en el Panel), abre tu OT asignada y pásala a **En ejecución**. Sobre tus OT solo puedes iniciarlas y escribir notas: reasignar, cancelar o cambiar la prioridad o las fechas le corresponde al supervisor, al jefe de taller, a un ADMIN o al propietario.
 2. Marca las actividades del checklist.
@@ -110,8 +128,10 @@ Ejecuta las OT asignadas.
    - **Respaldo:** si el dispositivo no permite la cámara en vivo, la aplicación usa el selector del sistema, que puede ofrecer la galería. La foto queda marcada como de **respaldo** y el revisor verá un aviso.
    - El servidor convierte las fotos a WebP y les quita los metadatos (ubicación, modelo del teléfono). Toca una miniatura para verla en grande.
 4. **Firmas:** registra tu firma y, si corresponde, la del cliente (ver «Firmas en la OT»).
-5. **Indicar que terminé:** pasa la OT a **En revisión**. El botón exige fotos de ambas etapas.
-6. Si la OT vuelve **rechazada**, el detalle muestra el motivo. Corrige y vuelve a indicar que terminaste.
+5. **Indicar que terminé:**
+   - Firma en pantalla para dejar constancia de que terminaste el trabajo, y confirma. La OT pasa a **En revisión** y se avisa a los supervisores y jefes de taller.
+   - El botón exige fotos de ambas etapas y tu firma. Si falta algo, la OT sigue en ejecución y la firma no se guarda.
+6. Si la OT vuelve **rechazada**, el panel y el detalle muestran la observación del revisor. Corrige, y al indicar que terminaste firma de nuevo.
 7. Puedes reportar **Incidentes** y consultar equipos, calendario y reportes.
 
 ### Firmas en la OT
@@ -127,11 +147,13 @@ Las firmas se registran en el detalle de la OT, en el bloque **Firmas**.
 
 ## 7. Operario de maquinaria (`OPERATOR`)
 
-Reporta fallas de sus equipos.
+Reporta fallas de sus equipos y ejecuta los mantenimientos que le asignan.
 
 1. Menú **Incidentes** → nuevo incidente: equipo, urgencia y descripción.
-2. Consulta el estado de tus equipos, el calendario de mantenimientos y las OT (solo lectura).
-3. No tiene acceso a Reportes, Personal ni Auditoría.
+2. **OT asignadas:** su Panel muestra, debajo del reporte de fallas, las OT que le asignaron. Las ejecuta igual que el técnico de campo (sección 6, pasos 1 a 6): las inicia, sube las fotos, firma, **indica que terminó** y, si se la devuelven, corrige y vuelve a firmar.
+3. No crea ni reasigna OT, ni cambia su prioridad o fechas.
+4. Consulta el estado de los equipos y el calendario de mantenimientos.
+5. No tiene acceso a Reportes, Personal ni Auditoría.
 
 ## 8. Cliente externo o auditor (`EXTERNAL_CLIENT`)
 

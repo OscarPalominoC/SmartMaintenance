@@ -97,7 +97,7 @@ CASES = [
     ("ADMIN", "GET", "/audit", True),
     ("OWNER", "GET", "/audit", True),
     # SIGNATURES on work orders
-    ("OPERATOR", "POST", "/work-orders/{work_order}/signatures", False),
+    ("OPERATOR", "POST", "/work-orders/{work_order}/signatures", True),  # executes its own orders
     ("EXTERNAL_CLIENT", "POST", "/work-orders/{work_order}/signatures", False),
     ("FIELD_TECHNICIAN", "POST", "/work-orders/{work_order}/signatures", True),
     ("OPERATOR", "GET", "/work-orders/{work_order}/signatures", True),  # SIGNATURES_READ
@@ -109,7 +109,7 @@ CASES = [
     ("EXTERNAL_CLIENT", "POST", "/reports/preview", True),
     # Evidence belongs to SIGNATURES ("Firmas y Evidencias")
     ("OPERATOR", "GET", "/work-orders/{work_order}/evidences", True),  # SIGNATURES_READ
-    ("OPERATOR", "POST", "/work-orders/{work_order}/evidences", False),
+    ("OPERATOR", "POST", "/work-orders/{work_order}/evidences", True),  # SIGNATURES_WRITE
     ("FIELD_TECHNICIAN", "POST", "/work-orders/{work_order}/evidences", True),
     # Maintenance types belong to the company since C-19: MAINTENANCE:write.
     ("ADMIN", "POST", "/maintenance/types", True),

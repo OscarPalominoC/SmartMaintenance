@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.database.base import Base
 from app.database.session import engine
 from app.main import app
+from tests.test_work_order_review import SUBMIT
 
 PASSWORD = "Password123*"
 
@@ -168,10 +169,10 @@ def test_review_requires_start_and_end_photos() -> None:
     with TestClient(app) as client:
         _, tech, order_id = _order_in_progress(client)
         _upload(client, tech, order_id, "BEFORE", _files(_jpeg(320, 240)))
-        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech)
+        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech, json=SUBMIT)
         assert res.status_code == 409, res.text
         _upload(client, tech, order_id, "AFTER", _files(_jpeg(320, 240)))
-        ok = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech)
+        ok = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech, json=SUBMIT)
         assert ok.status_code == 200, ok.text
 
 
@@ -247,7 +248,7 @@ def test_evidences_are_deleted_only_while_the_order_is_in_progress() -> None:
         owner, tech, order_id = _order_in_progress(client)
         before = _upload(client, tech, order_id, "BEFORE", _files(_jpeg(320, 240))).json()[0]
         _upload(client, tech, order_id, "AFTER", _files(_jpeg(320, 240)))
-        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech).status_code == 200
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech, json=SUBMIT).status_code == 200
         res = client.delete(f"/api/v1/work-orders/{order_id}/evidences/{before['id']}", headers=owner)
         assert res.status_code == 409, res.text
         assert client.get(f"/api/v1{before['url']}", headers=owner).status_code == 200
@@ -258,9 +259,9 @@ def test_only_the_assigned_technician_requests_review() -> None:
         owner, tech, order_id = _order_in_progress(client)
         _upload(client, tech, order_id, "BEFORE", _files(_jpeg(320, 240)))
         _upload(client, tech, order_id, "AFTER", _files(_jpeg(320, 240)))
-        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=owner)
+        res = client.post(f"/api/v1/work-orders/{order_id}/submit", headers=owner, json=SUBMIT)
         assert res.status_code == 403, res.text
-        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech).status_code == 200
+        assert client.post(f"/api/v1/work-orders/{order_id}/submit", headers=tech, json=SUBMIT).status_code == 200
 
 
 def test_the_photo_needs_signatures_read() -> None:

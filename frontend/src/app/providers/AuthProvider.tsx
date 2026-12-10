@@ -32,6 +32,9 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** How often an open session reloads its roles and permissions. */
+const PERMISSION_REFRESH_MS = 60_000;
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
@@ -125,6 +128,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     fetchUserAndCompany();
+  }, []);
+
+  // Roles and permissions edited by the owner reach an open session without a new login:
+  // the user is reloaded when the window gets the focus back and every minute while visible.
+  // The server checks every request on its own; this only keeps menus and buttons in step.
+  useEffect(() => {
+    const reload = () => {
+      if (userRef.current && document.visibilityState !== 'hidden') void fetchUserAndCompany();
+    };
+    window.addEventListener('focus', reload);
+    document.addEventListener('visibilitychange', reload);
+    const timer = window.setInterval(reload, PERMISSION_REFRESH_MS);
+    return () => {
+      window.removeEventListener('focus', reload);
+      document.removeEventListener('visibilitychange', reload);
+      window.clearInterval(timer);
+    };
   }, []);
 
   // apiClient could not renew the token: end the session (C-04).

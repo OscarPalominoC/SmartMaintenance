@@ -1787,8 +1787,12 @@ El contrato está versionado en `backend/openapi-baseline.json`. `python scripts
 Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CANCELLED` desde cualquier estado salvo `COMPLETED`. `PATCH /work-orders/{id}` solo hace `OPEN ↔ ASSIGNED`, `→ IN_PROGRESS`, `IN_PROGRESS → ASSIGNED` y `→ CANCELLED`; pedir `IN_REVIEW` o `COMPLETED` por `PATCH` responde 409 indicando el endpoint correcto. Una OT `COMPLETED` es de solo lectura (409 al editarla, al tocar sus actividades, firmas o evidencias). Las OT no se eliminan: se cancelan.
 
 #### `POST /api/v1/work-orders/{order_id}/submit`
-- **Quién:** el técnico asignado (`WORK_ORDERS:write`); cualquier otro → 403.
-- **Regla:** `IN_PROGRESS → IN_REVIEW` con al menos una foto de inicio y una de fin; en otro estado o sin fotos → 409. Notifica a los `SUPERVISOR` y `WORKSHOP_MANAGER` activos de la empresa.
+- **Quién:** quien está asignado, técnico de campo u operario (`WORK_ORDERS:write`); cualquier otro → 403.
+- **Entrada (JSON):** `{"signature": "data:image/png;base64,..."}`: la firma de quien ejecutó, de que terminó el trabajo. Debe ser un PNG real y no vacío; falta o no es válida → 422 sin cambiar nada.
+- **Regla:** `IN_PROGRESS → IN_REVIEW` con al menos una foto de inicio y una de fin; en otro estado o sin fotos → 409.
+  - En la misma transacción guarda la firma como `TECHNICIAN` y la audita. Si la petición se rechaza, no queda firma.
+  - Tras un rechazo, cada nuevo envío lleva una firma nueva.
+  - Notifica a los `SUPERVISOR` y `WORKSHOP_MANAGER` activos de la empresa.
 - **Salida:** `200 OK` con la OT.
 
 #### `POST /api/v1/work-orders/{order_id}/approve`
@@ -1801,7 +1805,7 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 #### `POST /api/v1/work-orders/{order_id}/reject`
 - **Quién:** como en `approve`.
 - **Entrada (JSON):** `{"reason": "..."}` de 10 a 500 caracteres (422 si no).
-- **Regla:** `IN_REVIEW → IN_PROGRESS`; guarda el motivo en el historial, audita y notifica al técnico con el motivo.
+- **Regla:** `IN_REVIEW → IN_PROGRESS`; guarda el motivo en el historial, audita y notifica al técnico con el motivo. Quien ejecuta lo ve en `GET /work-orders/{id}/reviews` y vuelve a firmar al enviar de nuevo.
 
 #### `POST /api/v1/work-orders/{order_id}/approve-exception`
 - **Quién:** el propietario o un rol `ADMIN` activo; otro → 403.
