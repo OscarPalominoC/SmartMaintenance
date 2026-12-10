@@ -50,7 +50,7 @@ El contrato está versionado en `backend/openapi-baseline.json`. `python scripts
 | **Criticality** | `LOW`, `MEDIUM`, `HIGH` |
 | **Priority** | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
 | **WorkOrderStatus** | `OPEN`, `ASSIGNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED` |
-| **CalendarStatus** | `PENDING`, `OVERDUE`, `COMPLETED` |
+| **CalendarStatus** | `PENDING`, `OVERDUE`, `COMPLETED`, `SKIPPED` |
 | **IncidentStatus** | `OPEN`, `IN_PROGRESS`, `CLOSED` |
 | **Urgency** | `LOW`, `MEDIUM`, `HIGH` |
 | **SignatureType** | `TECHNICIAN`, `SUPERVISOR`, `CLIENT` |
@@ -1437,18 +1437,21 @@ El contrato está versionado en `backend/openapi-baseline.json`. `python scripts
 ---
 
 ### `PATCH /api/v1/maintenance/calendar/{calendar_id}`
-- **Descripción:** Actualiza el estado de una ocurrencia en el calendario (`PENDING`, `OVERDUE`, `COMPLETED`).
+- **Descripción:** Omite o reprograma una ocurrencia del calendario (C-44, C-45). `COMPLETED` ya no se asigna a mano: la ocurrencia se completa al aprobar su OT.
 - **Método HTTP:** `PATCH`
 - **Autenticación:** Requerida (`Bearer Token`).
 - **Parámetros de Entrada:**
   - **Path:** `calendar_id` (*integer*, requerido): ID del evento de calendario.
   - **Body (JSON):**
-    - `status` (*CalendarStatus*, requerido): `PENDING`, `OVERDUE`, `COMPLETED`.
+    - `status` (*opcional*): `PENDING`, `OVERDUE` o `SKIPPED`. `COMPLETED` → 422.
+    - `scheduled_date` (*date*, opcional): nueva fecha. Solo ocurrencias `PENDING`/`OVERDUE` sin OT abierta; si el plan ya tiene una ocurrencia en esa fecha → 409. Una `OVERDUE` reprogramada a futuro vuelve a `PENDING`. Se audita.
+    - `reason` (*string*, 10 a 500 caracteres): obligatorio con `status: SKIPPED` (422 si falta). La ocurrencia `SKIPPED` no cuenta como cumplida ni vencida en el KPI de cumplimiento preventivo, no genera alertas y no admite crear una OT (409). Se audita.
 
 **Ejemplo de Solicitud:**
 ```json
 {
-  "status": "COMPLETED"
+  "status": "SKIPPED",
+  "reason": "El equipo estuvo fuera de servicio todo el mes"
 }
 ```
 
@@ -1576,7 +1579,7 @@ El contrato está versionado en `backend/openapi-baseline.json`. `python scripts
 ---
 
 ### `PATCH /api/v1/work-orders/{order_id}`
-- **Descripción:** Actualiza datos, reasigna técnico o cambia el estado de ciclo de vida de la orden (`OPEN`, `ASSIGNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`).
+- **Descripción:** Actualiza datos, reasigna técnico o cambia el estado de ciclo de vida de la orden (`OPEN`, `ASSIGNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`). Alcance del técnico (C-33): el técnico asignado solo puede iniciar su OT (`ASSIGNED → IN_PROGRESS`) y escribir notas; reasignar, cancelar o cambiar prioridad o fechas es de `SUPERVISOR`, `WORKSHOP_MANAGER`, `ADMIN` o el propietario (403 si no).
 - **Método HTTP:** `PATCH`
 - **Autenticación:** Requerida (`Bearer Token`).
 - **Parámetros de Entrada:**
@@ -1723,7 +1726,9 @@ El contrato está versionado en `backend/openapi-baseline.json`. `python scripts
   - **Form:**
     - `stage` (`BEFORE` | `AFTER`, requerido).
     - `files` (archivo, repetible, requerido): las fotos tal como se tomaron.
-- **Salida:** `201 Created` - Las evidencias creadas, en orden.
+    - `source` (`LIVE` | `FALLBACK`, opcional, C-36/C-40): `LIVE` si la app usó la cámara trasera en vivo; `FALLBACK` si usó el selector del sistema.
+- **Auditoría:** subir y borrar evidencias se registra (C-35).
+- **Salida:** `201 Created` - Las evidencias creadas, en orden. `EvidenceRead` incluye `source` y `exif_age_minutes` (minutos entre la fecha EXIF y la subida; `null` si no hay EXIF); el revisor ve un aviso si alguna foto es `FALLBACK` o tiene más de 24 h.
 
 ```json
 [
@@ -1738,6 +1743,8 @@ El contrato está versionado en `backend/openapi-baseline.json`. `python scripts
     "width": 1600,
     "height": 1200,
     "uploaded_at": "2026-12-08T11:00:00Z",
+    "source": "LIVE",
+    "exif_age_minutes": 2,
     "url": "/evidences/1/file"
   }
 ]
@@ -1799,7 +1806,7 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 #### `POST /api/v1/work-orders/{order_id}/approve-exception`
 - **Quién:** el propietario o un rol `ADMIN` activo; otro → 403.
 - **Entrada (`multipart/form-data`):** `signature` (PNG) y `justification` (20 a 1000 caracteres). Sin selfie: para cuando no hay cámara.
-- **Regla:** como `approve`, pero marca `exceptional_close = true` y registra la auditoría `EXCEPTIONAL_CLOSE` con la justificación. También programa la siguiente ocurrencia preventiva y responde con `next_maintenance`.
+- **Regla:** como `approve`, pero la firma se guarda con tipo `EXCEPTION` (C-32; antes `SUPERVISOR`), marca `exceptional_close = true` y registra la auditoría `EXCEPTIONAL_CLOSE` con la justificación. También programa la siguiente ocurrencia preventiva y responde con `next_maintenance`.
 
 #### `GET /api/v1/work-orders/{order_id}/reviews`
 - **Salida:** historial de decisiones (`decision` `APPROVED`/`REJECTED`, `reason`, `reviewer_id`, `created_at`), del más antiguo al más reciente.
@@ -1811,20 +1818,23 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 ---
 
 ### `POST /api/v1/work-orders/{order_id}/signatures`
-- **Descripción:** Registra una firma de conformidad: `TECHNICIAN` (solo el técnico asignado; otro → 403) o `CLIENT`. La firma `SUPERVISOR` solo nace de `approve` (enviarla aquí → 422). OT completada → 409.
+- **Descripción:** Registra una firma de conformidad (C-30, C-31): `TECHNICIAN` o `CLIENT`. Solo el técnico asignado (otro → 403) y solo con la OT `IN_PROGRESS` (otro estado → 409). La firma del cliente se toma en el dispositivo del técnico: una sola por OT (la segunda → 409) y no es obligatoria para cerrar. La firma `SUPERVISOR` solo nace de `approve`, y `EXCEPTION` de `approve-exception` (enviarlas aquí → 422). Toda firma debe ser un PNG real y no vacío (422 si no). Se audita, sin la imagen.
 - **Método HTTP:** `POST`
 - **Autenticación:** Requerida (`Bearer Token`).
 - **Parámetros de Entrada:**
   - **Path:** `order_id` (*integer*, requerido): ID de la orden.
   - **Body (JSON):**
     - `type` (requerido): `TECHNICIAN` o `CLIENT`.
-    - `signature` (*string*, min: 1, requerido): Representación en Base64 o identificador criptográfico de la firma.
+    - `signature` (*string*, min: 1, requerido): PNG en Base64 (`data:image/png;base64,...`).
+    - `signer_name`, `signer_document` (*string*): nombre y documento de quien firma; requeridos con `CLIENT`.
 
 **Ejemplo de Solicitud:**
 ```json
 {
-  "type": "TECHNICIAN",
-  "signature": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA..."
+  "type": "CLIENT",
+  "signature": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...",
+  "signer_name": "María Pérez",
+  "signer_document": "1020304050"
 }
 ```
 
@@ -1835,8 +1845,10 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
   "id": 1,
   "order_id": 10,
   "user_id": 2,
-  "type": "TECHNICIAN",
+  "type": "CLIENT",
   "signature": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...",
+  "signer_name": "María Pérez",
+  "signer_document": "1020304050",
   "signed_at": "2026-08-17T11:30:00"
 }
 ```
@@ -1849,7 +1861,7 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 - **Autenticación:** Requerida (`Bearer Token`).
 - **Parámetros de Entrada:**
   - **Path:** `order_id` (*integer*, requerido): ID de la orden.
-- **Salida:** `200 OK` - Lista de firmas digitales.
+- **Salida:** `200 OK` - Lista de firmas digitales. `SignatureRead` incluye `signer_name` y `signer_document`; `user_id` es quien la registró (la interfaz muestra «Firmado por X (doc) — registrado por Y»).
 
 ```json
 [
@@ -2011,7 +2023,7 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 ## 12. Reportes y Dashboard Ejecutivo (`/api/v1/reports`)
 
 ### `POST /api/v1/reports`
-- **Descripción:** Genera un reporte analítico en formato PDF o Excel sobre las operaciones de mantenimiento.
+- **Descripción:** Genera un reporte analítico en formato PDF o Excel sobre las operaciones de mantenimiento. Generar un reporte se registra en la auditoría (C-35). El paquete de auditoría (`AUDIT_PACKAGE`) solo lo genera el propietario o un `ADMIN` activo; cualquier otro → 403 (C-34; antes generaba un archivo vacío).
 - **Método HTTP:** `POST`
 - **Autenticación:** Requerida (`Bearer Token`).
 - **Parámetros de Entrada:**
@@ -2158,7 +2170,7 @@ Estados: `OPEN → ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED`, y `CAN
 - **Descripción:** Busca en equipos (código, nombre, ubicación, marca), órdenes de trabajo (descripción, notas), incidencias (descripción) y personas (nombre, apellido, correo) de la empresa del usuario (C-16). Solo consulta los módulos que el usuario puede leer (`EQUIPMENT`, `WORK_ORDERS`, `INCIDENTS`, `USERS`); el propietario los ve todos.
 - **Autenticación:** Requerida (`Bearer Token`); sin token, `401`.
 - **Query:** `q` (*string*, 1–100 caracteres, requerido). Se recorta; vacío o solo espacios → `422`. La coincidencia es por subcadena sin distinguir mayúsculas; `%` y `_` se buscan literalmente. `12` o `#12` también encuentran la OT y la incidencia número 12.
-- **Salida:** `200 OK` con `equipments`, `work_orders`, `incidents` y `users`, hasta 10 por grupo, cada uno con `id`, `title`, `subtitle`, `type` y `url`:
+- **Salida:** `200 OK` con `equipments`, `work_orders`, `incidents` y `users`, hasta 10 por grupo, cada uno con `id`, `title`, `type`, `url` y los campos bilingües de C-46 `status`, `priority`, `urgency` y `location` (según el tipo; la interfaz los traduce al idioma activo). `subtitle` queda obsoleto (deprecated) y se conserva por compatibilidad:
   - equipo → `/equipment/{id}/history`
   - OT → `/work-orders?id={id}` (la pantalla abre esa OT)
   - incidencia → `/incidents?id={id}`

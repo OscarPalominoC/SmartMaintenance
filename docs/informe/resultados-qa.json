@@ -1,0 +1,2417 @@
+{
+  "checks": [
+    {
+      "id": "T001",
+      "flow": "Acceso",
+      "actor": "público",
+      "action": "GET /auth/demo-accounts lista 6 cuentas",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T002",
+      "flow": "Acceso",
+      "actor": "sin token",
+      "action": "GET /work-orders sin token",
+      "expected": [
+        401
+      ],
+      "got": 401,
+      "ok": true,
+      "note": "",
+      "detail": "Not authenticated"
+    },
+    {
+      "id": "T003",
+      "flow": "Acceso",
+      "actor": "OPERATOR",
+      "action": "login con contraseña errónea",
+      "expected": [
+        401
+      ],
+      "got": 401,
+      "ok": true,
+      "note": "",
+      "detail": "Invalid email or password"
+    },
+    {
+      "id": "T004",
+      "flow": "Usuarios",
+      "actor": "OWNER",
+      "action": "crear un segundo técnico",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T005",
+      "flow": "Usuarios",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "crear usuarios (solo USERS_READ)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires USERS.write"
+    },
+    {
+      "id": "T006",
+      "flow": "Evidencias",
+      "actor": "-",
+      "action": "OT #1 en IN_PROGRESS asignada al técnico",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "status=IN_PROGRESS technician_id=4",
+      "detail": ""
+    },
+    {
+      "id": "T007",
+      "flow": "Evidencias",
+      "actor": "OPERATOR",
+      "action": "subir foto de inicio (BEFORE)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "sin SIGNATURES:write",
+      "detail": "Permission denied: Requires SIGNATURES.write"
+    },
+    {
+      "id": "T008",
+      "flow": "Evidencias",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "subir foto de inicio (BEFORE)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "sin SIGNATURES:write",
+      "detail": "Permission denied: Requires SIGNATURES.write"
+    },
+    {
+      "id": "T009",
+      "flow": "Evidencias",
+      "actor": "SUPERVISOR",
+      "action": "subir foto de inicio (BEFORE)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "tiene el permiso, pero no es el técnico asignado",
+      "detail": "Only the assigned technician can upload evidences"
+    },
+    {
+      "id": "T010",
+      "flow": "Evidencias",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "subir foto de inicio (BEFORE)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "tiene el permiso, pero no es el técnico asignado",
+      "detail": "Only the assigned technician can upload evidences"
+    },
+    {
+      "id": "T011",
+      "flow": "Evidencias",
+      "actor": "OWNER",
+      "action": "subir foto de inicio (BEFORE)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "tiene el permiso, pero no es el técnico asignado",
+      "detail": "Only the assigned technician can upload evidences"
+    },
+    {
+      "id": "T012",
+      "flow": "Evidencias",
+      "actor": "TECH2",
+      "action": "subir foto de inicio (BEFORE)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "técnico, pero de otra OT",
+      "detail": "Only the assigned technician can upload evidences"
+    },
+    {
+      "id": "T013",
+      "flow": "Evidencias",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir 2 fotos de inicio (JPEG con EXIF/GPS)",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T014",
+      "flow": "Evidencias",
+      "actor": "OPERATOR",
+      "action": "ver el archivo de la evidencia (SIGNATURES:read)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T015",
+      "flow": "Evidencias",
+      "actor": "servidor",
+      "action": "la foto se guarda como WebP sin EXIF",
+      "expected": [
+        1
+      ],
+      "got": 1,
+      "ok": true,
+      "note": "formato=WEBP, 1600x1200, exif=0 etiquetas",
+      "detail": ""
+    },
+    {
+      "id": "T016",
+      "flow": "Evidencias",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "ver el archivo de la evidencia",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T017",
+      "flow": "Evidencias",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir un archivo que no es imagen",
+      "expected": [
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "Photo 1: Only JPEG, PNG or WebP photos are accepted"
+    },
+    {
+      "id": "T018",
+      "flow": "Evidencias",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir 11 fotos de fin en un envío",
+      "expected": [
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "At most 10 photos per stage"
+    },
+    {
+      "id": "T019",
+      "flow": "Evidencias",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir con etapa inválida",
+      "expected": [
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "stage must be BEFORE or AFTER"
+    },
+    {
+      "id": "T020",
+      "flow": "Evidencias",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "solicitar cierre sin fotos de fin",
+      "expected": [
+        409,
+        422
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "Upload at least one start photo and one end photo before requesting review"
+    },
+    {
+      "id": "T021",
+      "flow": "Evidencias",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir 1 foto de fin (AFTER)",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T022",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "solicitar cierre (no es el técnico)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Only the assigned technician can request review"
+    },
+    {
+      "id": "T023",
+      "flow": "Revisión OT",
+      "actor": "TECH2",
+      "action": "solicitar cierre de OT ajena",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Only the assigned technician can request review"
+    },
+    {
+      "id": "T024",
+      "flow": "Revisión OT",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "PATCH status=COMPLETED (atajo prohibido)",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "Only a reviewer closes a work order, with POST /work-orders/1/approve"
+    },
+    {
+      "id": "T025",
+      "flow": "Revisión OT",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "solicitar cierre con fotos de inicio y fin",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T026",
+      "flow": "Revisión OT",
+      "actor": "-",
+      "action": "estado tras solicitar cierre = IN_REVIEW",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "status=IN_REVIEW",
+      "detail": ""
+    },
+    {
+      "id": "T027",
+      "flow": "Revisión OT",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir fotos con la OT en revisión",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "Evidences can only be uploaded while the work order is in progress"
+    },
+    {
+      "id": "T028",
+      "flow": "Revisión OT",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "aprobar su propia OT",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires SIGNATURES.approve"
+    },
+    {
+      "id": "T029",
+      "flow": "Revisión OT",
+      "actor": "OWNER",
+      "action": "aprobar con firma y selfie (no es SUPERVISOR/JEFE)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Only a supervisor or workshop manager other than the technician reviews this work order"
+    },
+    {
+      "id": "T030",
+      "flow": "Revisión OT",
+      "actor": "OPERATOR",
+      "action": "aprobar",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires SIGNATURES.approve"
+    },
+    {
+      "id": "T031",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "rechazar con motivo de < 10 caracteres",
+      "expected": [
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "[{'loc': ['body', 'reason'], 'msg': 'String should have at least 10 characters', 'type': 'string_too_short'}]"
+    },
+    {
+      "id": "T032",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "rechazar con motivo",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T033",
+      "flow": "Revisión OT",
+      "actor": "-",
+      "action": "tras rechazo la OT vuelve a IN_PROGRESS",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "status=IN_PROGRESS",
+      "detail": ""
+    },
+    {
+      "id": "T034",
+      "flow": "Revisión OT",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir otra foto de fin tras el rechazo",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T035",
+      "flow": "Revisión OT",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "volver a solicitar cierre",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T036",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "aprobar sin aceptar el aviso de selfie (consent)",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "Accept the selfie processing notice (consent=true) to approve with a selfie"
+    },
+    {
+      "id": "T037",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "aprobar sin selfie",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "selfie is required"
+    },
+    {
+      "id": "T038",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "aprobar sin firma",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "signature is required"
+    },
+    {
+      "id": "T039",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "aprobar con una 'firma' que no es PNG",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "The signature must be a PNG image"
+    },
+    {
+      "id": "T040",
+      "flow": "Revisión OT",
+      "actor": "SUPERVISOR",
+      "action": "aprobar con firma en pantalla + selfie + consentimiento",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T041",
+      "flow": "Revisión OT",
+      "actor": "-",
+      "action": "OT COMPLETED, closed_by = supervisor",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "status=COMPLETED closed_by=3 (supervisor id=3)",
+      "detail": ""
+    },
+    {
+      "id": "T042",
+      "flow": "Revisión OT",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "aprobar otra vez (ya cerrada)",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "The work order is not awaiting review"
+    },
+    {
+      "id": "T043",
+      "flow": "Firmas",
+      "actor": "OPERATOR",
+      "action": "listar firmas de la OT cerrada",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T044",
+      "flow": "Firmas",
+      "actor": "SUPERVISOR",
+      "action": "ver la selfie del aprobador",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T045",
+      "flow": "Firmas",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "ver la selfie del aprobador",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T046",
+      "flow": "Firmas",
+      "actor": "OWNER",
+      "action": "ver la selfie del aprobador",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T047",
+      "flow": "Firmas",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "ver la selfie del aprobador",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Not allowed to view selfies"
+    },
+    {
+      "id": "T048",
+      "flow": "Firmas",
+      "actor": "OPERATOR",
+      "action": "ver la selfie del aprobador",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Not allowed to view selfies"
+    },
+    {
+      "id": "T049",
+      "flow": "Firmas",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "ver la selfie del aprobador",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Not allowed to view selfies"
+    },
+    {
+      "id": "T050",
+      "flow": "Firmas",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "ver historial de revisiones",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T051",
+      "flow": "OT cerrada",
+      "actor": "OWNER",
+      "action": "PATCH a una OT COMPLETED",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "A completed work order is read-only"
+    },
+    {
+      "id": "T052",
+      "flow": "OT cerrada",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "firmar una OT COMPLETED",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "A completed work order is read-only"
+    },
+    {
+      "id": "T053",
+      "flow": "OT cerrada",
+      "actor": "OWNER",
+      "action": "borrar una evidencia de una OT COMPLETED",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "la evidencia es parte del registro de cierre",
+      "detail": "Evidences can only be deleted while the work order is in progress"
+    },
+    {
+      "id": "T054",
+      "flow": "Firmas",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir fotos con la OT aún ASSIGNED",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "Evidences can only be uploaded while the work order is in progress"
+    },
+    {
+      "id": "T055",
+      "flow": "Ciclo OT",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "iniciar la OT #2 (ASSIGNED -> IN_PROGRESS)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T056",
+      "flow": "Ciclo OT",
+      "actor": "-",
+      "action": "start_date se fija al iniciar",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "start_date=2026-12-09T22:12:03.947465",
+      "detail": ""
+    },
+    {
+      "id": "T057",
+      "flow": "Firmas",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "firma de técnico en su OT",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T058",
+      "flow": "Firmas",
+      "actor": "SUPERVISOR",
+      "action": "firma de TÉCNICO en nombre de otro",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "A technician signature belongs to the assigned technician"
+    },
+    {
+      "id": "T059",
+      "flow": "Firmas",
+      "actor": "TECH2",
+      "action": "firma de técnico en OT ajena",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "A technician signature belongs to the assigned technician"
+    },
+    {
+      "id": "T060",
+      "flow": "Firmas",
+      "actor": "SUPERVISOR",
+      "action": "firma tipo SUPERVISOR por el endpoint genérico",
+      "expected": [
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "[{'loc': ['body', 'type'], 'msg': \"Input should be <SignatureType.TECHNICIAN: 'TECHNICIAN'> or <SignatureType.CLIENT: 'CLIENT'>\", 'type': 'literal_error'}]"
+    },
+    {
+      "id": "T061",
+      "flow": "Firmas",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "firma de CLIENTE (recibido a satisfacción)",
+      "expected": [
+        201
+      ],
+      "got": 403,
+      "ok": false,
+      "note": "el cliente externo es quien debería firmar la conformidad",
+      "detail": "Permission denied: Requires SIGNATURES.write"
+    },
+    {
+      "id": "T062",
+      "flow": "Firmas",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "el técnico registra una firma tipo CLIENTE",
+      "expected": [
+        403
+      ],
+      "got": 201,
+      "ok": false,
+      "note": "la firma de cliente no debería poder registrarla el técnico a su nombre",
+      "detail": ""
+    },
+    {
+      "id": "T063",
+      "flow": "Firmas",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "firma con contenido arbitrario (no es imagen)",
+      "expected": [
+        422
+      ],
+      "got": 201,
+      "ok": false,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T064",
+      "flow": "Firmas",
+      "actor": "OPERATOR",
+      "action": "listar firmas",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T065",
+      "flow": "Cierre excepción",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "solicitar cierre",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T066",
+      "flow": "Cierre excepción",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "cierre por excepción (solo OWNER/ADMIN)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Only the owner or an administrator closes a work order without a selfie"
+    },
+    {
+      "id": "T067",
+      "flow": "Cierre excepción",
+      "actor": "OWNER",
+      "action": "cierre por excepción con justificación corta",
+      "expected": [
+        422
+      ],
+      "got": 422,
+      "ok": true,
+      "note": "",
+      "detail": "justification must have between 20 and 1000 characters"
+    },
+    {
+      "id": "T068",
+      "flow": "Cierre excepción",
+      "actor": "OWNER",
+      "action": "cierre por excepción con firma y justificación",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T069",
+      "flow": "Cierre excepción",
+      "actor": "-",
+      "action": "OT COMPLETED con exceptional_close=true",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "status=COMPLETED exceptional_close=True",
+      "detail": ""
+    },
+    {
+      "id": "T070",
+      "flow": "Asignación",
+      "actor": "SUPERVISOR",
+      "action": "asignar la OT a OWNER",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 400,
+      "ok": true,
+      "note": "",
+      "detail": "El propietario/owner no puede ser asignado como técnico de mantenimiento"
+    },
+    {
+      "id": "T071",
+      "flow": "Asignación",
+      "actor": "SUPERVISOR",
+      "action": "asignar la OT a OPERATOR",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 400,
+      "ok": true,
+      "note": "",
+      "detail": "The selected user does not have a maintenance technician role"
+    },
+    {
+      "id": "T072",
+      "flow": "Asignación",
+      "actor": "SUPERVISOR",
+      "action": "asignar la OT a EXTERNAL_CLIENT",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 400,
+      "ok": true,
+      "note": "",
+      "detail": "The selected user does not have a maintenance technician role"
+    },
+    {
+      "id": "T073",
+      "flow": "Asignación",
+      "actor": "SUPERVISOR",
+      "action": "asignar la OT al técnico",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T074",
+      "flow": "Asignación",
+      "actor": "-",
+      "action": "OPEN pasa a ASSIGNED al asignar",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "status=ASSIGNED",
+      "detail": ""
+    },
+    {
+      "id": "T075",
+      "flow": "Asignación",
+      "actor": "OPERATOR",
+      "action": "editar la OT",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires WORK_ORDERS.write"
+    },
+    {
+      "id": "T076",
+      "flow": "Asignación",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "editar la OT",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires WORK_ORDERS.write"
+    },
+    {
+      "id": "T077",
+      "flow": "Asignación",
+      "actor": "TECH2",
+      "action": "reasignarse una OT de otro técnico",
+      "expected": [
+        403
+      ],
+      "got": 200,
+      "ok": false,
+      "note": "un técnico no debería tomar ni reasignar OT ajenas",
+      "detail": ""
+    },
+    {
+      "id": "T078",
+      "flow": "Asignación",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "cancelar la OT",
+      "expected": [
+        403
+      ],
+      "got": 200,
+      "ok": false,
+      "note": "cancelar debería ser decisión del supervisor/jefe",
+      "detail": ""
+    },
+    {
+      "id": "T079",
+      "flow": "Asignación",
+      "actor": "OPERATOR",
+      "action": "crear una OT",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires WORK_ORDERS.write"
+    },
+    {
+      "id": "T080",
+      "flow": "Asignación",
+      "actor": "OWNER",
+      "action": "OT de solo-lectura: DELETE no existe",
+      "expected": [
+        404,
+        405
+      ],
+      "got": 405,
+      "ok": true,
+      "note": "",
+      "detail": "Method Not Allowed"
+    },
+    {
+      "id": "T081",
+      "flow": "Preventivo",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "ver calendario",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T082",
+      "flow": "Preventivo",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "crear OT para la ocurrencia vencida",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T083",
+      "flow": "Preventivo",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "aprobar la OT preventiva",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T084",
+      "flow": "Preventivo",
+      "actor": "servidor",
+      "action": "la ocurrencia queda COMPLETED y se programa la siguiente (cierre + frecuencia)",
+      "expected": [
+        1
+      ],
+      "got": 1,
+      "ok": true,
+      "note": "ocurrencia=COMPLETED; siguiente 2027-01-08: sí",
+      "detail": ""
+    },
+    {
+      "id": "T085",
+      "flow": "Incidentes",
+      "actor": "OPERATOR",
+      "action": "reportar incidente",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T086",
+      "flow": "Incidentes",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "reportar incidente",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T087",
+      "flow": "Incidentes",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "reportar incidente",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires INCIDENTS.write"
+    },
+    {
+      "id": "T088",
+      "flow": "Incidentes",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "listar incidentes",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T089",
+      "flow": "Incidentes",
+      "actor": "OPERATOR",
+      "action": "convertir incidente en OT",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires WORK_ORDERS.write"
+    },
+    {
+      "id": "T090",
+      "flow": "Incidentes",
+      "actor": "SUPERVISOR",
+      "action": "convertir con un operario como técnico",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 400,
+      "ok": true,
+      "note": "",
+      "detail": "The selected user does not have a maintenance technician role"
+    },
+    {
+      "id": "T091",
+      "flow": "Incidentes",
+      "actor": "SUPERVISOR",
+      "action": "convertir incidente en OT asignada al técnico",
+      "expected": [
+        200,
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T092",
+      "flow": "Incidentes",
+      "actor": "SUPERVISOR",
+      "action": "convertir el mismo incidente otra vez",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "The incident was already converted into work order #5"
+    },
+    {
+      "id": "T093",
+      "flow": "Incidentes",
+      "actor": "-",
+      "action": "incidente CLOSED y enlazado a la OT",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "status=CLOSED work_order_id=5",
+      "detail": ""
+    },
+    {
+      "id": "T094",
+      "flow": "Reportes",
+      "actor": "OWNER",
+      "action": "dashboard de KPIs",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T095",
+      "flow": "Reportes",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "dashboard de KPIs",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T096",
+      "flow": "Reportes",
+      "actor": "SUPERVISOR",
+      "action": "dashboard de KPIs",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T097",
+      "flow": "Reportes",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "dashboard de KPIs",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T098",
+      "flow": "Reportes",
+      "actor": "OPERATOR",
+      "action": "dashboard de KPIs",
+      "expected": [
+        200,
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires REPORTS.read"
+    },
+    {
+      "id": "T099",
+      "flow": "Reportes",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "dashboard de KPIs",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T100",
+      "flow": "Reportes",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "generar PDF de mantenimiento",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T101",
+      "flow": "Reportes",
+      "actor": "SUPERVISOR",
+      "action": "generar PDF (solo REPORTS_READ)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires REPORTS.write"
+    },
+    {
+      "id": "T102",
+      "flow": "Reportes",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "generar PDF (solo REPORTS_READ)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires REPORTS.write"
+    },
+    {
+      "id": "T103",
+      "flow": "Reportes",
+      "actor": "OPERATOR",
+      "action": "listar reportes (sin REPORTS)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires REPORTS.read"
+    },
+    {
+      "id": "T104",
+      "flow": "Reportes",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "descargar el PDF",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T105",
+      "flow": "Reportes",
+      "actor": "OPERATOR",
+      "action": "descargar el PDF",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires REPORTS.read"
+    },
+    {
+      "id": "T106",
+      "flow": "Reportes",
+      "actor": "OWNER",
+      "action": "PDF de paquete de auditoría",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T107",
+      "flow": "Reportes",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "PDF de paquete de auditoría (no es OWNER/ADMIN)",
+      "expected": [
+        403
+      ],
+      "got": 201,
+      "ok": false,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T108",
+      "flow": "Auditoría",
+      "actor": "OWNER",
+      "action": "ver auditoría",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T109",
+      "flow": "Auditoría",
+      "actor": "-",
+      "action": "la auditoría registra los cambios de estado y aprobaciones",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "DOWNLOAD, EXCEPTIONAL_CLOSE, INSERT, LOGIN, PERMISSION_CHANGE, STATUS_CHANGE",
+      "detail": ""
+    },
+    {
+      "id": "T110",
+      "flow": "Auditoría",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "ver auditoría",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Owner or administrator permission required"
+    },
+    {
+      "id": "T111",
+      "flow": "Auditoría",
+      "actor": "SUPERVISOR",
+      "action": "ver auditoría",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Owner or administrator permission required"
+    },
+    {
+      "id": "T112",
+      "flow": "Auditoría",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "ver auditoría",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Owner or administrator permission required"
+    },
+    {
+      "id": "T113",
+      "flow": "Empresa",
+      "actor": "OWNER",
+      "action": "editar perfil de empresa",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T114",
+      "flow": "Empresa",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "editar perfil de empresa",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Only the company owner can update company profile"
+    },
+    {
+      "id": "T115",
+      "flow": "Empresa",
+      "actor": "OWNER",
+      "action": "borrar un usuario con historial (técnico)",
+      "expected": [
+        409
+      ],
+      "got": 409,
+      "ok": true,
+      "note": "",
+      "detail": "User has activity history: deactivate the account instead of deleting it"
+    },
+    {
+      "id": "T116",
+      "flow": "Manual §1",
+      "actor": "OPERATOR",
+      "action": "la sesión se renueva (refresh token)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T117",
+      "flow": "Manual §1",
+      "actor": "OPERATOR",
+      "action": "refresh ya usado: 1 reuso de gracia (60 s, dos pestañas)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "diseño: REUSE_GRACE_SECONDS",
+      "detail": ""
+    },
+    {
+      "id": "T118",
+      "flow": "Manual §1",
+      "actor": "OPERATOR",
+      "action": "refresh ya usado por tercera vez se rechaza",
+      "expected": [
+        401
+      ],
+      "got": 401,
+      "ok": true,
+      "note": "",
+      "detail": "Refresh token already used"
+    },
+    {
+      "id": "T119",
+      "flow": "Manual §1",
+      "actor": "público",
+      "action": "recuperar contraseña (correo registrado)",
+      "expected": [
+        202
+      ],
+      "got": 202,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T120",
+      "flow": "Manual §1",
+      "actor": "público",
+      "action": "recuperar contraseña: misma respuesta si el correo no existe",
+      "expected": [
+        202
+      ],
+      "got": 202,
+      "ok": true,
+      "note": "cuerpos idénticos",
+      "detail": ""
+    },
+    {
+      "id": "T121",
+      "flow": "Manual §1",
+      "actor": "público",
+      "action": "token de recuperación inválido",
+      "expected": [
+        400,
+        422
+      ],
+      "got": 400,
+      "ok": true,
+      "note": "",
+      "detail": "The recovery link is invalid or has expired"
+    },
+    {
+      "id": "T122",
+      "flow": "Manual §1",
+      "actor": "SUPERVISOR",
+      "action": "buscar '#5' encuentra la OT",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T123",
+      "flow": "Manual §1",
+      "actor": "-",
+      "action": "resultado de la búsqueda",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "{\"equipments\":[],\"work_orders\":[{\"id\":5,\"title\":\"OT #5 - [Incidente #3] QA: fuga de aceite\",\"subtitle\":\"Prioridad: HIGH | Estado: ASSIGNED\",\"type\":\"WORK_ORDER\",",
+      "detail": ""
+    },
+    {
+      "id": "T124",
+      "flow": "Manual §1",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "campana de notificaciones",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T125",
+      "flow": "Manual §1",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "Mi perfil: idioma y correo de alertas",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T126",
+      "flow": "Manual §2",
+      "actor": "OWNER",
+      "action": "editar un rol (Roles y Permisos)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T127",
+      "flow": "Manual §2",
+      "actor": "OWNER",
+      "action": "desactivar un usuario (TECH2)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T128",
+      "flow": "Manual §2",
+      "actor": "TECH2",
+      "action": "un usuario desactivado no inicia sesión",
+      "expected": [
+        401,
+        403
+      ],
+      "got": 401,
+      "ok": true,
+      "note": "",
+      "detail": "Invalid email or password"
+    },
+    {
+      "id": "T129",
+      "flow": "Manual §3",
+      "actor": "OWNER",
+      "action": "crear un usuario con rol ADMIN",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T130",
+      "flow": "Manual §3",
+      "actor": "ADMIN",
+      "action": "ver la auditoría",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T131",
+      "flow": "Manual §3",
+      "actor": "ADMIN",
+      "action": "ver los roles",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T132",
+      "flow": "Manual §3",
+      "actor": "ADMIN",
+      "action": "editar un rol (no puede)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Exclusive owner permission required"
+    },
+    {
+      "id": "T133",
+      "flow": "Manual §3",
+      "actor": "ADMIN",
+      "action": "editar el perfil de la empresa (no puede)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Only the company owner can update company profile"
+    },
+    {
+      "id": "T134",
+      "flow": "Manual §3",
+      "actor": "ADMIN",
+      "action": "crear personal",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T135",
+      "flow": "Manual §3",
+      "actor": "ADMIN",
+      "action": "ver la selfie de aprobación",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T136",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "pasar su OT a En ejecución",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T137",
+      "flow": "Manual §6",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "añadir una actividad al checklist",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T138",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "marcar la actividad del checklist",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T139",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "subir fotos (varias a la vez, PNG incluido)",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T140",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "indicar que terminé (En revisión)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T141",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "consultar equipos",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T142",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "consultar calendario",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T143",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "consultar reportes",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T144",
+      "flow": "Manual §6",
+      "actor": "FIELD_TECHNICIAN",
+      "action": "ver el motivo de un rechazo (historial de revisiones)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T145",
+      "flow": "Manual §1",
+      "actor": "ADMIN",
+      "action": "aprobar con firma y selfie (solo supervisor o jefe)",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Only a supervisor or workshop manager other than the technician reviews this work order"
+    },
+    {
+      "id": "T146",
+      "flow": "Manual §3",
+      "actor": "ADMIN",
+      "action": "cierre excepcional sin selfie",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T147",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "crear categoría",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T148",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "crear equipo",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T149",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "historial del equipo con filtro de tipo",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T150",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "asignar una OT a un SUPERVISOR (el manual lo permite)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T151",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "asignar una OT a un WORKSHOP_MANAGER (el manual lo permite)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T152",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "reprogramar la OT",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T153",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "generar reporte XLSX",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T154",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "descargar reporte XLSX",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "detail": ""
+    },
+    {
+      "id": "T155",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "generar reporte CSV",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T156",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "descargar reporte CSV",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "text/csv; charset=utf-8",
+      "detail": ""
+    },
+    {
+      "id": "T157",
+      "flow": "Manual §4",
+      "actor": "WORKSHOP_MANAGER",
+      "action": "exportar el historial del equipo a PDF",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T158",
+      "flow": "Manual §5",
+      "actor": "SUPERVISOR",
+      "action": "crear un plan preventivo",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T159",
+      "flow": "Manual §5",
+      "actor": "SUPERVISOR",
+      "action": "crear una ocurrencia",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T160",
+      "flow": "Manual §5",
+      "actor": "SUPERVISOR",
+      "action": "reprogramar la fecha de la ocurrencia",
+      "expected": [
+        200
+      ],
+      "got": 422,
+      "ok": false,
+      "note": "el manual dice 'crear y editar ocurrencias'",
+      "detail": "[{'loc': ['body', 'status'], 'msg': 'Field required', 'type': 'missing'}, {'loc': ['body', 'scheduled_date'], 'msg': 'Extra inputs are not permitted', 'type': 'extra_forbidden'}]"
+    },
+    {
+      "id": "T161",
+      "flow": "Manual §5",
+      "actor": "SUPERVISOR",
+      "action": "marcar la ocurrencia COMPLETED sin OT, fotos ni firma",
+      "expected": [
+        403,
+        409
+      ],
+      "got": 200,
+      "ok": false,
+      "note": "un preventivo cumplido debería salir de una OT aprobada",
+      "detail": ""
+    },
+    {
+      "id": "T162",
+      "flow": "Manual §5",
+      "actor": "SUPERVISOR",
+      "action": "crear una OT",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T163",
+      "flow": "Manual §5",
+      "actor": "SUPERVISOR",
+      "action": "crear un incidente",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T164",
+      "flow": "Manual §5",
+      "actor": "SUPERVISOR",
+      "action": "Panel: disponibilidad, atrasados y OT abiertas",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T165",
+      "flow": "Manual §5",
+      "actor": "-",
+      "action": "campos del panel",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "active_equipment, availability, completed_work_orders, failures_count, in_maintenance_equipment, in_progress_work_orders, monthly_trends, mtbf_hours, mttr_hours, mttr_p50_hours, mttr_p90_hours, open_incidents, open_work_orders, operational_equipment, out_of_service_equipment, overdue_maintenances, p",
+      "detail": ""
+    },
+    {
+      "id": "T166",
+      "flow": "Manual §7",
+      "actor": "OPERATOR",
+      "action": "acceso a Personal",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires USERS.read"
+    },
+    {
+      "id": "T167",
+      "flow": "Manual §7",
+      "actor": "OPERATOR",
+      "action": "acceso a Auditoría",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Owner or administrator permission required"
+    },
+    {
+      "id": "T168",
+      "flow": "Manual §7",
+      "actor": "OPERATOR",
+      "action": "acceso a Reportes",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Permission denied: Requires REPORTS.read"
+    },
+    {
+      "id": "T169",
+      "flow": "Manual §7",
+      "actor": "OPERATOR",
+      "action": "acceso a calendario",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T170",
+      "flow": "Manual §7",
+      "actor": "OPERATOR",
+      "action": "acceso a estado de equipos",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T171",
+      "flow": "Manual §7",
+      "actor": "OPERATOR",
+      "action": "acceso a OT (lectura)",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T172",
+      "flow": "Manual §8",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "acceso a historial del equipo",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T173",
+      "flow": "Manual §8",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "acceso a calendario",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T174",
+      "flow": "Manual §8",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "acceso a auditoría",
+      "expected": [
+        403
+      ],
+      "got": 403,
+      "ok": true,
+      "note": "",
+      "detail": "Owner or administrator permission required"
+    },
+    {
+      "id": "T175",
+      "flow": "Manual §8",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "acceso a evidencias de la OT",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T176",
+      "flow": "Manual §8",
+      "actor": "EXTERNAL_CLIENT",
+      "action": "acceso a firmas de la OT",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T177",
+      "flow": "Multi-tenant",
+      "actor": "otra empresa",
+      "action": "registrar una segunda empresa",
+      "expected": [
+        201
+      ],
+      "got": 201,
+      "ok": true,
+      "note": "",
+      "detail": ""
+    },
+    {
+      "id": "T178",
+      "flow": "Multi-tenant",
+      "actor": "otra empresa",
+      "action": "leer una OT de la demo",
+      "expected": [
+        404
+      ],
+      "got": 404,
+      "ok": true,
+      "note": "",
+      "detail": "Work order not found"
+    },
+    {
+      "id": "T179",
+      "flow": "Multi-tenant",
+      "actor": "otra empresa",
+      "action": "descargar una evidencia de la demo",
+      "expected": [
+        404
+      ],
+      "got": 404,
+      "ok": true,
+      "note": "",
+      "detail": "Evidence record not found"
+    },
+    {
+      "id": "T180",
+      "flow": "Multi-tenant",
+      "actor": "otra empresa",
+      "action": "ver la selfie de la demo",
+      "expected": [
+        404
+      ],
+      "got": 404,
+      "ok": true,
+      "note": "",
+      "detail": "Selfie not found"
+    },
+    {
+      "id": "T181",
+      "flow": "Multi-tenant",
+      "actor": "otra empresa",
+      "action": "subir evidencia a una OT de la demo",
+      "expected": [
+        404
+      ],
+      "got": 404,
+      "ok": true,
+      "note": "",
+      "detail": "Work order not found"
+    },
+    {
+      "id": "T182",
+      "flow": "Multi-tenant",
+      "actor": "otra empresa",
+      "action": "su listado de OT no incluye las de la demo",
+      "expected": [
+        200
+      ],
+      "got": 200,
+      "ok": true,
+      "note": "total=0",
+      "detail": ""
+    }
+  ],
+  "observations": [
+    {
+      "severity": "Media",
+      "title": "El cliente externo no puede firmar la conformidad",
+      "text": "EXTERNAL_CLIENT solo tiene SIGNATURES_READ, así que POST /signatures con type=CLIENT responde 403. Hoy la firma CLIENT solo la puede registrar un usuario interno con SIGNATURES:write."
+    },
+    {
+      "severity": "Alta",
+      "title": "La firma 'CLIENT' la registra cualquier usuario interno",
+      "text": "El técnico registró en la OT #2 una firma type=CLIENT con su propio user_id (HTTP 201). No hay comprobación de quién es el cliente ni de que el contenido sea una imagen de firma: acepta cualquier texto (p. ej. 'data:image/png;base64,iVBORw0KGgo=')."
+    },
+    {
+      "severity": "Media",
+      "title": "El endpoint genérico de firmas no valida el contenido",
+      "text": "POST /work-orders/{id}/signatures acepta signature='hola' (201). El cierre (/approve) sí exige un PNG real."
+    },
+    {
+      "severity": "Media",
+      "title": "Un técnico puede reasignarse o modificar OT ajenas",
+      "text": "TECH2 (técnico) cambió technician_id de la OT #3 a sí mismo (HTTP 200). WORK_ORDERS_WRITE no distingue entre la OT propia y la ajena; tampoco impide cambiar prioridad o cancelar."
+    },
+    {
+      "severity": "Media",
+      "title": "El técnico puede cancelar una OT",
+      "text": "FIELD_TECHNICIAN pasó la OT #3 a CANCELLED por PATCH (HTTP 200)."
+    },
+    {
+      "severity": "Media",
+      "title": "Un preventivo se marca cumplido sin OT ni evidencias",
+      "text": "PATCH /maintenance/calendar/4 con status=COMPLETED respondió 200 sin OT, fotos ni firma; siguiente ocurrencia programada: no. Cuenta para 'Cumplimiento preventivo'."
+    }
+  ]
+}

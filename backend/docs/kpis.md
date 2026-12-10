@@ -74,7 +74,7 @@ En el reporte PDF/XLSX/CSV, el MTTR usa la misma definición, acotada a los equi
 | **Dueño** | Jefe de taller (`WORKSHOP_MANAGER`) |
 | **Dirección** | Maximizar · indicador adelantado |
 | **Fórmula** | `Cumplimiento = ocurrencias COMPLETED / ocurrencias con fecha programada en [hoy − 90 d, hoy) × 100` |
-| **Exclusiones** | Ocurrencias de hoy o futuras (aún no vencen). |
+| **Exclusiones** | Ocurrencias de hoy o futuras (aún no vencen) y ocurrencias `SKIPPED` (omitidas con motivo): no cuentan ni como cumplidas ni como vencidas. |
 | **Fuente** | `calendario_mantenimientos` → `planes_mantenimiento` → `equipos.empresa_id`; índices `ix_calendario_fecha_estado` y `ix_smartmaintenance_planes_mantenimiento_equipo_id`. |
 | **Sin datos** | `null` si no vencía ninguna ocurrencia en la ventana. |
 | **Umbrales sugeridos** | Verde ≥ 90 % · Ámbar 75–90 % · Rojo < 75 %. |
@@ -96,7 +96,7 @@ En el reporte PDF/XLSX/CSV, el MTTR usa la misma definición, acotada a los equi
 | `in_progress_work_orders` | OT `IN_PROGRESS`. |
 | `completed_work_orders` | OT `COMPLETED` (histórico). |
 | `open_incidents` | Incidentes `OPEN` + `IN_PROGRESS`. |
-| `overdue_maintenances` | Ocurrencias no completadas con fecha anterior a hoy o marcadas `OVERDUE`. |
+| `overdue_maintenances` | Ocurrencias no completadas con fecha anterior a hoy o marcadas `OVERDUE`; las `SKIPPED` se excluyen y no generan alertas. |
 | `upcoming_maintenances` | Ocurrencias `PENDING` de hoy en adelante. |
 | `total_equipment`, `active_equipment`, `in_maintenance_equipment`, `out_of_service_equipment` | Equipos por estado (`GROUP BY estado`). |
 

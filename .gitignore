@@ -45,6 +45,7 @@ yarn.lock
 # Root-level only: backend/docs and frontend/docs must stay tracked. The source PDFs
 # stay out; the user manual and the data policy draft (C-26) are versioned.
 /docs/*
+!/docs/informe/
 !/docs/manual-usuario.md
 !/docs/politica-datos.md
 /informe.md

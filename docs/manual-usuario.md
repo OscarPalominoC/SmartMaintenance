@@ -1,6 +1,6 @@
 # Manual de usuario por rol — SmartMaintenance Lite
 
-Versión del 09/12/2026. Describe la aplicación tal como está en la rama `fix/plan-correcciones`.
+Versión del 09/12/2026. Describe la aplicación tal como está en la rama `main`.
 Los nombres de menús y botones son los de la interfaz en español. La aplicación también está en inglés: el idioma se cambia desde el icono de idioma de la barra superior o en **Mi perfil**.
 
 ## 1. Primeros pasos (todos los roles)
@@ -49,7 +49,10 @@ Igual que el propietario en el día a día: personal, equipos, mantenimiento, OT
 Planifica, asigna y aprueba.
 
 1. **Equipos:** crear y editar equipos, su ficha técnica y sus categorías. **Historial** de cada equipo: línea de tiempo de OT e incidentes, con filtros por fecha y tipo y exportación a PDF.
-2. **Calendario:** tipos de mantenimiento, planes preventivos (equipo, tipo y frecuencia en días) y sus ocurrencias. En una ocurrencia pendiente, **Crear OT**: la OT queda ligada a esa ocurrencia.
+2. **Calendario:** tipos de mantenimiento, planes preventivos (equipo, tipo y frecuencia en días) y sus ocurrencias.
+   - En una ocurrencia pendiente o vencida, **Crear OT**: la OT queda ligada a esa ocurrencia. Una ocurrencia **Completada** no se marca a mano: se completa sola cuando se aprueba su OT.
+   - **Omitir:** descarta una ocurrencia que no se hará. Exige un motivo de 10 a 500 caracteres y queda en la auditoría. Una ocurrencia **Omitida** no cuenta como cumplida ni como vencida, no genera alertas y no admite una OT nueva.
+   - **Reprogramar:** cambia la fecha de una ocurrencia pendiente o vencida que no tenga una OT abierta. Si el plan ya tiene otra ocurrencia en esa fecha, la aplicación lo rechaza. Una vencida que se reprograma a una fecha futura vuelve a **Pendiente**. El cambio queda en la auditoría.
 3. **Órdenes de Trabajo:** crear, asignar (solo a técnicos de campo, supervisores o jefes de taller; nunca al propietario ni a operarios) y reprogramar. Vista de tabla o Kanban.
 4. **Incidentes:** revisar los reportes de los operarios y **Crear OT** desde un incidente. Esto crea la OT y cierra el incidente en un solo paso; no se puede repetir.
 5. **Revisar el cierre** de una OT en revisión, si no fuiste el técnico asignado:
@@ -65,7 +68,7 @@ Monitorea la operación y aprueba cierres.
 
 - **Panel:** equipos, disponibilidad operacional, mantenimientos atrasados y OT abiertas.
 - **Órdenes de Trabajo** e **Incidentes:** crear, asignar y aprobar.
-- **Calendario:** crear y editar planes y ocurrencias.
+- **Calendario:** crear y editar planes, y **Omitir** o **Reprogramar** ocurrencias (igual que el jefe de taller, punto 4.2). Una ocurrencia se completa solo al aprobar su OT.
 - **Revisión del cierre:** igual que el jefe de taller (punto 4.5).
 - **Reportes:** consultar y descargar. Generar reportes nuevos requiere permiso de escritura en Reportes, que el supervisor no tiene por defecto.
 
@@ -73,12 +76,27 @@ Monitorea la operación y aprueba cierres.
 
 Ejecuta las OT asignadas.
 
-1. En **Órdenes de Trabajo** (o en el Panel), abre tu OT asignada y pásala a **En ejecución**.
+1. En **Órdenes de Trabajo** (o en el Panel), abre tu OT asignada y pásala a **En ejecución**. Sobre tus OT solo puedes iniciarlas y escribir notas: reasignar, cancelar o cambiar la prioridad o las fechas le corresponde al supervisor, al jefe de taller, a un ADMIN o al propietario.
 2. Marca las actividades del checklist.
-3. **Evidencias:** sube de 1 a 10 fotos de **inicio** y de 1 a 10 de **fin**, con la cámara o desde la galería. Puedes subir varias a la vez. El servidor las convierte a WebP y les quita los metadatos (ubicación, modelo del teléfono). Toca una miniatura para verla en grande.
-4. **Indicar que terminé:** pasa la OT a **En revisión**. El botón exige fotos de ambas etapas.
-5. Si la OT vuelve **rechazada**, el detalle muestra el motivo. Corrige y vuelve a indicar que terminaste.
-6. Puedes reportar **Incidentes** y consultar equipos, calendario y reportes.
+3. **Evidencias:** sube de 1 a 10 fotos de **inicio** y de 1 a 10 de **fin**. Solo el técnico asignado las sube, con la OT en ejecución.
+   - **Cámara en vivo:** la aplicación abre la cámara trasera del dispositivo y tomas la foto ahí mismo.
+   - **Respaldo:** si el dispositivo no permite la cámara en vivo, la aplicación usa el selector del sistema, que puede ofrecer la galería. La foto queda marcada como de **respaldo** y el revisor verá un aviso.
+   - El servidor convierte las fotos a WebP y les quita los metadatos (ubicación, modelo del teléfono). Toca una miniatura para verla en grande.
+4. **Firmas:** registra tu firma y, si corresponde, la del cliente (ver «Firmas en la OT»).
+5. **Indicar que terminé:** pasa la OT a **En revisión**. El botón exige fotos de ambas etapas.
+6. Si la OT vuelve **rechazada**, el detalle muestra el motivo. Corrige y vuelve a indicar que terminaste.
+7. Puedes reportar **Incidentes** y consultar equipos, calendario y reportes.
+
+### Firmas en la OT
+
+Las firmas se registran en el detalle de la OT, en el bloque **Firmas**.
+
+- **Quién y cuándo:** solo el técnico asignado, y solo con la OT **En ejecución**. En otro estado la aplicación responde con un conflicto (409).
+- **Tu firma** (técnico): se dibuja en pantalla.
+- **Firma del cliente:** el cliente firma en el dispositivo del técnico. Antes, anota el **nombre** y el **documento** de quien firma. Solo hay una firma de cliente por OT; un segundo intento se rechaza (409). No es obligatoria para cerrar la OT.
+- **Validez:** cada firma debe ser una imagen PNG real y no vacía; un trazo en blanco se rechaza.
+- **Lista:** cada firma se muestra como «Firmado por X (documento) — registrado por Y». Cada registro queda en la auditoría, sin la imagen.
+- **Cierre excepcional:** la firma del propietario o ADMIN se guarda con el tipo **Excepción**.
 
 ## 7. Operario de maquinaria (`OPERATOR`)
 
@@ -99,7 +117,7 @@ Solo lectura: equipos y su historial, calendario, órdenes de trabajo (con evide
 | Disponibilidad operacional | MTBF / (MTBF + MTTR), últimos 90 días. |
 | MTBF | Horas de operación de los equipos entre fallas (incidentes reportados). |
 | MTTR | Horas medias de reparación de las OT correctivas cerradas. |
-| Cumplimiento preventivo | Ocurrencias completadas sobre las que vencían en los últimos 90 días. |
+| Cumplimiento preventivo | Ocurrencias completadas sobre las que vencían en los últimos 90 días. Las ocurrencias **Omitidas** (estado `SKIPPED`) no cuentan ni como cumplidas ni como vencidas. |
 | «—» | No hay datos suficientes para calcularlo (por ejemplo, ninguna falla en el periodo). La aplicación nunca muestra cifras de ejemplo. |
 
 Definiciones completas: [`backend/docs/kpis.md`](../backend/docs/kpis.md).
@@ -114,5 +132,10 @@ Definiciones completas: [`backend/docs/kpis.md`](../backend/docs/kpis.md).
 | «Aprobar y cerrar la OT» deshabilitado | Falta la firma, la selfie o la casilla de autorización. |
 | La cámara no abre | Permite el acceso a la cámara en el navegador. Si no hay cámara, el propietario o un ADMIN puede hacer el cierre excepcional. |
 | La foto número 11 se rechaza | El máximo es 10 fotos por etapa. |
+| Error 403 al reasignar, cancelar o cambiar prioridad o fechas de una OT | El técnico solo puede iniciar sus OT y escribir notas. Pídeselo a un supervisor, jefe de taller, ADMIN o al propietario. |
+| Error 409 al firmar | Solo se firma con la OT **En ejecución**, y solo hay una firma de cliente por OT. |
+| Aviso de foto de respaldo o de fecha antigua en una evidencia | La foto vino del selector del sistema o su fecha EXIF tiene más de 24 horas. El revisor decide si la acepta; para evitarlo, toma la foto con la cámara en vivo. |
+| Una ocurrencia no se deja marcar como completada | Se completa sola al aprobar su OT. Si no se hará, usa **Omitir** con un motivo. |
+| Error 409 al reprogramar una ocurrencia | El plan ya tiene otra ocurrencia en esa fecha, o la ocurrencia tiene una OT abierta. |
 | Un reporte antiguo da error al descargar | Su archivo ya no existe (reportes generados antes del 24/11/2026); genéralo de nuevo. |
 | No llega el correo de recuperación | Revisa el spam. Por seguridad, la aplicación no confirma si el correo está registrado. |
