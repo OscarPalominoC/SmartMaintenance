@@ -289,6 +289,8 @@
       "capacityPlaceholder": "E.g. 1,500 kg load",
       "weight": "Total weight",
       "weightPlaceholder": "E.g. 3,400 kg",
+      "manualUrl": "Technical manual URL (PDF or documentation)",
+      "manualUrlPlaceholder": "https://docs.company.com/manuals/equipment.pdf",
       "notes": "Technical notes and recommendations",
       "notesPlaceholder": "Special preventive maintenance, oil type...",
       "save": "Save technical record",

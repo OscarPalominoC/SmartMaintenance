@@ -663,13 +663,14 @@ export const EquipmentPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-bold block mb-1">URL Manual Técnico (PDF / Documentación)</label>
+            <label htmlFor="spec-manual-url" className="font-bold block mb-1">{t('equipment.spec.manualUrl')}</label>
             <input
-              type="text"
+              id="spec-manual-url"
+              type="url"
               value={specForm.manual_url}
               onChange={(e) => setSpecForm({ ...specForm, manual_url: e.target.value })}
               className="w-full border border-border-light rounded px-2.5 py-1.5"
-              placeholder="https://docs.empresa.com/manuales/equipo.pdf"
+              placeholder={t('equipment.spec.manualUrlPlaceholder')}
             />
           </div>
 

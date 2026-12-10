@@ -2,7 +2,8 @@
 
 `DemoService.ensure` is idempotent and never drops or touches other companies: the first
 run creates the demo company with sample data; later runs only put the demo logins back
-(published password, active, role), so a visitor who changes them does not lock out the next.
+(published password, active, role), so a visitor who changes them does not lock out the next,
+and give a sample machine its technical sheet when it has none (an edited sheet is kept).
 """
 
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ from app.models import (
     Incident,
     MaintenanceCalendar,
     MaintenancePlan,
+    TechnicalSpec,
     User,
     WorkOrder,
     WorkOrderActivity,
@@ -34,6 +36,7 @@ from app.models import (
 from app.repositories.companies import CompanyRepository
 from app.repositories.maintenance import MaintenanceTypeRepository
 from app.repositories.roles import RoleRepository
+from app.repositories.technical_specs import TechnicalSpecRepository
 from app.repositories.users import UserRepository
 from app.schemas import DemoAccountRead, DemoAccountsRead
 from app.services.auth import AuthService
@@ -62,6 +65,61 @@ DEMO_ACCOUNTS: tuple[DemoAccount, ...] = (
     DemoAccount("OPERATOR", "operario@demo.example.com", "Juan", "Pérez"),
     DemoAccount("EXTERNAL_CLIENT", "cliente@demo.example.com", "Laura", "Martínez"),
 )
+
+# Technical sheet of every sample machine, by equipment code. Plain nameplate values, the way a
+# workshop copies them from the plate or the manufacturer's catalogue; no manual link is invented.
+DEMO_SPECS: dict[str, dict[str, str]] = {
+    "MAC-001": {
+        "manufacturer": "Haas Automation Inc.",
+        "power": "22,4 kW (30 hp) en el husillo",
+        "voltage": "220 V trifásico, 60 Hz",
+        "current": "50 A",
+        "capacity": "Recorridos 762 × 406 × 508 mm; mesa hasta 680 kg",
+        "weight": "3.400 kg",
+        "notes": "Husillo de 12.000 rpm. Revisar a diario el nivel de refrigerante y de aceite de "
+        "guías; cambiar los filtros del refrigerante cada 30 días.",
+    },
+    "CNV-102": {
+        "manufacturer": "FlexLink AB",
+        "power": "1,5 kW (motorreductor)",
+        "voltage": "440 V trifásico, 60 Hz",
+        "current": "3,2 A",
+        "capacity": "Hasta 30 m/min; 25 kg por metro lineal",
+        "weight": "850 kg (tramo de 18 m)",
+        "notes": "Cadena de plástico de 45 mm. Verificar la tensión de la cadena y el desgaste de "
+        "las guías cada semana; no lubricar la cadena con grasa.",
+    },
+    "HVAC-004": {
+        "manufacturer": "Trane",
+        "power": "15 kW (ventilador)",
+        "voltage": "440 V trifásico, 60 Hz",
+        "current": "24 A",
+        "capacity": "500 toneladas de refrigeración",
+        "weight": "6.200 kg en operación",
+        "notes": "Tratamiento químico del agua mensual; limpiar el relleno y la bandeja cada "
+        "trimestre. Fuera de servicio: rodamiento del ventilador por cambiar.",
+    },
+    "PMP-002": {
+        "manufacturer": "Grundfos",
+        "power": "11 kW",
+        "voltage": "440 V trifásico, 60 Hz",
+        "current": "18,5 A",
+        "capacity": "32 m³/h a 110 m de columna",
+        "weight": "165 kg",
+        "notes": "Sello mecánico HQQE. No operar en seco; purgar el aire antes del arranque y "
+        "revisar fugas en el sello cada semana.",
+    },
+    "VEH-041": {
+        "manufacturer": "Toyota Material Handling",
+        "power": "4,5 kW tracción / 11 kW elevación",
+        "voltage": "48 V CC (batería)",
+        "current": "Batería de 565 Ah",
+        "capacity": "2.000 kg a 500 mm del centro de carga",
+        "weight": "3.350 kg con batería",
+        "notes": "Cargar la batería solo al bajar del 20 %; revisar el nivel de electrolito cada "
+        "semana y las cadenas del mástil cada 250 horas.",
+    },
+}
 
 
 class DemoService:
@@ -105,6 +163,7 @@ class DemoService:
         await self._restore_logins(company, password)
         if created:
             await self._add_sample_data(company)
+        await self._fill_missing_specs(company)
         await self.session.commit()
         return created
 
@@ -133,6 +192,16 @@ class DemoService:
                 role.active = True
                 if role.id not in await self.roles.get_user_role_ids(user.id):
                     await self.roles.assign_user_role(user.id, role.id)
+        await self.session.flush()
+
+    async def _fill_missing_specs(self, company: Company) -> None:
+        """Give each sample machine its technical sheet if it has none; never overwrite one."""
+        missing = await TechnicalSpecRepository(self.session).equipment_without_spec(
+            company.id, list(DEMO_SPECS)
+        )
+        self.session.add_all(
+            TechnicalSpec(equipment_id=equipment_id, **DEMO_SPECS[code]) for equipment_id, code in missing
+        )
         await self.session.flush()
 
     async def _add_sample_data(self, company: Company) -> None:

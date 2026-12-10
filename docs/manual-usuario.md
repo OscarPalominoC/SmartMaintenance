@@ -62,6 +62,33 @@ Planifica, asigna y aprueba.
    - Si la OT era preventiva, al aprobarla se programa sola la siguiente ocurrencia (fecha de cierre + frecuencia) y la aplicación lo avisa.
 6. **Reportes:** generar PDF, Excel o CSV (equipos, periodo y secciones) y descargar los ya generados.
 
+### Cómo llenar la ficha técnica de un equipo
+
+La ficha técnica guarda los datos de la placa del equipo y del catálogo del fabricante. La consultan todos los roles que ven equipos; la editan quienes tienen permiso de escritura sobre **Equipos** (propietario, administrador y jefe de taller, salvo que la empresa cambie la matriz de permisos).
+
+1. En **Equipos**, abre el equipo con el ícono del ojo (**Ver ficha y detalles**).
+2. En el recuadro **Ficha Técnica**, pulsa **Editar ficha**. Si el equipo aún no tiene ficha, el recuadro dice «Sin ficha técnica cargada» y el formulario propone la marca del equipo como fabricante.
+3. Llena los campos. Todos son opcionales, y cada uno admite hasta 50 caracteres, salvo el fabricante (150) y las observaciones (sin límite):
+
+   | Campo | Qué poner | Ejemplo |
+   |---|---|---|
+   | **Fabricante** | Razón social del fabricante, tal como aparece en la placa | Grundfos |
+   | **Potencia** | Potencia nominal, con su unidad; si tiene dos motores, ambos | 11 kW |
+   | **Voltaje operativo** | Tensión, fases y frecuencia, o el voltaje de la batería | 440 V trifásico, 60 Hz |
+   | **Corriente nominal** | Amperaje a plena carga (o la capacidad de la batería) | 18,5 A |
+   | **Capacidad máxima** | Lo que el equipo produce o soporta: caudal, carga, toneladas de refrigeración, recorridos | 32 m³/h a 110 m de columna |
+   | **Peso total** | Peso en operación, o con batería si aplica | 165 kg |
+   | **URL del manual técnico** | Enlace completo (`https://…`) al PDF o a la documentación del fabricante o de tu empresa | https://docs.empresa.com/manuales/bomba-p2.pdf |
+   | **Observaciones técnicas** | Recomendaciones de operación y mantenimiento: lubricantes, frecuencias, advertencias | No operar en seco; revisar el sello cada semana |
+
+4. Pulsa **Guardar ficha técnica**. Si vuelves a editarla, los cambios reemplazan los valores anteriores; un campo que dejes vacío queda vacío.
+
+Escribe siempre la unidad (kW, V, A, kg, m³/h) y usa la coma decimal. Así la ficha se lee igual en el equipo, en el historial y en los reportes.
+
+**Equipos de la demo:** los cinco equipos de la empresa de demostración (`MAC-001`, `CNV-102`, `HVAC-004`, `PMP-002` y `VEH-041`) traen la ficha llena, sin enlace al manual. Al volver a ejecutar `python -m app.jobs.demo`, la aplicación llena la ficha de los equipos de la demo que no tengan una y conserva las que ya se editaron.
+
+**Por API:** `PUT /api/v1/equipment/{id}/spec` crea o reemplaza la ficha con los mismos campos (`manufacturer`, `power`, `voltage`, `current`, `capacity`, `weight`, `manual_url`, `notes`), y `GET` la devuelve (404 si el equipo no tiene ficha). Detalle en `backend/docs/endpoints.md`.
+
 ## 5. Supervisor (`SUPERVISOR`)
 
 Monitorea la operación y aprueba cierres.

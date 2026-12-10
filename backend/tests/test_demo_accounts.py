@@ -15,8 +15,9 @@ from app.database.base import Base
 from app.database.session import SessionLocal, engine
 from app.jobs import demo as demo_job
 from app.main import app
-from app.models import Company, User
-from app.services.demo import DEMO_ACCOUNTS, DEMO_COMPANY_NIT, DemoService
+from app.models import Company, Equipment, TechnicalSpec, User
+from app.schemas import TechnicalSpecCreate
+from app.services.demo import DEMO_ACCOUNTS, DEMO_COMPANY_NIT, DEMO_SPECS, DemoService
 
 DEMO_PASSWORD = "DemoPass2026*"
 
@@ -94,6 +95,59 @@ def test_the_demo_company_comes_with_sample_data() -> None:
         statuses = {o["status"] for o in client.get("/api/v1/work-orders", headers=owner).json()["data"]}
         # Nothing is COMPLETED without the evidence and approval the workflow demands.
         assert "COMPLETED" not in statuses
+
+
+@pytest.mark.parametrize("code", sorted(DEMO_SPECS))
+def test_demo_sheets_fit_the_columns(code: str) -> None:
+    # SQLite ignores VARCHAR lengths; PostgreSQL would reject a value over the 50-char columns.
+    TechnicalSpecCreate(**DEMO_SPECS[code])
+
+
+def test_every_demo_equipment_has_a_filled_technical_sheet() -> None:
+    asyncio.run(_ensure_demo())
+    with TestClient(app) as client:
+        owner = _login(client, DEMO_ACCOUNTS[0].email)
+        equipment = client.get("/api/v1/equipment", headers=owner).json()["data"]
+        assert len(equipment) == 5
+        for eq in equipment:
+            response = client.get(f"/api/v1/equipment/{eq['id']}/spec", headers=owner)
+            assert response.status_code == 200, (eq["code"], response.text)
+            spec = response.json()
+            for field in ("manufacturer", "power", "voltage", "current", "capacity", "weight", "notes"):
+                assert spec[field], (eq["code"], field)
+
+
+def test_rerunning_fills_missing_sheets_without_overwriting_edited_ones() -> None:
+    asyncio.run(_ensure_demo())
+
+    async def _edit_one_and_drop_one() -> None:
+        async with SessionLocal() as session:
+            mac = await session.scalar(select(Equipment).where(Equipment.code == "MAC-001"))
+            veh = await session.scalar(select(Equipment).where(Equipment.code == "VEH-041"))
+            assert mac and veh
+            await session.execute(
+                update(TechnicalSpec).where(TechnicalSpec.equipment_id == mac.id).values(notes="Editada a mano")
+            )
+            spec = await session.scalar(select(TechnicalSpec).where(TechnicalSpec.equipment_id == veh.id))
+            assert spec
+            await session.delete(spec)
+            await session.commit()
+
+    async def _sheets() -> dict[str, str | None]:
+        async with SessionLocal() as session:
+            rows = await session.execute(
+                select(Equipment.code, TechnicalSpec.notes).join(
+                    TechnicalSpec, TechnicalSpec.equipment_id == Equipment.id
+                )
+            )
+            return {code: notes for code, notes in rows.all()}
+
+    asyncio.run(_edit_one_and_drop_one())
+    asyncio.run(_ensure_demo())
+    sheets = asyncio.run(_sheets())
+    assert len(sheets) == 5
+    assert sheets["MAC-001"] == "Editada a mano"
+    assert sheets["VEH-041"]
 
 
 def test_rerunning_restores_the_logins_without_duplicating_data() -> None:
