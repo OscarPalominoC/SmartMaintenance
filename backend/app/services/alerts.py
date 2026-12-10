@@ -63,7 +63,7 @@ class AlertService:
         alerts: list[AlertRead] = []
 
         for item in cal_items:
-            if item.status == CalendarStatus.COMPLETED:
+            if item.status in (CalendarStatus.COMPLETED, CalendarStatus.SKIPPED):
                 continue
 
             plan = plans_map.get(item.plan_id)

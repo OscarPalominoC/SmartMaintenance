@@ -179,9 +179,10 @@ class KpiRepository:
         """Overdue (late and not done), upcoming, and compliance of the occurrences due in the window."""
         date_col = MaintenanceCalendar.scheduled_date
         status = MaintenanceCalendar.status
-        not_done = status != CalendarStatus.COMPLETED
+        # A SKIPPED occurrence was decided not to be done: neither overdue nor due (C-45).
+        not_done = status.not_in([CalendarStatus.COMPLETED, CalendarStatus.SKIPPED])
         window_start = today - timedelta(days=window_days)
-        in_window = and_(date_col >= window_start, date_col < today)
+        in_window = and_(date_col >= window_start, date_col < today, status != CalendarStatus.SKIPPED)
 
         def count_if(condition: ColumnElement[bool]) -> ColumnElement[int]:
             return func.coalesce(func.sum(case((condition, 1), else_=0)), 0)

@@ -2,10 +2,14 @@ export type EquipmentStatus = 'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE' | 'DEC
 export type Criticality = 'LOW' | 'MEDIUM' | 'HIGH';
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type WorkOrderStatus = 'OPEN' | 'ASSIGNED' | 'IN_PROGRESS' | 'IN_REVIEW' | 'COMPLETED' | 'CANCELLED';
-export type CalendarStatus = 'PENDING' | 'OVERDUE' | 'COMPLETED';
+/** SKIPPED: decided not to do it, with a reason; neither done nor overdue (C-45). */
+export type CalendarStatus = 'PENDING' | 'OVERDUE' | 'COMPLETED' | 'SKIPPED';
 export type IncidentStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
 export type Urgency = 'LOW' | 'MEDIUM' | 'HIGH';
-export type SignatureType = 'TECHNICIAN' | 'SUPERVISOR' | 'CLIENT';
+/** EXCEPTION: exceptional closure by the owner or an ADMIN, without selfie (C-32). */
+export type SignatureType = 'TECHNICIAN' | 'SUPERVISOR' | 'CLIENT' | 'EXCEPTION';
+/** LIVE: in-app camera; FALLBACK: the device picker, which may offer the gallery (C-40). */
+export type EvidenceSource = 'LIVE' | 'FALLBACK';
 export type AuditAction =
   | 'INSERT'
   | 'UPDATE'
@@ -143,6 +147,15 @@ export interface CalendarEvent {
   plan_id: number;
   scheduled_date: string;
   status: CalendarStatus;
+  skip_reason?: string | null;
+}
+
+/** PATCH /maintenance/calendar/{id}: COMPLETED is refused, it comes from the approval (C-44). */
+export interface CalendarUpdatePayload {
+  status?: Exclude<CalendarStatus, 'COMPLETED'>;
+  scheduled_date?: string;
+  /** Required with SKIPPED, 10 to 500 characters. */
+  reason?: string;
 }
 
 export interface WorkOrder {
@@ -205,6 +218,9 @@ export interface WorkOrderEvidence {
   size_bytes?: number | null;
   width?: number | null;
   height?: number | null;
+  source?: EvidenceSource | null;
+  /** Minutes between the photo's EXIF date and the upload; null without EXIF (C-40). */
+  exif_age_minutes?: number | null;
   uploaded_at: string;
   /** API path (relative to /api/v1) that serves the photo to an authenticated user. */
   url: string;
@@ -219,6 +235,9 @@ export interface WorkOrderSignature {
   signed_at: string;
   /** The approval signature carries a selfie, served apart to allowed roles (C-27). */
   has_selfie?: boolean;
+  /** CLIENT signatures: who signed on the technician's device (C-30). */
+  signer_name?: string | null;
+  signer_document?: string | null;
 }
 
 export interface Incident {
@@ -422,9 +441,14 @@ export interface TechnicianWorkload {
 export interface GlobalSearchItem {
   id: number;
   title: string;
+  /** Deprecated: server text in one language; compose from the fields below (C-46). */
   subtitle?: string | null;
   type: 'EQUIPMENT' | 'WORK_ORDER' | 'INCIDENT' | 'USER';
   url: string;
+  status?: string | null;
+  priority?: string | null;
+  urgency?: string | null;
+  location?: string | null;
 }
 
 export interface GlobalSearchResult {
@@ -651,9 +675,13 @@ export interface ActivityUpdatePayload {
 }
 
 export interface SignatureCreatePayload {
-  /** SUPERVISOR signatures only come from the closure approval (C-27). */
-  type: Exclude<SignatureType, 'SUPERVISOR'>;
+  /** SUPERVISOR and EXCEPTION signatures only come from the closure (C-27, C-32). */
+  type: Exclude<SignatureType, 'SUPERVISOR' | 'EXCEPTION'>;
+  /** A non-blank PNG data URI from the signature pad (C-31). */
   signature: string;
+  /** Required for CLIENT, absent for TECHNICIAN (C-30). */
+  signer_name?: string;
+  signer_document?: string;
 }
 
 export interface IncidentCreatePayload {

@@ -307,6 +307,8 @@ class MaintenanceCalendar(Base):
         SqlEnum(CalendarStatus, name="estado_calendario", schema=DATABASE_SCHEMA),
         default=CalendarStatus.PENDING,
     )
+    # Why an occurrence was skipped (SKIPPED only).
+    skip_reason: Mapped[str | None] = mapped_column("motivo_omision", String(500))
 
 
 class WorkOrder(Base, TimestampedModel):
@@ -412,6 +414,11 @@ class Evidence(Base):
     sha256: Mapped[str | None] = mapped_column(String(64))
     width: Mapped[int | None] = mapped_column("ancho", Integer)
     height: Mapped[int | None] = mapped_column("alto", Integer)
+    # LIVE: taken in the app camera; FALLBACK: the device picker, which may offer the gallery.
+    source: Mapped[str | None] = mapped_column("origen", String(20))
+    # Minutes between the photo's EXIF DateTimeOriginal and the upload (the EXIF itself
+    # is not kept): flags old photos for the reviewer.
+    exif_age_minutes: Mapped[int | None] = mapped_column("antiguedad_exif_min", Integer)
     uploaded_at: Mapped[datetime] = mapped_column(
         "fecha_subida", DateTime(timezone=True), server_default=func.now()
     )
@@ -430,6 +437,9 @@ class DigitalSignature(Base):
         "tipo", SqlEnum(SignatureType, name="tipo_firma", schema=DATABASE_SCHEMA)
     )
     signature: Mapped[str] = mapped_column("firma", Text())
+    # CLIENT signatures: who signed on the technician's device (C-30).
+    signer_name: Mapped[str | None] = mapped_column("firmante_nombre", String(150))
+    signer_document: Mapped[str | None] = mapped_column("firmante_documento", String(30))
     signed_at: Mapped[datetime] = mapped_column(
         "fecha_firma", DateTime(timezone=True), server_default=func.now()
     )

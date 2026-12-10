@@ -172,8 +172,9 @@ def test_the_occurrence_must_belong_to_the_tenant_the_equipment_and_be_pending()
         other_eq = client.post(f"{API}/equipment", headers=owner, json={"code": "OTHER-EQ", "name": "Fan"}).json()
         wrong = {"equipment_id": other_eq["id"], "calendar_id": a.entry}
         assert client.post(f"{API}/work-orders", headers=owner, json=wrong).status_code == 400
-        # A completed occurrence: 409.
-        done = client.patch(f"{API}/maintenance/calendar/{a.entry}", headers=owner, json={"status": "COMPLETED"})
+        # A skipped occurrence: 409 (COMPLETED only comes from an approval, C-44).
+        done = client.patch(f"{API}/maintenance/calendar/{a.entry}", headers=owner,
+                            json={"status": "SKIPPED", "reason": "El equipo se retira de la planta"})
         assert done.status_code == 200
         ok = {"equipment_id": a.equipment, "calendar_id": a.entry}
         assert client.post(f"{API}/work-orders", headers=owner, json=ok).status_code == 409

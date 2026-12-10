@@ -276,7 +276,8 @@
         "enum": [
           "PENDING",
           "OVERDUE",
-          "COMPLETED"
+          "COMPLETED",
+          "SKIPPED"
         ],
         "title": "CalendarStatus",
         "type": "string"
@@ -1434,6 +1435,17 @@
             ],
             "title": "Description"
           },
+          "exif_age_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exif Age Minutes"
+          },
           "height": {
             "anyOf": [
               {
@@ -1474,6 +1486,17 @@
               }
             ],
             "title": "Size Bytes"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
           },
           "stage": {
             "$ref": "#/components/schemas/EvidenceStage"
@@ -1548,6 +1571,39 @@
             "title": "Id",
             "type": "integer"
           },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
           "subtitle": {
             "anyOf": [
               {
@@ -1566,6 +1622,17 @@
           "type": {
             "title": "Type",
             "type": "string"
+          },
+          "urgency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency"
           },
           "url": {
             "title": "Url",
@@ -1926,6 +1993,17 @@
             "title": "Scheduled Date",
             "type": "string"
           },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          },
           "status": {
             "$ref": "#/components/schemas/CalendarStatus"
           }
@@ -1941,15 +2019,44 @@
       },
       "MaintenanceCalendarUpdate": {
         "additionalProperties": false,
-        "description": "Payload to update calendar occurrence state.",
+        "description": "Change an occurrence (C-44, C-45): reschedule it, mark it OVERDUE/PENDING, or skip\nit with a reason. COMPLETED only comes from approving its work order (C-28).",
         "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
           "status": {
-            "$ref": "#/components/schemas/CalendarStatus"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
-        "required": [
-          "status"
-        ],
         "title": "MaintenanceCalendarUpdate",
         "type": "object"
       },
@@ -3206,6 +3313,32 @@
             "title": "Signature",
             "type": "string"
           },
+          "signer_document": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer Document"
+          },
+          "signer_name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer Name"
+          },
           "type": {
             "enum": [
               "TECHNICIAN",
@@ -3247,6 +3380,28 @@
             "title": "Signed At",
             "type": "string"
           },
+          "signer_document": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer Document"
+          },
+          "signer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer Name"
+          },
           "type": {
             "$ref": "#/components/schemas/SignatureType"
           },
@@ -3271,7 +3426,8 @@
         "enum": [
           "TECHNICIAN",
           "SUPERVISOR",
-          "CLIENT"
+          "CLIENT",
+          "EXCEPTION"
         ],
         "title": "SignatureType",
         "type": "string"
@@ -10758,6 +10914,13 @@
                     },
                     "maxItems": 10,
                     "type": "array"
+                  },
+                  "source": {
+                    "enum": [
+                      "LIVE",
+                      "FALLBACK"
+                    ],
+                    "type": "string"
                   },
                   "stage": {
                     "enum": [

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.database.base import Base
 from app.database.session import engine
 from app.main import app
+from tests.test_qa_signatures import SIGNED
 
 
 async def reset_database() -> None:
@@ -339,10 +340,11 @@ def test_maintenance_types_plans_and_calendar() -> None:
         patch_cal = client.patch(
             f"/api/v1/maintenance/calendar/{cal_id}",
             headers=headers,
-            json={"status": "COMPLETED"},
+            json={"status": "SKIPPED", "reason": "Equipo fuera de servicio por obra"},
         )
+        # COMPLETED only comes from approving the work order (C-44); skipping needs a reason.
         assert patch_cal.status_code == 200
-        assert patch_cal.json()["status"] == "COMPLETED"
+        assert patch_cal.json()["status"] == "SKIPPED"
 
 
 # --- 7. Work Orders, Activities, Evidences & Signatures Tests ---
@@ -414,10 +416,10 @@ def test_work_orders_full_lifecycle() -> None:
         sig_res = client.post(
             f"/api/v1/work-orders/{wo_id}/signatures",
             headers=headers,
-            json={"type": "CLIENT", "signature": "data:image/svg+xml;base64,sample"},
+            json={"type": "CLIENT", "signature": SIGNED, "signer_name": "Ana Ruiz", "signer_document": "CC 1020"},
         )
-        assert sig_res.status_code == 201
-        assert sig_res.json()["type"] == "CLIENT"
+        # Signatures are taken on the assigned technician's device only (C-30).
+        assert sig_res.status_code == 403
 
         # PATCH never completes a work order (C-27): only the review approval does.
         comp_res = client.patch(

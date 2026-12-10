@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.database.base import Base
 from app.database.session import engine
 from app.main import app
+from tests.test_qa_signatures import SIGNED
 
 
 async def reset_database() -> None:
@@ -212,15 +213,16 @@ def test_technician_workflow_start_evidence_signature() -> None:
         own = client.post(
             f"/api/v1/work-orders/{wo['id']}/signatures",
             headers=headers,
-            json={"type": "TECHNICIAN", "signature": "data:image/png;base64,mockSignature=="},
+            json={"type": "TECHNICIAN", "signature": SIGNED},
         )
         assert own.status_code == 403
-        sig = client.post(
+        # The client signs on the assigned technician's device, never the owner's (C-30).
+        client_sig = client.post(
             f"/api/v1/work-orders/{wo['id']}/signatures",
             headers=headers,
-            json={"type": "CLIENT", "signature": "data:image/png;base64,mockSignature=="},
-        ).json()
-        assert sig["type"] == "CLIENT"
+            json={"type": "CLIENT", "signature": SIGNED, "signer_name": "Ana Ruiz", "signer_document": "CC 1020"},
+        )
+        assert client_sig.status_code == 403
 
 
 # --- HU-038 & HU-040: Notificaciones y Búsqueda Global ---

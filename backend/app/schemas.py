@@ -11,6 +11,7 @@ from pydantic import (
     Field,
     computed_field,
     field_validator,
+    model_validator,
 )
 
 from app.enums import (
@@ -575,11 +576,25 @@ class MaintenanceCalendarCreate(StrictModel):
 
 
 class MaintenanceCalendarUpdate(StrictModel):
-    """Payload to update calendar occurrence state."""
+    """
+    Change an occurrence (C-44, C-45): reschedule it, mark it OVERDUE/PENDING, or skip
+    it with a reason. COMPLETED only comes from approving its work order (C-28).
+    """
 
-    status: CalendarStatus
+    status: CalendarStatus | None = None
+    scheduled_date: date | None = None
+    reason: str | None = Field(default=None, min_length=10, max_length=500)
 
-    check_not_null = not_null("status")
+    check_not_null = not_null("status", "scheduled_date")
+    strip_reason = field_validator("reason", mode="before")(_strip)
+
+    @model_validator(mode="after")
+    def _something_to_change(self) -> "MaintenanceCalendarUpdate":
+        if self.status is None and self.scheduled_date is None:
+            raise ValueError("Send status or scheduled_date")
+        if self.status == CalendarStatus.SKIPPED and not self.reason:
+            raise ValueError("A skipped occurrence needs a reason (10 to 500 characters)")
+        return self
 
 
 class MaintenanceCalendarRead(ORMModel):
@@ -589,6 +604,7 @@ class MaintenanceCalendarRead(ORMModel):
     plan_id: int
     scheduled_date: date
     status: CalendarStatus
+    skip_reason: str | None = None
 
 
 # --- Work Orders & Activities & Evidences & Signatures Schemas ---
@@ -715,6 +731,8 @@ class EvidenceRead(ORMModel):
     size_bytes: int | None = None
     width: int | None = None
     height: int | None = None
+    source: str | None = None
+    exif_age_minutes: int | None = None
     uploaded_at: datetime
 
     @computed_field  # type: ignore[prop-decorator]
@@ -731,6 +749,31 @@ class SignatureCreate(StrictModel):
 
     type: Literal[SignatureType.TECHNICIAN, SignatureType.CLIENT]
     signature: str = Field(min_length=1)
+    # CLIENT only (C-30): the person who signs on the technician's device.
+    signer_name: str | None = Field(default=None, min_length=3, max_length=150)
+    signer_document: str | None = Field(default=None, min_length=3, max_length=30)
+
+    strip_signer = field_validator("signer_name", "signer_document", mode="before")(_strip)
+
+    @field_validator("signature")
+    @classmethod
+    def _real_png(cls, value: str) -> str:
+        """A real, non-empty signature-pad PNG as a data URI (C-31)."""
+        from app.services.images import InvalidImageError, signature_from_data_uri
+
+        try:
+            return signature_from_data_uri(value)
+        except InvalidImageError as error:
+            raise ValueError(str(error)) from error
+
+    @model_validator(mode="after")
+    def _signer_matches_type(self) -> "SignatureCreate":
+        has_signer = self.signer_name is not None or self.signer_document is not None
+        if self.type == SignatureType.CLIENT and not (self.signer_name and self.signer_document):
+            raise ValueError("A client signature needs signer_name and signer_document")
+        if self.type == SignatureType.TECHNICIAN and has_signer:
+            raise ValueError("A technician signature has no signer_name or signer_document")
+        return self
 
 
 class SignatureRead(ORMModel):
@@ -743,6 +786,8 @@ class SignatureRead(ORMModel):
     signature: str
     signed_at: datetime
     has_selfie: bool = False
+    signer_name: str | None = None
+    signer_document: str | None = None
 
 
 # --- Incidents Schemas ---
@@ -1012,9 +1057,15 @@ class GlobalSearchItem(BaseModel):
 
     id: int
     title: str
+    # Deprecated: server-side text in one language. The client composes it from the
+    # structured fields below (C-46).
     subtitle: str | None = None
     type: str  # EQUIPMENT, WORK_ORDER, INCIDENT, USER
     url: str
+    status: str | None = None
+    priority: str | None = None
+    urgency: str | None = None
+    location: str | None = None
 
 
 class GlobalSearchResponse(BaseModel):

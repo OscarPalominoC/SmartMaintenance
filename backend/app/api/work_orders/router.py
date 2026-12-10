@@ -9,7 +9,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from app.core.config import get_settings
 from app.core.dependencies import ClientIP, CurrentUser, SessionDep, require_permission
 from app.core.pagination import PageDep, build_page
-from app.enums import EvidenceStage
+from app.enums import EvidenceSource, EvidenceStage
 from app.schemas import (
     ActivityCreate,
     ActivityRead,
@@ -205,6 +205,7 @@ async def update_activity(
                         "required": ["stage", "files"],
                         "properties": {
                             "stage": {"type": "string", "enum": ["BEFORE", "AFTER"]},
+                            "source": {"type": "string", "enum": ["LIVE", "FALLBACK"]},
                             "files": {"type": "array", "maxItems": 10, "items": {"type": "string", "format": "binary"}},
                         },
                     }
@@ -237,6 +238,13 @@ async def add_evidences(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="stage must be BEFORE or AFTER"
             ) from error
+        raw_source = form.get("source")
+        try:
+            source = EvidenceSource(str(raw_source)) if raw_source else None
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="source must be LIVE or FALLBACK"
+            ) from error
         files = [part for part in form.getlist("files") if isinstance(part, StarletteUploadFile)]
         if not files:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Attach at least one photo")
@@ -247,7 +255,7 @@ async def add_evidences(
             )
         # Read at most limit + 1 bytes: an oversized photo is detected without loading it whole.
         uploads = [await upload.read(limit + 1) for upload in files]
-    return await WorkOrderService(session).add_evidences(order_id, stage, uploads, actor)
+    return await WorkOrderService(session).add_evidences(order_id, stage, uploads, actor, source)
 
 
 @router.get(

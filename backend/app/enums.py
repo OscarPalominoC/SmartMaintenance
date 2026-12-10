@@ -46,6 +46,9 @@ class CalendarStatus(StrEnum):
     PENDING = "PENDING"
     OVERDUE = "OVERDUE"
     COMPLETED = "COMPLETED"
+    # Will not be done (e.g. the equipment was retired): needs a reason and is audited.
+    # Neither fulfilled nor overdue for the preventive compliance KPI.
+    SKIPPED = "SKIPPED"
 
 
 class IncidentStatus(StrEnum):
@@ -70,6 +73,8 @@ class SignatureType(StrEnum):
     TECHNICIAN = "TECHNICIAN"
     SUPERVISOR = "SUPERVISOR"
     CLIENT = "CLIENT"
+    # Exceptional closure by the owner or an ADMIN, without a selfie (C-27, C-32).
+    EXCEPTION = "EXCEPTION"
 
 
 class AuditAction(StrEnum):
@@ -88,6 +93,13 @@ class AuditAction(StrEnum):
     STATUS_CHANGE = "STATUS_CHANGE"
     # Closure without selfie by an owner or admin (C-27): highlighted in the audit trail.
     EXCEPTIONAL_CLOSE = "EXCEPTIONAL_CLOSE"
+
+
+class EvidenceSource(StrEnum):
+    """How a photo was taken (C-40): the in-app live camera, or the device picker."""
+
+    LIVE = "LIVE"
+    FALLBACK = "FALLBACK"
 
 
 class EvidenceStage(StrEnum):

@@ -8,6 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums import CalendarStatus, EquipmentStatus
+
+# Occurrences that no longer change from the calendar (C-44, C-45).
+_CLOSED_OCCURRENCES = frozenset({CalendarStatus.COMPLETED, CalendarStatus.SKIPPED})
 from app.models import MaintenanceCalendar, MaintenancePlan, MaintenanceType, User
 from app.repositories.equipment import EquipmentRepository
 from app.repositories.maintenance import (
@@ -272,16 +275,18 @@ class MaintenanceService:
         self, calendar_id: int, payload: MaintenanceCalendarUpdate, actor: User
     ) -> MaintenanceCalendar:
         """
-        Update status of a scheduled calendar occurrence.
+        Change a scheduled occurrence (C-44, C-45): reschedule it, mark it PENDING or
+        OVERDUE, or skip it with a reason. COMPLETED only comes from approving the work
+        order that executes it (C-28). Skips and reschedules are audited.
 
-        Args:
-            calendar_id: Calendar entry identifier.
-            payload: Status update payload.
-            actor: Requesting user entity.
-
-        Returns:
-            Updated MaintenanceCalendar entity.
+        Raises:
+            HTTPException: 404 another company's occurrence; 409 COMPLETED requested, the
+                occurrence is closed, a work order executes it, or the date is taken.
         """
+        from app.enums import AuditAction
+        from app.repositories.work_orders import WorkOrderRepository
+        from app.services.audit import AuditService
+
         item = await self.calendar.get(calendar_id)
         if not item:
             raise HTTPException(
@@ -289,6 +294,55 @@ class MaintenanceService:
                 detail="Calendar entry not found",
             )
         await self.get_plan(item.plan_id, actor)
-        item.status = payload.status
-        await self.calendar.save()
-        return await self.calendar.refresh(item)
+        if payload.status == CalendarStatus.COMPLETED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An occurrence is completed by approving the work order that executes it",
+            )
+        locked = await self.calendar.lock(item.id) or item
+        if locked.status in _CLOSED_OCCURRENCES:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A {locked.status} occurrence cannot change",
+            )
+        if await WorkOrderRepository(self.session).has_open_for_calendar(locked.id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A work order executes this occurrence: cancel it first",
+            )
+
+        audit = AuditService(self.session)
+        today = datetime.now(UTC).date()
+        if payload.scheduled_date is not None and payload.scheduled_date != locked.scheduled_date:
+            taken = await self.calendar.find(locked.plan_id, payload.scheduled_date)
+            if taken is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="The plan already has a maintenance scheduled on that date",
+                )
+            previous = locked.scheduled_date
+            locked.scheduled_date = payload.scheduled_date
+            if payload.status is None:
+                locked.status = CalendarStatus.OVERDUE if payload.scheduled_date < today else CalendarStatus.PENDING
+            await audit.record(
+                actor, "calendario_mantenimientos", locked.id, AuditAction.UPDATE,
+                details=f"rescheduled {previous} -> {payload.scheduled_date}",
+            )
+        if payload.status is not None and payload.status != locked.status:
+            previous_status = locked.status
+            locked.status = payload.status
+            if payload.status == CalendarStatus.SKIPPED:
+                locked.skip_reason = payload.reason
+            await audit.record(
+                actor, "calendario_mantenimientos", locked.id, AuditAction.STATUS_CHANGE,
+                details=f"{previous_status} -> {payload.status}" + (f": {payload.reason}" if payload.reason else ""),
+            )
+        try:
+            await self.calendar.save()
+        except IntegrityError as error:  # a concurrent request took the same day
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The plan already has a maintenance scheduled on that date",
+            ) from error
+        return await self.calendar.refresh(locked)

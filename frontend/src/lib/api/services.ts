@@ -13,12 +13,14 @@ import { reportDownloadFilename } from './downloadFilename';
 import {
   ActivityUpdatePayload,
   CalendarStatus,
+  CalendarUpdatePayload,
   CalendarEventCreatePayload,
   CategoryCreatePayload,
   CategoryUpdatePayload,
   CompanyUpdatePayload,
   EquipmentCreatePayload,
   EquipmentUpdatePayload,
+  EvidenceSource,
   EvidenceStage,
   IncidentCreatePayload,
   IncidentUpdatePayload,
@@ -245,6 +247,9 @@ export const maintenanceApi = {
     apiClient<CalendarEvent>('/maintenance/calendar', { method: 'POST', body: JSON.stringify(data) }),
   updateCalendarStatus: (id: number, status: CalendarStatus) =>
     apiClient<CalendarEvent>(`/maintenance/calendar/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  /** Skip with a reason, or reschedule (C-45). COMPLETED only comes from the approval. */
+  updateCalendar: (id: number, payload: CalendarUpdatePayload) =>
+    apiClient<CalendarEvent>(`/maintenance/calendar/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 };
 
 // --- WORK ORDERS API ---
@@ -273,9 +278,10 @@ export const workOrdersApi = {
 
   getEvidences: (orderId: number) => apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`),
   /** Start/end photos as taken (C-15): one multipart request, all or nothing on the server. */
-  uploadEvidences: (orderId: number, stage: EvidenceStage, files: Blob[]) => {
+  uploadEvidences: (orderId: number, stage: EvidenceStage, files: Blob[], source?: EvidenceSource) => {
     const body = new FormData();
     body.append('stage', stage);
+    if (source) body.append('source', source);
     files.forEach((file, index) => body.append('files', file, file instanceof File ? file.name : `photo-${index + 1}.jpg`));
     return apiClient<WorkOrderEvidence[]>(`/work-orders/${orderId}/evidences`, { method: 'POST', body });
   },

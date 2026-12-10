@@ -2,6 +2,7 @@
 signature and selfie, or rejects with a reason. No other path reaches COMPLETED."""
 
 import asyncio
+import base64
 import io
 
 import pytest
@@ -39,6 +40,11 @@ def _image(fmt: str = "JPEG", size: tuple[int, int] = (320, 240), *, gps: bool =
 
 
 SIGNATURE_PNG = _image("PNG", (300, 120))
+
+
+def _signature_uri() -> str:
+    """A non-blank signature-pad PNG as the data URI POST /signatures takes (C-31)."""
+    return "data:image/png;base64," + base64.b64encode(SIGNATURE_PNG).decode()
 
 
 class Tenant:
@@ -272,7 +278,8 @@ def test_a_completed_order_is_read_only() -> None:
         assert client.post(f"/api/v1/work-orders/{order_id}/activities", headers=t.owner,
                            json={"description": "late"}).status_code == 409
         assert client.post(f"/api/v1/work-orders/{order_id}/signatures", headers=t.owner,
-                           json={"type": "CLIENT", "signature": "data:image/png;base64,AA=="}).status_code == 409
+                           json={"type": "CLIENT", "signature": _signature_uri(), "signer_name": "Ana Ruiz",
+                                 "signer_document": "CC 1020"}).status_code == 409
 
 
 def test_cancellation_replaces_deletion() -> None:
@@ -304,12 +311,12 @@ def test_supervisor_signatures_only_come_from_the_approval() -> None:
         t = Tenant(client)
         order_id = t.order(submit=False)
         url = f"/api/v1/work-orders/{order_id}/signatures"
-        sup = client.post(url, headers=t.h["SUPERVISOR"], json={"type": "SUPERVISOR", "signature": "data:image/png;base64,AA=="})
+        sup = client.post(url, headers=t.h["SUPERVISOR"], json={"type": "SUPERVISOR", "signature": _signature_uri()})
         assert sup.status_code == 422
         # A technician signature is the assigned technician's own.
-        other_tech = client.post(url, headers=t.h["SUPERVISOR"], json={"type": "TECHNICIAN", "signature": "data:image/png;base64,AA=="})
+        other_tech = client.post(url, headers=t.h["SUPERVISOR"], json={"type": "TECHNICIAN", "signature": _signature_uri()})
         assert other_tech.status_code == 403
-        own = client.post(url, headers=t.h["FIELD_TECHNICIAN"], json={"type": "TECHNICIAN", "signature": "data:image/png;base64,AA=="})
+        own = client.post(url, headers=t.h["FIELD_TECHNICIAN"], json={"type": "TECHNICIAN", "signature": _signature_uri()})
         assert own.status_code == 201
 
 
@@ -330,7 +337,7 @@ def test_exceptional_closure_without_camera_is_for_owner_or_admin() -> None:
         audit = client.get("/api/v1/audit", headers=t.owner).json()["data"]
         assert any(a["action"] == "EXCEPTIONAL_CLOSE" and a["record_id"] == order_id for a in audit)
         sig = next(s for s in client.get(f"/api/v1/work-orders/{order_id}/signatures", headers=t.owner).json()
-                   if s["type"] == "SUPERVISOR")
+                   if s["type"] == "EXCEPTION")  # C-32
         assert sig["has_selfie"] is False
 
 

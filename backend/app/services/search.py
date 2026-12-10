@@ -42,6 +42,8 @@ class GlobalSearchService:
                 title=f"{e.code} - {e.name}",
                 subtitle=f"Ubicación: {e.location or 'N/A'} | Estado: {e.status}",
                 type="EQUIPMENT",
+                status=e.status,
+                location=e.location,
                 url=f"/equipment/{e.id}/history",
             )
             for e in (await repo.equipments(cid, text) if "EQUIPMENT" in can_read else [])
@@ -52,6 +54,8 @@ class GlobalSearchService:
                 title=f"OT #{w.id} - {w.description or 'Sin descripción'}",
                 subtitle=f"Prioridad: {w.priority} | Estado: {w.status}",
                 type="WORK_ORDER",
+                status=w.status,
+                priority=w.priority,
                 url=f"/work-orders?id={w.id}",
             )
             for w in (await repo.work_orders(cid, text, number) if "WORK_ORDERS" in can_read else [])
@@ -62,6 +66,8 @@ class GlobalSearchService:
                 title=f"Incidencia #{i.id} - {i.description or ''}",
                 subtitle=f"Urgencia: {i.urgency} | Estado: {i.status}",
                 type="INCIDENT",
+                status=i.status,
+                urgency=i.urgency,
                 url=f"/incidents?id={i.id}",
             )
             for i in (await repo.incidents(cid, text, number) if "INCIDENTS" in can_read else [])

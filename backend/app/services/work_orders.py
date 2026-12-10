@@ -14,6 +14,7 @@ from app.enums import (
     AuditAction,
     CalendarStatus,
     EquipmentStatus,
+    EvidenceSource,
     EvidenceStage,
     ReviewDecision,
     SignatureType,
@@ -74,6 +75,23 @@ PRIVACY_NOTICE_VERSION = "2026-12-09"
 _EXECUTION_STATUSES = frozenset({WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED, WorkOrderStatus.IN_PROGRESS})
 _EXECUTION_FIELDS = frozenset({"technician_id", "start_date", "completion_date"})
 
+# Roles that plan and dispatch work (C-33): everyone else with WORK_ORDERS write, the
+# field technician, only works on their own orders.
+DISPATCHER_ROLES = frozenset({"SUPERVISOR", "WORKSHOP_MANAGER", "ADMIN"})
+# What a technician may change on their own order: start it, and write notes.
+_TECHNICIAN_FIELDS = frozenset({"status", "notes"})
+
+
+
+def _age_minutes(taken_at: datetime | None, uploaded_at: datetime) -> int | None:
+    """
+    Minutes between the EXIF date and the upload. EXIF has no time zone: it is read
+    as UTC, so the value is off by the device's UTC offset (a few hours), enough to
+    flag a photo taken days before (C-40). Never negative.
+    """
+    if taken_at is None:
+        return None
+    return max(0, int((uploaded_at - taken_at).total_seconds() // 60))
 
 
 def _same_value(current: object, new: object) -> bool:
@@ -231,9 +249,9 @@ class WorkOrderService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="The maintenance occurrence belongs to another equipment",
             )
-        if entry.status == CalendarStatus.COMPLETED:
+        if entry.status in (CalendarStatus.COMPLETED, CalendarStatus.SKIPPED):
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="The maintenance occurrence is already completed"
+                status_code=status.HTTP_409_CONFLICT, detail="The maintenance occurrence is already completed or skipped"
             )
         if await self.orders.has_open_for_calendar(calendar_id):
             raise HTTPException(
@@ -320,11 +338,13 @@ class WorkOrderService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"Only a reviewer closes a work order, with POST /work-orders/{order.id}/approve",
                 )
-            if target not in _PATCH_TRANSITIONS[order.status]:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=f"A work order cannot go from {order.status} to {target}",
-                )
+        if not await self._is_dispatcher(actor):
+            self._check_technician_update(order, payload, actor)
+        if target is not None and target != order.status and target not in _PATCH_TRANSITIONS[order.status]:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A work order cannot go from {order.status} to {target}",
+            )
 
         locked_fields = {
             field for field in _EXECUTION_FIELDS.intersection(payload.model_fields_set)
@@ -558,7 +578,9 @@ class WorkOrderService:
         """
         self.session.add(
             DigitalSignature(
-                order_id=order.id, user_id=actor.id, type=SignatureType.SUPERVISOR, signature=signature,
+                order_id=order.id, user_id=actor.id, signature=signature,
+                # The owner or ADMIN signs an exceptional closure, not a supervisor (C-32).
+                type=SignatureType.EXCEPTION if order.exceptional_close else SignatureType.SUPERVISOR,
                 selfie_path=selfie_path, ip=ip, user_agent=(user_agent or "")[:300] or None,
             )
         )
@@ -616,6 +638,44 @@ class WorkOrderService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selfie not found")
         return content
 
+    async def _is_dispatcher(self, actor: User) -> bool:
+        """The owner, or an active SUPERVISOR, WORKSHOP_MANAGER or ADMIN role (C-33)."""
+        from app.repositories.roles import RoleRepository
+
+        if actor.is_owner:
+            return True
+        return bool((await RoleRepository(self.session).active_role_codes(actor.id)).intersection(DISPATCHER_ROLES))
+
+    @staticmethod
+    def _ensure_own_order(order: WorkOrder, actor: User) -> None:
+        if order.technician_id != actor.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="A technician only works on the work orders assigned to them",
+            )
+
+    def _check_technician_update(self, order: WorkOrder, payload: WorkOrderUpdate, actor: User) -> None:
+        """A technician starts their own order and adds notes; nothing else (C-33)."""
+        self._ensure_own_order(order, actor)
+        changed = {
+            field for field in payload.model_fields_set
+            if not _same_value(getattr(order, field), getattr(payload, field))
+        }
+        forbidden = changed - _TECHNICIAN_FIELDS
+        if "status" in changed and not (
+            order.status == WorkOrderStatus.ASSIGNED and payload.status == WorkOrderStatus.IN_PROGRESS
+        ):
+            forbidden.add("status")
+        if forbidden:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"A technician cannot change {', '.join(sorted(forbidden))}; ask a supervisor",
+            )
+
+    async def _check_activity_scope(self, order: WorkOrder, actor: User) -> None:
+        if not await self._is_dispatcher(actor):
+            self._ensure_own_order(order, actor)
+
     # --- Checklist Activities ---
 
     async def add_activity(
@@ -634,6 +694,7 @@ class WorkOrderService:
         """
         order = await self.get(order_id, actor)
         self._ensure_editable(order)
+        await self._check_activity_scope(order, actor)
         activity = WorkOrderActivity(
             order_id=order.id,
             description=payload.description,
@@ -678,7 +739,9 @@ class WorkOrderService:
         Returns:
             Updated WorkOrderActivity entity.
         """
-        self._ensure_editable(await self.get(order_id, actor))
+        order = await self.get(order_id, actor)
+        self._ensure_editable(order)
+        await self._check_activity_scope(order, actor)
         act = await self.activities.get(activity_id)
         if not act or act.order_id != order_id:
             raise HTTPException(
@@ -695,7 +758,8 @@ class WorkOrderService:
     # --- Evidences ---
 
     async def add_evidences(
-        self, order_id: int, stage: EvidenceStage, uploads: Sequence[bytes], actor: User
+        self, order_id: int, stage: EvidenceStage, uploads: Sequence[bytes], actor: User,
+        source: EvidenceSource | None = None,
     ) -> Sequence[Evidence]:
         """
         Store start/end photos of a work order as WebP (C-15). All or nothing: one
@@ -705,6 +769,7 @@ class WorkOrderService:
         """
         from app.core.config import get_settings
         from app.services import evidence_files
+        from app.services.audit import AuditService
         from app.services.images import InvalidImageError, to_webp
 
         order = await self.get(order_id, actor)
@@ -769,6 +834,7 @@ class WorkOrderService:
                     detail=f"At most {MAX_EVIDENCES_PER_STAGE} photos per stage ({existing} already uploaded)",
                 )
             evidences: list[Evidence] = []
+            uploaded_at = datetime.now(UTC).replace(tzinfo=None)
             for image in processed:
                 relative = await asyncio.to_thread(evidence_files.save, actor.company_id, image.data)
                 written.append(relative)
@@ -776,9 +842,14 @@ class WorkOrderService:
                     order_id=order.id, user_id=actor.id, file_path=relative, stage=stage,
                     mime=image.mime, size_bytes=image.size_bytes, sha256=image.sha256,
                     width=image.width, height=image.height,
+                    source=source, exif_age_minutes=_age_minutes(image.taken_at, uploaded_at),
                 )
                 await self.evidences.add(evidence)
                 evidences.append(evidence)
+            await AuditService(self.session).record(
+                actor, "evidencias", order.id, AuditAction.INSERT,
+                details=f"{len(evidences)} {stage} photo(s) on work order #{order.id}, source {source or 'unknown'}",
+            )
             await self.evidences.save()
         except BaseException:
             await self.session.rollback()
@@ -840,8 +911,13 @@ class WorkOrderService:
                 detail="Evidences can only be deleted while the work order is in progress",
             )
         from app.services import evidence_files
+        from app.services.audit import AuditService
 
         stored = ev.file_path
+        await AuditService(self.session).record(
+            actor, "evidencias", ev.id, AuditAction.DELETE,
+            details=f"{ev.stage} photo of work order #{order.id} (sha256 {ev.sha256})",
+        )
         await self.evidences.delete(ev)
         await self.evidences.save()
         evidence_files.delete(stored)  # after the commit: a failed delete keeps the file
@@ -862,20 +938,44 @@ class WorkOrderService:
         Returns:
             Created DigitalSignature entity.
         """
+        from app.services.audit import AuditService
+
         order = await self.get(order_id, actor)
         self._ensure_editable(order)
-        if payload.type == SignatureType.TECHNICIAN and order.technician_id != actor.id:
+        # Both signatures are taken on the assigned technician's device (C-30): his own,
+        # and the client's, who signs there with name and document.
+        if order.technician_id != actor.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="A technician signature belongs to the assigned technician",
+                detail="Only the assigned technician records signatures on this work order",
+            )
+        locked = await self.orders.lock(order.id)
+        if locked is None or locked.status != WorkOrderStatus.IN_PROGRESS:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Signatures are recorded while the work order is in progress",
+            )
+        if payload.type == SignatureType.CLIENT and any(
+            s.type == SignatureType.CLIENT for s in await self.signatures.list_by_order(order.id)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This work order already has a client signature",
             )
         sig = DigitalSignature(
             order_id=order.id,
             user_id=actor.id,
             type=payload.type,
             signature=payload.signature,
+            signer_name=payload.signer_name,
+            signer_document=payload.signer_document,
         )
         await self.signatures.add(sig)
+        signer = f", signer {payload.signer_name} ({payload.signer_document})" if payload.signer_name else ""
+        await AuditService(self.session).record(
+            actor, "firmas_digitales", order.id, AuditAction.INSERT,
+            details=f"{payload.type} signature on work order #{order.id}{signer}",
+        )
         await self.signatures.save()
         return await self.signatures.refresh(sig)
 

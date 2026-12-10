@@ -8,9 +8,11 @@ limits the longest side and stores a WebP.
 """
 
 import base64
+import binascii
 import hashlib
 import io
 from dataclasses import dataclass
+from datetime import datetime
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -38,6 +40,8 @@ class ProcessedImage:
     height: int
     sha256: str
     mime: str = "image/webp"
+    # EXIF DateTimeOriginal (or DateTime) of the source photo, local time of the device.
+    taken_at: datetime | None = None
 
     @property
     def size_bytes(self) -> int:
@@ -75,6 +79,7 @@ def to_webp(data: bytes, *, max_side: int, quality: int) -> ProcessedImage:
             probe.verify()  # structural check before decoding pixels
         with Image.open(io.BytesIO(data)) as source:
             source.load()
+            taken_at = _exif_taken_at(source)
             image = ImageOps.exif_transpose(source)
     except InvalidImageError:
         raise
@@ -91,7 +96,26 @@ def to_webp(data: bytes, *, max_side: int, quality: int) -> ProcessedImage:
     out = io.BytesIO()
     clean.save(out, "WEBP", quality=quality, method=6)
     webp = out.getvalue()
-    return ProcessedImage(data=webp, width=clean.width, height=clean.height, sha256=hashlib.sha256(webp).hexdigest())
+    return ProcessedImage(
+        data=webp, width=clean.width, height=clean.height, sha256=hashlib.sha256(webp).hexdigest(),
+        taken_at=taken_at,
+    )
+
+
+_EXIF_IFD = 0x8769
+_DATETIME_ORIGINAL = 0x9003
+_DATETIME = 0x0132
+
+
+def _exif_taken_at(image: Image.Image) -> datetime | None:
+    """When the photo was taken, from its EXIF, or None if absent or unreadable."""
+    try:
+        exif = image.getexif()
+        raw = exif.get_ifd(_EXIF_IFD).get(_DATETIME_ORIGINAL) or exif.get(_DATETIME)
+        # EXIF dates carry no time zone: naive on purpose, compared as UTC by the caller.
+        return datetime.strptime(str(raw).strip("\x00 "), "%Y:%m:%d %H:%M:%S") if raw else None  # noqa: DTZ007
+    except (ValueError, TypeError, OSError, SyntaxError):
+        return None
 
 
 # A drawn signature (C-27): a small PNG from the signature pad.
@@ -116,8 +140,45 @@ def signature_data_uri(data: bytes) -> str:
             if width * height > SIGNATURE_MAX_PIXELS:
                 raise InvalidImageError("The signature has too many pixels")
             probe.verify()
+        # verify() leaves the image unusable: open it again to look at the pixels.
+        with Image.open(io.BytesIO(data)) as image:
+            if _is_blank(image):
+                raise InvalidImageError("The signature is empty")
     except InvalidImageError:
         raise
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as error:
         raise InvalidImageError("The signature is corrupt or unreadable") from error
     return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+
+_PNG_DATA_URI_PREFIX = "data:image/png;base64,"
+
+
+def signature_from_data_uri(value: str) -> str:
+    """
+    Check a signature sent as a PNG data URI (POST /signatures, C-31) and return it
+    normalized. Same rules as the closure signature: a real, non-empty PNG of at most
+    SIGNATURE_MAX_BYTES.
+
+    Raises:
+        InvalidImageError: not a PNG data URI, bad base64, or an invalid PNG.
+    """
+    if not value.startswith(_PNG_DATA_URI_PREFIX):
+        raise InvalidImageError("The signature must be a PNG data URI (data:image/png;base64,...)")
+    encoded = value[len(_PNG_DATA_URI_PREFIX):]
+    # Base64 of SIGNATURE_MAX_BYTES is at most 4/3 of it: refuse bigger text before decoding.
+    if len(encoded) > (SIGNATURE_MAX_BYTES * 4) // 3 + 4:
+        raise InvalidImageError("The signature is too large")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error) as error:
+        raise InvalidImageError("The signature is not valid base64") from error
+    return signature_data_uri(data)
+
+
+def _is_blank(image: Image.Image) -> bool:
+    """True when no pixel is both visible and darker than near-white: an empty pad."""
+    canvas = Image.new("RGBA", image.size, (255, 255, 255, 255))
+    canvas.alpha_composite(image.convert("RGBA"))
+    darkest, _ = canvas.convert("L").getextrema()
+    return darkest >= 250

@@ -530,6 +530,12 @@ class ReportService:
 
     async def generate_report(self, payload: ReportCreate, actor: User) -> Report:
         """Build dataset and export professional report in PDF, XLSX, or CSV."""
+        if payload.type == AUDIT_PACKAGE and not await RoleRepository(self.session).can_view_audit(actor):
+            # C-34: refuse it instead of rendering a package with the audit left out.
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the owner or an administrator generates the audit package",
+            )
         dataset = await self._build_report_dataset(payload, actor)
 
         report = Report(
@@ -559,7 +565,14 @@ class ReportService:
         # 2) Short transaction: the row only becomes visible with its file in place.
         report.file_path = f"/exports/{filename}"
         try:
+            from app.services.audit import AuditService
+
             await self.reports.add(report)
+            await self.session.flush()  # the audit entry needs the report id
+            await AuditService(self.session).record(
+                actor, "reportes", report.id, AuditAction.INSERT,
+                details=f"{payload.type} {payload.format}",
+            )
             await self.reports.save()
         except Exception:
             # The commit definitely failed: no row points to the file.
