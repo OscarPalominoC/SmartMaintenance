@@ -65,7 +65,8 @@ describe('TDD-DB-001: SettingsPage — Company Profile Management (empresas)', (
 describe('TDD-DB-002: EquipmentPage — Serial Number, Acquisition Date, Category & Tech Specs (equipos & fichas_tecnicas)', () => {
   it('equipment form includes serial_number, acquisition_date and category_id', async () => {
     renderWithProviders(<EquipmentPage />);
-    const addBtn = screen.getByRole('button', { name: /Add New Equipment|Agregar Equipo/i });
+    // Write controls wait for the signed-in user's permissions.
+    const addBtn = await screen.findByRole('button', { name: /Add New Equipment|Agregar Equipo/i });
     fireEvent.click(addBtn);
 
     await waitFor(() => {
@@ -88,7 +89,7 @@ describe('TDD-DB-002: EquipmentPage — Serial Number, Acquisition Date, Categor
 
   it('renders category management modal button', async () => {
     renderWithProviders(<EquipmentPage />);
-    expect(screen.getByTestId('manage-categories-btn')).toBeInTheDocument();
+    expect(await screen.findByTestId('manage-categories-btn')).toBeInTheDocument();
   });
 });
 

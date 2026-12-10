@@ -22,6 +22,7 @@ import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
 import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/ui/usePagination';
 import { enumLabel } from '../../lib/utils/formatters';
+import { usePermissions } from '../../lib/auth/usePermissions';
 
 const statusStyles: Record<string, string> = {
   ACTIVE: 'bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800',
@@ -70,6 +71,9 @@ export const EquipmentPage: React.FC = () => {
   const { busy, guard } = useSubmitGuard();
   const rowGuard = useRowGuard<number>();
   const navigate = useNavigate();
+  // Creating, editing, (de)activating, categories and the technical sheet all need
+  // EQUIPMENT:write on the server; a read-only role only sees the data.
+  const canEdit = usePermissions().canWrite('EQUIPMENT');
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -289,25 +293,30 @@ export const EquipmentPage: React.FC = () => {
           <p className="text-sm text-secondary dark:text-bone-400 mt-1">{t('equipment.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            data-testid="manage-categories-btn"
-            onClick={() => setIsCatModalOpen(true)}
-            className="px-3 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer"
-          >
-            <Settings2 className="w-4 h-4 text-primary dark:text-brand-300" />
-            {t('equipment.categories.button')}
-          </button>
+          {canEdit && (
+            <button
+              data-testid="manage-categories-btn"
+              onClick={() => setIsCatModalOpen(true)}
+              className="px-3 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer"
+            >
+              <Settings2 className="w-4 h-4 text-primary dark:text-brand-300" />
+              {t('equipment.categories.button')}
+            </button>
+          )}
           <button className="px-4 py-2 border border-border-light bg-surface-container-lowest dark:bg-card-dark text-on-surface text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors cursor-pointer">
             <Download className="w-4 h-4" />
             {t('equipment.export')}
           </button>
-          <button
-            onClick={openCreateModal}
-            className="px-4 py-2 bg-primary-container text-white text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-primary-dark transition-colors shadow-sm cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            {t('equipment.addNew')}
-          </button>
+          {canEdit && (
+            <button
+              data-testid="eq-add-btn"
+              onClick={openCreateModal}
+              className="px-4 py-2 bg-primary-container text-white text-xs font-semibold rounded-lg flex items-center gap-2 hover:bg-primary-dark transition-colors shadow-sm cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              {t('equipment.addNew')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -464,6 +473,7 @@ export const EquipmentPage: React.FC = () => {
                             >
                               <History className="w-4 h-4" />
                             </button>
+                            {canEdit && (<>
                             <button
                               data-testid="eq-edit-btn"
                               onClick={() => openEditModal(eq)}
@@ -481,6 +491,7 @@ export const EquipmentPage: React.FC = () => {
                             >
                               <Archive className="w-4 h-4" />
                             </button>
+                            </>)}
                           </div>
                         </td>
                       </tr>
@@ -510,7 +521,7 @@ export const EquipmentPage: React.FC = () => {
                 <div className="flex gap-1">
                   <button data-testid="eq-view-btn" onClick={() => openViewModal(eq)} className="p-1 text-outline hover:text-primary dark:hover:text-brand-200"><Eye className="w-4 h-4" /></button>
                   <button data-testid="eq-history-btn" onClick={() => navigate(`/equipment/${eq.id}/history`)} className="p-1 text-outline hover:text-primary dark:hover:text-brand-200" title={t('equipment.history.open')} aria-label={t('equipment.history.open')}><History className="w-4 h-4" /></button>
-                  <button data-testid="eq-edit-btn" onClick={() => openEditModal(eq)} className="p-1 text-outline hover:text-primary dark:hover:text-brand-200"><Edit className="w-4 h-4" /></button>
+                  {canEdit && <button data-testid="eq-edit-btn" onClick={() => openEditModal(eq)} className="p-1 text-outline hover:text-primary dark:hover:text-brand-200" title={t('common.edit')} aria-label={t('common.edit')}><Edit className="w-4 h-4" /></button>}
                 </div>
               </div>
               <div className="text-xs text-secondary space-y-1">
@@ -759,13 +770,16 @@ export const EquipmentPage: React.FC = () => {
                   <Cpu className="w-4 h-4 text-primary dark:text-brand-300" />
                   {t('equipment.spec.title')}
                 </h4>
-                <button
-                  type="button"
-                  onClick={() => handleOpenSpecModal(selectedEq)}
-                  className="text-[11px] text-primary dark:text-brand-300 hover:underline font-semibold cursor-pointer"
-                >
-                  {t('equipment.spec.edit')}
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    data-testid="eq-spec-edit-btn"
+                    onClick={() => handleOpenSpecModal(selectedEq)}
+                    className="text-[11px] text-primary dark:text-brand-300 hover:underline font-semibold cursor-pointer"
+                  >
+                    {t('equipment.spec.edit')}
+                  </button>
+                )}
               </div>
 
               {currentSpec ? (
@@ -789,9 +803,11 @@ export const EquipmentPage: React.FC = () => {
               <Button variant="outline" onClick={() => navigate(`/equipment/${selectedEq.id}/history`)} data-testid="eq-history-link">
                 {t('equipment.history.open')}
               </Button>
-              <Button variant="primary" onClick={() => openEditModal(selectedEq)}>
-                {t('equipment.modal.edit')}
-              </Button>
+              {canEdit && (
+                <Button variant="primary" onClick={() => openEditModal(selectedEq)} data-testid="eq-view-edit-btn">
+                  {t('equipment.modal.edit')}
+                </Button>
+              )}
             </div>
           </div>
         ) : (

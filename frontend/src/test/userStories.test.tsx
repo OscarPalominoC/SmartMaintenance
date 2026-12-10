@@ -60,7 +60,7 @@ describe('Verificación de Historias de Usuario (HU-001 a HU-018)', () => {
   it('HU-003, HU-004 & HU-012: Gestiona inventario de equipos, categorías e historial', async () => {
     renderWithProviders(<EquipmentPage />);
     expect(screen.getByRole('heading', { name: /Equipment Directory|Directorio de Equipos/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Add New Equipment|Agregar Equipo/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Add New Equipment|Agregar Equipo/i })).toBeInTheDocument();
     expect(await screen.findByText(/Haas VF-2SS/i)).toBeInTheDocument();
   });
 
