@@ -21,7 +21,7 @@ export const ClosureSummary: React.FC<ClosureSummaryProps> = ({ order, signature
   const { t } = useTranslation();
   const permissions = usePermissions();
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
-  const approval = signatures.find((s) => s.type === 'SUPERVISOR');
+  const approval = signatures.find((s) => s.type === 'SUPERVISOR' || s.type === 'EXCEPTION');
   const showSelfie = !!approval?.has_selfie && canSeeSelfies(permissions);
 
   useEffect(() => {

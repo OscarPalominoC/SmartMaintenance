@@ -1276,7 +1276,8 @@
       "close": "Cerrar visor",
       "position": "{{current}} / {{total}}"
     },
-    "cameraUnavailable": "No se pudo abrir la cámara del equipo. Se usará el selector del dispositivo y la foto se marcará como de respaldo.",
+    "openPicker": "Abrir el selector del dispositivo",
+    "cameraUnavailable": "No se pudo abrir la cámara del equipo. Puedes usar el selector del dispositivo; la foto se marcará como de respaldo.",
     "videoLabel": "Vista de la cámara trasera",
     "capture": "Tomar foto",
     "closeCamera": "Cerrar cámara"

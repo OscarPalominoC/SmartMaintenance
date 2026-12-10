@@ -58,8 +58,10 @@ def test_upload_and_delete_are_audited() -> None:
         # Deleting needs SIGNATURES:delete, which the technician does not have.
         deleted = client.delete(f"/api/v1/work-orders/{order_id}/evidences/{evidence_id}", headers=t.owner)
         assert deleted.status_code == 204, deleted.text
-        actions = sorted(x["action"] for x in _audit(t))
-        assert actions == ["DELETE", "INSERT"]
+        rows = _audit(t)
+        assert sorted(x["action"] for x in rows) == ["DELETE", "INSERT"]
+        # Each entry points to the evidence row itself, not to the work order.
+        assert {x["record_id"] for x in rows} == {evidence_id}
 
 
 def test_source_is_stored_and_defaults_to_unknown() -> None:

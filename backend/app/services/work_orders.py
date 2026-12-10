@@ -846,10 +846,13 @@ class WorkOrderService:
                 )
                 await self.evidences.add(evidence)
                 evidences.append(evidence)
-            await AuditService(self.session).record(
-                actor, "evidencias", order.id, AuditAction.INSERT,
-                details=f"{len(evidences)} {stage} photo(s) on work order #{order.id}, source {source or 'unknown'}",
-            )
+            await self.session.flush()  # each audit entry points to its evidence's own id
+            audit = AuditService(self.session)
+            for evidence in evidences:
+                await audit.record(
+                    actor, "evidencias", evidence.id, AuditAction.INSERT,
+                    details=f"{stage} photo on work order #{order.id}, source {source or 'unknown'}",
+                )
             await self.evidences.save()
         except BaseException:
             await self.session.rollback()
@@ -950,6 +953,11 @@ class WorkOrderService:
                 detail="Only the assigned technician records signatures on this work order",
             )
         locked = await self.orders.lock(order.id)
+        if locked is not None and locked.technician_id != actor.id:  # reassigned meanwhile
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the assigned technician records signatures on this work order",
+            )
         if locked is None or locked.status != WorkOrderStatus.IN_PROGRESS:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -971,9 +979,10 @@ class WorkOrderService:
             signer_document=payload.signer_document,
         )
         await self.signatures.add(sig)
+        await self.session.flush()  # the audit entry points to the signature's own id
         signer = f", signer {payload.signer_name} ({payload.signer_document})" if payload.signer_name else ""
         await AuditService(self.session).record(
-            actor, "firmas_digitales", order.id, AuditAction.INSERT,
+            actor, "firmas_digitales", sig.id, AuditAction.INSERT,
             details=f"{payload.type} signature on work order #{order.id}{signer}",
         )
         await self.signatures.save()

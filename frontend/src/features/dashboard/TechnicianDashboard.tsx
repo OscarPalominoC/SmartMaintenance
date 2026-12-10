@@ -130,10 +130,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
 
   const handleStartOrder = async (wo: WorkOrder) => {
     try {
-      await workOrdersApi.update(wo.id, {
-        status: 'IN_PROGRESS',
-        start_date: new Date().toISOString(),
-      });
+      await workOrdersApi.update(wo.id, { status: 'IN_PROGRESS' });
       onRefresh();
       openExecution({ ...wo, status: 'IN_PROGRESS' });
     } catch (err) {

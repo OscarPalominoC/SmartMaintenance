@@ -65,6 +65,9 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [live, setLive] = useState<LiveState>('off');
+  const [videoReady, setVideoReady] = useState(false);
+  const [pickerFallback, setPickerFallback] = useState(false);
+  const mounted = useRef(true);
 
   const stopStream = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -74,7 +77,9 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
   // Every preview URL is revoked when the component goes away.
   useEffect(() => {
     const urls = previews.current;
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       urls.forEach((url) => URL.revokeObjectURL(url));
       urls.clear();
       stopStream();
@@ -150,27 +155,36 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
       return;
     }
     setLive('starting');
+    setPickerFallback(false);
+    setVideoReady(false);
     try {
-      streamRef.current = await media.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      const stream = await media.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
       setLive('on');
     } catch {
+      if (!mounted.current) return;
       setLive('off');
       setErrors([t('evidences.cameraUnavailable')]);
-      cameraInputRef.current?.click();
+      setPickerFallback(true);
     }
   };
 
   const closeCamera = () => {
     stopStream();
     setLive('off');
+    setVideoReady(false);
   };
 
   const takeFromVideo = () => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
     const context = canvas.getContext('2d');
     if (!context) return;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -277,6 +291,21 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
         </div>
       )}
 
+      {pickerFallback && (
+        <button
+          type="button"
+          onClick={() => {
+            setPickerFallback(false);
+            cameraInputRef.current?.click();
+          }}
+          className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white dark:text-bone flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+          data-testid="open-picker-fallback-btn"
+        >
+          <Camera className="w-4 h-4" aria-hidden="true" />
+          {t('evidences.openPicker')}
+        </button>
+      )}
+
       <input
         type="file"
         ref={cameraInputRef}
@@ -303,6 +332,7 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
             autoPlay
             playsInline
             muted
+            onLoadedMetadata={(event) => setVideoReady(event.currentTarget.videoWidth > 0)}
             aria-label={t('evidences.videoLabel')}
             className="w-full max-h-72 object-cover rounded-xl bg-slate-900"
             data-testid="live-camera-video"
@@ -311,8 +341,8 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
             <button
               type="button"
               onClick={takeFromVideo}
-              disabled={isPreparing || busy || full}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 disabled:opacity-50"
+              disabled={isPreparing || busy || full || !videoReady}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white dark:text-bone flex items-center gap-2 disabled:opacity-50"
               data-testid="live-camera-take"
             >
               <Camera className="w-4 h-4" aria-hidden="true" />

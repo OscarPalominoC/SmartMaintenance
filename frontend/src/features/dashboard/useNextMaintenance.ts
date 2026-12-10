@@ -32,7 +32,7 @@ export function useNextMaintenance(): Map<number, string> {
     const equipmentOfPlan = new Map(plans.map((p) => [p.id, p.equipment_id]));
     const next = new Map<number, string>();
     for (const ev of calendar) {
-      if (ev.status === 'COMPLETED') continue;
+      if (ev.status !== 'PENDING' && ev.status !== 'OVERDUE') continue;
       const equipmentId = equipmentOfPlan.get(ev.plan_id);
       if (equipmentId === undefined) continue;
       const current = next.get(equipmentId);

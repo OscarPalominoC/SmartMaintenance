@@ -19,7 +19,7 @@ import json
 import sys
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
 import httpx
@@ -433,7 +433,7 @@ class QA:
 
     def flow_reports_audit(self) -> None:
         F = "Reportes"
-        today = date.today()
+        today = datetime.now(UTC).date()
         body = {"type": "MAINTENANCE_REPORT", "format": "PDF",
                 "start_date": (today - timedelta(days=30)).isoformat(), "end_date": today.isoformat()}
         for role in ("OWNER", "WORKSHOP_MANAGER", "SUPERVISOR", "FIELD_TECHNICIAN", "OPERATOR", "EXTERNAL_CLIENT"):
@@ -600,12 +600,12 @@ class QA:
         if p.status_code == 201:
             c = self.check(F, "SUPERVISOR", "crear una ocurrencia", 201,
                            self.req("SUPERVISOR", "POST", "/maintenance/calendar",
-                                    json={"plan_id": p.json()["id"], "scheduled_date": (date.today() + timedelta(days=3)).isoformat()}))
+                                    json={"plan_id": p.json()["id"], "scheduled_date": (datetime.now(UTC).date() + timedelta(days=3)).isoformat()}))
             if c.status_code == 201:
                 cid = c.json()["id"]
                 self.check(F, "SUPERVISOR", "reprogramar la fecha de la ocurrencia", 200,
                            self.req("SUPERVISOR", "PATCH", f"/maintenance/calendar/{cid}",
-                                    json={"scheduled_date": (date.today() + timedelta(days=4)).isoformat()}),
+                                    json={"scheduled_date": (datetime.now(UTC).date() + timedelta(days=4)).isoformat()}),
                            note="el manual dice 'crear y editar ocurrencias'")
                 r = self.check(F, "SUPERVISOR", "marcar la ocurrencia COMPLETED sin OT, fotos ni firma", [403, 409],
                                self.req("SUPERVISOR", "PATCH", f"/maintenance/calendar/{cid}", json={"status": "COMPLETED"}),
@@ -678,6 +678,7 @@ def main() -> int:
               "Use a local server or pass --i-know-this-is-disposable.", file=sys.stderr)
         return 2
     qa = QA(args.base, args.password)
+    interrupted: list[str] = []
     for flow in (qa.flow_login, qa.flow_second_technician, qa.flow_evidences_and_review, qa.flow_assignment,
                  qa.flow_preventive, qa.flow_incidents, qa.flow_reports_audit, qa.flow_company, qa.flow_manual, qa.flow_tenant):
         try:
@@ -685,13 +686,17 @@ def main() -> int:
         except Exception as error:  # noqa: BLE001 - one broken flow must not hide the rest
             qa.observe("Alta", f"El flujo {flow.__name__} se interrumpió", repr(error)[:300])
             print(f"!! {flow.__name__}: {error!r}")
+            interrupted.append(flow.__name__)
     total = len(qa.run.checks)
     failed = [c for c in qa.run.checks if not c.ok]
     print(f"\n{total - len(failed)}/{total} verificaciones como se esperaba; {len(failed)} diferencias")
+    if interrupted:
+        print(f"Flujos interrumpidos: {', '.join(interrupted)}")
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump({"checks": [asdict(c) for c in qa.run.checks], "observations": qa.run.observations}, fh,
                   ensure_ascii=False, indent=2)
-    return 0 if not failed else 1
+    # A crashed flow skips its remaining checks: that must fail too, not pass unnoticed.
+    return 0 if not failed and not interrupted else 1
 
 
 if __name__ == "__main__":

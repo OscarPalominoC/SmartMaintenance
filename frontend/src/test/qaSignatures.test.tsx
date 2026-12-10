@@ -196,8 +196,12 @@ describe('CameraEvidenceCapture: live camera (C-40)', () => {
     const onUpload = vi.fn().mockResolvedValue(undefined);
     renderUi(<CameraEvidenceCapture counts={{ BEFORE: 0, AFTER: 0 }} onUpload={onUpload} />);
     fireEvent.click(screen.getByTestId('open-camera-btn'));
-    await screen.findByTestId('live-camera-video');
+    const video = await screen.findByTestId('live-camera-video');
     expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    Object.defineProperty(video, 'videoWidth', { value: 640, configurable: true });
+    Object.defineProperty(video, 'videoHeight', { value: 480, configurable: true });
+    fireEvent.loadedMetadata(video);
+    await waitFor(() => expect(screen.getByTestId('live-camera-take')).toBeEnabled());
     fireEvent.click(screen.getByTestId('live-camera-take'));
     await screen.findAllByTestId('queued-evidence');
     fireEvent.click(screen.getByTestId('confirm-upload-evidence-btn'));
@@ -217,12 +221,13 @@ describe('CameraEvidenceCapture: live camera (C-40)', () => {
     expect(onUpload.mock.calls[0][2]).toBe('FALLBACK');
   });
 
-  it('falls back to the device camera input when the browser refuses the camera', async () => {
+  it('offers a button for the device camera input when the browser refuses the camera', async () => {
     getUserMedia.mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' }));
     renderUi(<CameraEvidenceCapture counts={{ BEFORE: 0, AFTER: 0 }} onUpload={vi.fn()} />);
     const click = vi.spyOn(screen.getByTestId('camera-file-input'), 'click');
     fireEvent.click(screen.getByTestId('open-camera-btn'));
-    await waitFor(() => expect(click).toHaveBeenCalled());
+    fireEvent.click(await screen.findByTestId('open-picker-fallback-btn'));
+    expect(click).toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo abrir la cámara');
     expect(screen.queryByTestId('live-camera')).not.toBeInTheDocument();
   });

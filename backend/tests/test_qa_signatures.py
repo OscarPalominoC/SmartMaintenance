@@ -134,10 +134,12 @@ def test_the_signature_is_audited_without_the_image() -> None:
     with TestClient(app) as client:
         t = Tenant(client)
         order_id = t.order(submit=False)
-        assert client.post(_url(order_id), headers=t.h["FIELD_TECHNICIAN"], json=CLIENT).status_code == 201
+        created = client.post(_url(order_id), headers=t.h["FIELD_TECHNICIAN"], json=CLIENT)
+        assert created.status_code == 201
         logs = client.get("/api/v1/audit", headers=t.owner, params={"page[size]": 100}).json()["data"]
         rows = [x for x in logs if x["table_name"] == "firmas_digitales"]
         assert len(rows) == 1
+        assert rows[0]["record_id"] == created.json()["id"]
         assert "CLIENT" in rows[0]["details"] and "Laura" in rows[0]["details"]
         assert "base64" not in rows[0]["details"]
 

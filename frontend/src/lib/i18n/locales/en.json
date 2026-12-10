@@ -1276,7 +1276,8 @@
       "close": "Close viewer",
       "position": "{{current}} / {{total}}"
     },
-    "cameraUnavailable": "The device camera could not be opened. The device picker will be used and the photo will be marked as a fallback.",
+    "openPicker": "Open the device picker",
+    "cameraUnavailable": "The device camera could not be opened. You can use the device picker; the photo will be marked as a fallback.",
     "videoLabel": "Rear camera view",
     "capture": "Take photo",
     "closeCamera": "Close camera"

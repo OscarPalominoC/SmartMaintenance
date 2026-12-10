@@ -58,7 +58,7 @@ Origen: [`informe-qa-perfiles.md`](informe-qa-perfiles.md), con H-01 a H-11 y M-
 
 ### Cierre (principal)
 - [x] 5.1 `haiku-runner`: `mypy`, `bandit`, `pip-audit`, `npm audit` y los validadores de skills
-- [ ] 5.2 `/code-review` de `30523e7..HEAD` sin bloqueantes
+- [x] 5.2 `/code-review` de `30523e7..HEAD` sin bloqueantes
 
 ### Fuera de los agentes
 - [ ] 6.1 C-37 E2E Playwright (sesión aparte)

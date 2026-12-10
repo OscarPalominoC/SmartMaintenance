@@ -836,7 +836,8 @@ class ReportService:
                     pdf.cell(90, 5, f"Técnico Responsable: {o['technician']['name']}", ln=False)
 
                     # Signatures / Approval status
-                    has_supervisor_sig = any(s["type"] == "SUPERVISOR" for s in o["signatures"])
+                    # An exceptional closure by the owner or an ADMIN is also an approval (C-32).
+                    has_supervisor_sig = any(s["type"] in ("SUPERVISOR", "EXCEPTION") for s in o["signatures"])
                     has_tech_sig = any(s["type"] == "TECHNICIAN" for s in o["signatures"])
                     sig_status_text = "Firma Técnico: Registrada" if has_tech_sig else "Firma Técnico: Pendiente"
                     if has_supervisor_sig:
