@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
-import { Eraser, Check } from 'lucide-react';
+import { Eraser, Check, AlertTriangle } from 'lucide-react';
 
 interface SignaturePadProps {
   onSave: (signatureBase64: string) => void;
@@ -14,6 +14,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
+  const [showEmptyWarning, setShowEmptyWarning] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -54,6 +55,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
     ctx.moveTo(x, y);
     setIsDrawing(true);
     setHasDrawn(true);
+    setShowEmptyWarning(false);
   };
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -82,6 +84,10 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
   };
 
   const handleSave = () => {
+    if (!hasDrawn) {
+      setShowEmptyWarning(true);
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dataUrl = canvas.toDataURL('image/png');
@@ -118,7 +124,17 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
         />
       </div>
 
-      <p className="text-xs text-slate-400 text-center">{t('signaturePad.hint')}</p>
+      <p className="text-xs text-slate-500 dark:text-bone-400 text-center">{t('signaturePad.hint')}</p>
+      {showEmptyWarning && (
+        <p
+          role="alert"
+          className="flex items-center justify-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300"
+          data-testid="signature-empty-warning"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          {t('signaturePad.empty')}
+        </p>
+      )}
 
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="secondary" size="sm" onClick={onCancel}>
@@ -127,7 +143,6 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel, ti
         <Button
           variant="primary"
           size="sm"
-          disabled={!hasDrawn}
           onClick={handleSave}
           leftIcon={<Check className="w-4 h-4" />}
         >

@@ -118,7 +118,7 @@ export const WorkshopLeadDashboard: React.FC<WorkshopLeadDashboardProps> = ({
         >
           <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('workshop.kpi.inProgress')}</span>
           <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-bone mt-2">{inProgressOrders.length}</p>
-          <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-1">En taller / campo</p>
+          <p className="text-[11px] text-slate-500 dark:text-bone-400 mt-1">{t('workshop.kpi.inProgressField')}</p>
         </div>
 
         <div

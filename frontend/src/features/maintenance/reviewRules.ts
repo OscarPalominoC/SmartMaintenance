@@ -26,3 +26,18 @@ export function canSeeSelfies(permissions: { isOwner: boolean; hasRole: HasRole 
 export function canCloseByException(permissions: { canViewAudit: boolean }): boolean {
   return permissions.canViewAudit;
 }
+
+const DISPATCHER_ROLES = ['ADMIN', 'SUPERVISOR', 'WORKSHOP_MANAGER'] as const;
+
+/**
+ * Who may reassign, cancel, change the priority or edit an order: the owner or an active
+ * ADMIN, SUPERVISOR or WORKSHOP_MANAGER. The technician only takes notes and starts own orders (C-30).
+ */
+export function canDispatchOrders(permissions: { isOwner: boolean; hasRole: HasRole }): boolean {
+  return permissions.isOwner || DISPATCHER_ROLES.some((code) => permissions.hasRole(code));
+}
+
+/** Signatures are taken by the assigned technician while the order is in progress (C-30). */
+export function canSignOrder(user: User | null, order: WorkOrder): boolean {
+  return isAssignedTechnician(user, order) && order.status === 'IN_PROGRESS';
+}

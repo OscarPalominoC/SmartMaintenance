@@ -392,7 +392,10 @@
       "edit": "Edit work order",
       "create": "Create a work order",
       "details": "Details",
-      "editShort": "Edit order"
+      "editShort": "Edit order",
+      "tabActivities": "Activities ({{count}})",
+      "tabEvidences": "Evidence ({{count}})",
+      "tabSignatures": "Signatures ({{count}})"
     },
     "form": {
       "type": "Maintenance type",
@@ -423,7 +426,14 @@
       "sign": "Sign on screen",
       "empty": "No signatures yet.",
       "validated": "Digital signature validated",
-      "imageAlt": "Signature"
+      "imageAlt": "Signature",
+      "tabsLabel": "Who signs",
+      "mine": "My signature",
+      "client": "Client signature",
+      "signerName": "Signer's name",
+      "signerDocument": "ID document",
+      "identityHint": "Enter the signer's name (at least {{nameMin}} characters) and document (at least {{docMin}}) to open the signature box.",
+      "signedBy": "Signed by {{name}} ({{document}}) — recorded by {{registrar}}"
     }
   },
   "alerts": {
@@ -559,7 +569,9 @@
     "toast": {
       "planCreated": "Recurring plan created",
       "scheduled": "Maintenance date scheduled",
-      "statusUpdated": "Event status updated"
+      "statusUpdated": "Event status updated",
+      "skipped": "Occurrence skipped",
+      "rescheduled": "Occurrence rescheduled"
     },
     "defaultPlanDescription": "Recurring preventive maintenance",
     "planForm": {
@@ -582,7 +594,21 @@
       "planOption": "{{equipment}} (every {{count}} days)",
       "unknownEquipment": "Plan"
     },
-    "planNumber": "Plan #{{id}} equipment"
+    "planNumber": "Plan #{{id}} equipment",
+    "reschedule": "Reschedule",
+    "skip": "Skip",
+    "skipReasonShown": "Reason: {{reason}}",
+    "skipForm": {
+      "title": "Skip this occurrence",
+      "reason": "Reason",
+      "help": "Between {{min}} and {{max}} characters. It is recorded in the audit trail.",
+      "submit": "Skip occurrence"
+    },
+    "moveForm": {
+      "title": "Reschedule occurrence",
+      "date": "New date",
+      "submit": "Reschedule"
+    }
   },
   "incidents": {
     "title": "Incidents",
@@ -905,7 +931,9 @@
       "CRITICAL": "Critical",
       "TECHNICIAN": "Technician",
       "SUPERVISOR": "Supervisor",
-      "CLIENT": "Client"
+      "CLIENT": "Client",
+      "EXCEPTION": "Exceptional closure",
+      "SKIPPED": "Skipped"
     },
     "search": "Search",
     "quickAdd": "Quick Add",
@@ -964,7 +992,10 @@
       "navigate": "↑ ↓ to move",
       "select": "Enter to open",
       "escape": "Esc to close",
-      "results": "{{count}} results"
+      "results": "{{count}} results",
+      "priority": "Priority: {{value}}",
+      "urgency": "Urgency: {{value}}",
+      "location": "Location: {{value}}"
     },
     "close": "Close",
     "noLocation": "No location",
@@ -1041,7 +1072,8 @@
       "inProgress": "In progress",
       "inProgressHint": "Needs approval",
       "completed": "Completed",
-      "completedHint": "Closed with a signature"
+      "completedHint": "Closed with a signature",
+      "inProgressField": "In the workshop / field"
     },
     "noTechnicians": "No technicians registered",
     "manage": "Manage",
@@ -1067,7 +1099,9 @@
       "consumables": "Replace consumables / lubricate",
       "test": "Run test and calibration"
     },
-    "executionTitle": "Technical execution - WO #{{id}}"
+    "executionTitle": "Technical execution - WO #{{id}}",
+    "priorityLabel": "Priority: {{priority}}",
+    "resumeOrder": "Run checklist and signature"
   },
   "operator": {
     "title": "Machine Operator Dashboard",
@@ -1241,7 +1275,11 @@
       "next": "Next photo",
       "close": "Close viewer",
       "position": "{{current}} / {{total}}"
-    }
+    },
+    "cameraUnavailable": "The device camera could not be opened. The device picker will be used and the photo will be marked as a fallback.",
+    "videoLabel": "Rear camera view",
+    "capture": "Take photo",
+    "closeCamera": "Close camera"
   },
   "review": {
     "title": "Closure review",
@@ -1285,7 +1323,8 @@
     "userFallback": "User #{{id}}",
     "signatureTechnician": "Technician signature",
     "signatureClient": "Client signature",
-    "consentAccept": "I authorize the processing of my selfie as described in the"
+    "consentAccept": "I authorize the processing of my selfie as described in the",
+    "photoWarning": "Some photos were not taken with the app camera or were taken more than 24 hours ago. Check them before approving."
   },
   "selfie": {
     "start": "Turn on front camera",
@@ -1306,13 +1345,15 @@
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
     "subtitle": "Manage your personal information, security and app preferences",
-    "updatePassword": "Update password"
+    "updatePassword": "Update password",
+    "personalInfo": "Personal information"
   },
   "signaturePad": {
     "title": "Sign off",
     "clear": "Clear",
     "hint": "Sign with the mouse or your finger inside the box.",
-    "save": "Save signature"
+    "save": "Save signature",
+    "empty": "Draw the signature before saving it."
   },
   "privacy": {
     "title": "Privacy Policy",

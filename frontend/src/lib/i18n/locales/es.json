@@ -392,7 +392,10 @@
       "edit": "Editar orden de trabajo",
       "create": "Crear orden de trabajo",
       "details": "Detalles",
-      "editShort": "Editar orden"
+      "editShort": "Editar orden",
+      "tabActivities": "Actividades ({{count}})",
+      "tabEvidences": "Evidencias ({{count}})",
+      "tabSignatures": "Firmas ({{count}})"
     },
     "form": {
       "type": "Tipo de mantenimiento",
@@ -423,7 +426,14 @@
       "sign": "Firmar en Pantalla",
       "empty": "No hay firmas capturadas aún.",
       "validated": "Firma digital validada",
-      "imageAlt": "Firma"
+      "imageAlt": "Firma",
+      "tabsLabel": "Quién firma",
+      "mine": "Mi firma",
+      "client": "Firma del cliente",
+      "signerName": "Nombre de quien firma",
+      "signerDocument": "Documento de identidad",
+      "identityHint": "Escribe el nombre (mínimo {{nameMin}} caracteres) y el documento (mínimo {{docMin}}) de quien firma para abrir el recuadro de firma.",
+      "signedBy": "Firmado por {{name}} ({{document}}) — registrado por {{registrar}}"
     }
   },
   "alerts": {
@@ -559,7 +569,9 @@
     "toast": {
       "planCreated": "Plan periódico configurado",
       "scheduled": "Fecha de mantenimiento agendada",
-      "statusUpdated": "Estado del evento actualizado"
+      "statusUpdated": "Estado del evento actualizado",
+      "skipped": "Ocurrencia omitida",
+      "rescheduled": "Ocurrencia reprogramada"
     },
     "defaultPlanDescription": "Mantenimiento preventivo periódico",
     "planForm": {
@@ -582,7 +594,21 @@
       "planOption": "{{equipment}} (cada {{count}} días)",
       "unknownEquipment": "Plan"
     },
-    "planNumber": "Equipo del plan #{{id}}"
+    "planNumber": "Equipo del plan #{{id}}",
+    "reschedule": "Reprogramar",
+    "skip": "Omitir",
+    "skipReasonShown": "Motivo: {{reason}}",
+    "skipForm": {
+      "title": "Omitir esta ocurrencia",
+      "reason": "Motivo",
+      "help": "Entre {{min}} y {{max}} caracteres. Quedará registrado en la auditoría.",
+      "submit": "Omitir ocurrencia"
+    },
+    "moveForm": {
+      "title": "Reprogramar ocurrencia",
+      "date": "Nueva fecha",
+      "submit": "Reprogramar"
+    }
   },
   "incidents": {
     "title": "Incidentes",
@@ -905,7 +931,9 @@
       "CRITICAL": "Crítica",
       "TECHNICIAN": "Técnico",
       "SUPERVISOR": "Supervisor",
-      "CLIENT": "Cliente"
+      "CLIENT": "Cliente",
+      "EXCEPTION": "Cierre por excepción",
+      "SKIPPED": "Omitido"
     },
     "search": "Buscar",
     "quickAdd": "Agregar Rápido",
@@ -964,7 +992,10 @@
       "navigate": "↑ ↓ para moverte",
       "select": "Enter para abrir",
       "escape": "Esc para cerrar",
-      "results": "{{count}} resultados"
+      "results": "{{count}} resultados",
+      "priority": "Prioridad: {{value}}",
+      "urgency": "Urgencia: {{value}}",
+      "location": "Ubicación: {{value}}"
     },
     "close": "Cerrar",
     "noLocation": "Sin ubicación",
@@ -1041,7 +1072,8 @@
       "inProgress": "En ejecución",
       "inProgressHint": "Requiere aprobación",
       "completed": "Terminadas",
-      "completedHint": "Cerradas con firma"
+      "completedHint": "Cerradas con firma",
+      "inProgressField": "En taller / campo"
     },
     "noTechnicians": "No hay técnicos registrados",
     "manage": "Gestionar",
@@ -1067,7 +1099,9 @@
       "consumables": "Reemplazo de consumibles / lubricación",
       "test": "Prueba de funcionamiento y calibración"
     },
-    "executionTitle": "Ejecución técnica - OT #{{id}}"
+    "executionTitle": "Ejecución técnica - OT #{{id}}",
+    "priorityLabel": "Prioridad: {{priority}}",
+    "resumeOrder": "Ejecutar checklist y firma"
   },
   "operator": {
     "title": "Panel del Operario",
@@ -1241,7 +1275,11 @@
       "next": "Foto siguiente",
       "close": "Cerrar visor",
       "position": "{{current}} / {{total}}"
-    }
+    },
+    "cameraUnavailable": "No se pudo abrir la cámara del equipo. Se usará el selector del dispositivo y la foto se marcará como de respaldo.",
+    "videoLabel": "Vista de la cámara trasera",
+    "capture": "Tomar foto",
+    "closeCamera": "Cerrar cámara"
   },
   "review": {
     "title": "Revisión del cierre",
@@ -1285,7 +1323,8 @@
     "userFallback": "Usuario #{{id}}",
     "signatureTechnician": "Firma del técnico",
     "signatureClient": "Firma del cliente",
-    "consentAccept": "Autorizo el tratamiento de mi selfie como se describe en la"
+    "consentAccept": "Autorizo el tratamiento de mi selfie como se describe en la",
+    "photoWarning": "Hay fotos que no se tomaron con la cámara de la aplicación o que se tomaron hace más de 24 horas. Revísalas antes de aprobar."
   },
   "selfie": {
     "start": "Activar cámara frontal",
@@ -1306,13 +1345,15 @@
     "newPassword": "Nueva contraseña",
     "confirmPassword": "Confirmar nueva contraseña",
     "subtitle": "Gestiona tu información personal, tu seguridad y las preferencias de la aplicación",
-    "updatePassword": "Actualizar contraseña"
+    "updatePassword": "Actualizar contraseña",
+    "personalInfo": "Información personal"
   },
   "signaturePad": {
     "title": "Firmar conformidad",
     "clear": "Limpiar trazo",
     "hint": "Firme con el cursor o el dedo dentro del recuadro.",
-    "save": "Guardar firma"
+    "save": "Guardar firma",
+    "empty": "Dibuja la firma antes de guardarla."
   },
   "privacy": {
     "title": "Política de Privacidad",

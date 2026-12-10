@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Camera, CheckCircle2, Loader2, Trash2, Upload, X } from 'lucide-react';
 import { compressImage } from '../../../lib/utils/imageCompression';
-import type { EvidenceStage } from '../../../types/domain';
+import type { EvidenceSource, EvidenceStage } from '../../../types/domain';
 
 /** C-15: 1 to 10 photos per stage; the server enforces the same limits. */
 export const MAX_EVIDENCES_PER_STAGE = 10;
@@ -20,13 +20,19 @@ interface QueuedPhoto {
   key: string;
   file: Blob;
   preview: string;
+  source: EvidenceSource;
 }
+
+type LiveState = 'off' | 'starting' | 'on';
 
 interface CameraEvidenceCaptureProps {
   /** Photos already uploaded per stage. */
   counts: Record<EvidenceStage, number>;
-  /** Uploads the queued photos of a stage; rejects to keep them queued for a retry. */
-  onUpload: (stage: EvidenceStage, files: Blob[]) => Promise<void>;
+  /**
+   * Uploads the queued photos of a stage; rejects to keep them queued for a retry.
+   * `source` is LIVE only when every photo came from the in-app camera (C-40).
+   */
+  onUpload: (stage: EvidenceStage, files: Blob[], source: EvidenceSource) => Promise<void>;
   isLoading?: boolean;
 }
 
@@ -56,15 +62,32 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
   const previews = useRef(new Set<string>());
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [live, setLive] = useState<LiveState>('off');
+
+  const stopStream = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  };
 
   // Every preview URL is revoked when the component goes away.
   useEffect(() => {
-    const live = previews.current;
+    const urls = previews.current;
     return () => {
-      live.forEach((url) => URL.revokeObjectURL(url));
-      live.clear();
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+      stopStream();
     };
   }, []);
+
+  // Attach the stream once the <video> exists.
+  useEffect(() => {
+    if (live === 'on' && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play?.()?.catch?.(() => undefined);
+    }
+  }, [live]);
 
   const release = (items: QueuedPhoto[]) => {
     items.forEach((item) => {
@@ -77,9 +100,7 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
   const used = counts[stage] + queue.length;
   const busy = isLoading || isUploading;
 
-  const handleFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(event.target.files ?? []);
-    event.target.value = ''; // the same photo can be picked again
+  const enqueue = async (picked: File[], source: EvidenceSource) => {
     if (picked.length === 0) return;
     const problems: string[] = [];
     const room = Math.max(0, MAX_EVIDENCES_PER_STAGE - used);
@@ -104,7 +125,7 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
         }
         const preview = URL.createObjectURL(ready);
         previews.current.add(preview);
-        accepted.push({ key: `${Date.now()}-${accepted.length}-${file.name}`, file: ready, preview });
+        accepted.push({ key: `${Date.now()}-${accepted.length}-${file.name}`, file: ready, preview, source });
       }
     } finally {
       setIsPreparing(false);
@@ -112,6 +133,55 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
     if (overLimit > 0) problems.push(t('evidences.limitReached', { max: MAX_EVIDENCES_PER_STAGE, count: overLimit }));
     setErrors(problems);
     if (accepted.length) setQueues((prev) => ({ ...prev, [stage]: [...prev[stage], ...accepted] }));
+  };
+
+  // Photos from the device pickers may come from the gallery, so they count as FALLBACK.
+  const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(event.target.files ?? []);
+    event.target.value = ''; // the same photo can be picked again
+    return enqueue(picked, 'FALLBACK');
+  };
+
+  // Rear camera through getUserMedia; without it, or when it is refused, the device picker.
+  const openCamera = async () => {
+    const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+    if (!media?.getUserMedia) {
+      cameraInputRef.current?.click();
+      return;
+    }
+    setLive('starting');
+    try {
+      streamRef.current = await media.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      setLive('on');
+    } catch {
+      setLive('off');
+      setErrors([t('evidences.cameraUnavailable')]);
+      cameraInputRef.current?.click();
+    }
+  };
+
+  const closeCamera = () => {
+    stopStream();
+    setLive('off');
+  };
+
+  const takeFromVideo = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        void enqueue([new File([blob], `live-${Date.now()}.jpg`, { type: 'image/jpeg' })], 'LIVE');
+      },
+      'image/jpeg',
+      0.9,
+    );
   };
 
   const removeQueued = (key: string) => {
@@ -133,7 +203,8 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
     const uploading = queue;
     setIsUploading(true);
     try {
-      await onUpload(stage, uploading.map((item) => item.file));
+      const source: EvidenceSource = uploading.every((item) => item.source === 'LIVE') ? 'LIVE' : 'FALLBACK';
+      await onUpload(stage, uploading.map((item) => item.file), source);
       release(uploading);
       setQueues((prev) => ({ ...prev, [stage]: prev[stage].filter((item) => !uploading.includes(item)) }));
       setErrors([]);
@@ -225,11 +296,46 @@ export const CameraEvidenceCapture: React.FC<CameraEvidenceCaptureProps> = ({ co
         data-testid="gallery-file-input"
       />
 
+      {live === 'on' && (
+        <div className="space-y-2" data-testid="live-camera">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            aria-label={t('evidences.videoLabel')}
+            className="w-full max-h-72 object-cover rounded-xl bg-slate-900"
+            data-testid="live-camera-video"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={takeFromVideo}
+              disabled={isPreparing || busy || full}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 disabled:opacity-50"
+              data-testid="live-camera-take"
+            >
+              <Camera className="w-4 h-4" aria-hidden="true" />
+              {t('evidences.capture')}
+            </button>
+            <button
+              type="button"
+              onClick={closeCamera}
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-bone-300 flex items-center gap-2"
+              data-testid="live-camera-close"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+              {t('evidences.closeCamera')}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           type="button"
-          disabled={isPreparing || busy || full}
-          onClick={() => cameraInputRef.current?.click()}
+          disabled={isPreparing || busy || full || live !== 'off'}
+          onClick={() => void openCamera()}
           className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 transition disabled:opacity-50"
           data-testid="open-camera-btn"
         >

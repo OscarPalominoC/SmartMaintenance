@@ -210,6 +210,7 @@ describe('Nuevas Historias de Usuario (HU-011 a HU-042)', () => {
   it('HU-021 a HU-027: Technician Dashboard permite ver órdenes asignadas y modal de ejecución', () => {
     renderWithProviders(
       <TechnicianDashboard
+        currentUserId={4}
         workOrders={mockWorkOrders}
         equipments={mockEquipments}
         onRefresh={vi.fn()}
@@ -242,7 +243,7 @@ describe('Nuevas Historias de Usuario (HU-011 a HU-042)', () => {
   /* ─────────────────────────────────────────────────────────────
      HU-032 a HU-037: Auditor / Cliente Externo
   ────────────────────────────────────────────────────────────── */
-  it('HU-032 a HU-037: Executive Audit Dashboard presenta trazabilidad y botón de exportación', () => {
+  it('HU-032 a HU-037: Executive Audit Dashboard presenta trazabilidad y botón de exportación', async () => {
     renderWithProviders(
       <ExecutiveAuditDashboard
         metrics={mockMetrics}
@@ -253,7 +254,7 @@ describe('Nuevas Historias de Usuario (HU-011 a HU-042)', () => {
     );
 
     expect(screen.getByTestId('executive-audit-dashboard')).toBeInTheDocument();
-    expect(screen.getByTestId('export-audit-btn')).toBeInTheDocument();
+    expect(await screen.findByTestId('export-audit-btn')).toBeInTheDocument();
   });
 
   /* ─────────────────────────────────────────────────────────────

@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { AlertTriangle, ArrowRight, ClipboardList, Search, Users, Wrench, X } from 'lucide-react';
 import { searchApi } from '../../lib/api/services';
 import { apiErrorMessage } from '../../lib/api/apiErrors';
 import type { GlobalSearchItem, GlobalSearchResult } from '../../types/domain';
 import { KEY_ESCAPE } from '../../lib/brand';
+import { enumLabel } from '../../lib/utils/formatters';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -22,6 +24,17 @@ const GROUPS: { key: keyof GlobalSearchResult; labelKey: string; icon: React.Rea
   { key: 'incidents', labelKey: 'common.searchModal.incidents', icon: <AlertTriangle className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" /> },
   { key: 'users', labelKey: 'common.searchModal.users', icon: <Users className="w-3.5 h-3.5 text-violet-500" aria-hidden="true" /> },
 ];
+
+/** The second line of a result, composed from its fields in the active language (C-46). */
+export function searchSubtitle(item: GlobalSearchItem, t: TFunction): string | null {
+  const parts: string[] = [];
+  if (item.status) parts.push(enumLabel(item.status));
+  if (item.priority) parts.push(t('common.searchModal.priority', { value: enumLabel(item.priority) }));
+  if (item.urgency) parts.push(t('common.searchModal.urgency', { value: enumLabel(item.urgency) }));
+  if (item.location) parts.push(t('common.searchModal.location', { value: item.location }));
+  // Users carry no structured fields: their line is the e-mail the server sends.
+  return parts.length > 0 ? parts.join(' · ') : (item.subtitle ?? null);
+}
 
 const optionId = (item: GlobalSearchItem) => `global-search-option-${item.type}-${item.id}`;
 
@@ -199,6 +212,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                     {results[group.key].map((item) => {
                       const index = flat.indexOf(item);
                       const selected = index === active;
+                      const subtitle = searchSubtitle(item, t);
                       return (
                         <div
                           key={`${item.type}-${item.id}`}
@@ -213,7 +227,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                         >
                           <div>
                             <p className="text-xs font-semibold text-slate-900 dark:text-bone">{item.title}</p>
-                            {item.subtitle && <p className="text-[11px] text-slate-500 dark:text-bone-400">{item.subtitle}</p>}
+                            {subtitle && <p className="text-[11px] text-slate-500 dark:text-bone-400">{subtitle}</p>}
                           </div>
                           <ArrowRight
                             className={`w-4 h-4 text-slate-400 transition ${selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}

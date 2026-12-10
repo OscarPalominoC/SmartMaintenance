@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { WorkOrder, Equipment, EvidenceStage, WorkOrderEvidence } from '../../types/domain';
+import { WorkOrder, Equipment, EvidenceSource, EvidenceStage, WorkOrderEvidence } from '../../types/domain';
 import { workOrdersApi } from '../../lib/api/services';
 import { useApiErrorToast } from '../../lib/api/apiErrors';
 import { useToast } from '../../app/providers/ToastProvider';
@@ -65,8 +65,8 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Filter orders for technician
-  const myOrders = workOrders; // In real usage filtered by currentUserId
+  // Only the orders assigned to this technician: camera and signature work on those alone (C-30).
+  const myOrders = workOrders.filter(o => currentUserId != null && o.technician_id === currentUserId);
 
   const todayOrders = myOrders.filter(o => o.status === 'ASSIGNED' || o.status === 'IN_PROGRESS' || o.status === 'OPEN');
   const completedOrders = myOrders.filter(o => o.status === 'COMPLETED');
@@ -111,12 +111,12 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
     setExecModalOpen(false);
   };
 
-  const handleUploadEvidences = async (stage: EvidenceStage, files: Blob[]) => {
+  const handleUploadEvidences = async (stage: EvidenceStage, files: Blob[], source: EvidenceSource) => {
     if (!selectedWo) return;
     const orderId = selectedWo.id;
     setIsUploadingEvidence(true);
     try {
-      const fresh = await workOrdersApi.uploadEvidences(orderId, stage, files);
+      const fresh = await workOrdersApi.uploadEvidences(orderId, stage, files, source);
       if (openOrderId.current === orderId) setEvidences((prev) => [...prev, ...fresh]);
     } catch (err) {
       showApiError(err);
@@ -279,7 +279,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                           {enumLabel(wo.status)}
                         </span>
                         <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-bone-400 font-medium">
-                          Prioridad: {wo.priority}
+                          {t('technician.priorityLabel', { priority: enumLabel(wo.priority) })}
                         </span>
                       </div>
                       <h3 className="font-semibold text-slate-800 dark:text-bone-200 text-sm mt-1">
@@ -308,7 +308,7 @@ export const TechnicianDashboard: React.FC<TechnicianDashboardProps> = ({
                         data-testid={`resume-wo-${wo.id}`}
                       >
                         <ListTodo className="w-4 h-4" />
-                        Ejecutar Checklist & Firma
+                        {t('technician.resumeOrder')}
                       </button>
                     ) : (
                       <button

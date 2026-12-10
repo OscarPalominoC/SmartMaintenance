@@ -185,7 +185,7 @@ describe('Technician: finishing requires start and end photos', () => {
   it('the finish button stays disabled until both stages have photos', async () => {
     const getEvidences = vi.spyOn(workOrdersApi, 'getEvidences').mockResolvedValue([evidence(1, 'BEFORE')]);
     vi.spyOn(workOrdersApi, 'getEvidenceBlob').mockResolvedValue(new Blob(['x']));
-    renderUi(<TechnicianDashboard workOrders={[order]} equipments={[]} onRefresh={vi.fn()} onNavigate={vi.fn()} />);
+    renderUi(<TechnicianDashboard currentUserId={4} workOrders={[order]} equipments={[]} onRefresh={vi.fn()} onNavigate={vi.fn()} />);
     fireEvent.click(screen.getByTestId('resume-wo-1'));
     await waitFor(() => expect(getEvidences).toHaveBeenCalledWith(1));
     const finish = await screen.findByTestId('confirm-complete-wo-btn');
@@ -213,7 +213,7 @@ describe('Technician: a late response never shows another order photos', () => {
         : Promise.resolve([]),
     );
     vi.spyOn(workOrdersApi, 'getEvidenceBlob').mockResolvedValue(new Blob(['x']));
-    renderUi(<TechnicianDashboard workOrders={orders} equipments={[]} onRefresh={vi.fn()} onNavigate={vi.fn()} />);
+    renderUi(<TechnicianDashboard currentUserId={4} workOrders={orders} equipments={[]} onRefresh={vi.fn()} onNavigate={vi.fn()} />);
     fireEvent.click(screen.getByTestId('resume-wo-1'));
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.click(screen.getByTestId('resume-wo-2'));

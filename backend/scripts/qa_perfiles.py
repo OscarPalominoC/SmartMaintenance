@@ -13,12 +13,13 @@ segunda empresa.
 from __future__ import annotations
 
 import argparse
+import base64
 import io
 import json
 import sys
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlparse
 
 import httpx
@@ -71,6 +72,11 @@ def png_signature() -> bytes:
     buf = io.BytesIO()
     img.save(buf, "PNG")
     return buf.getvalue()
+
+
+def png_data_uri() -> str:
+    """The signature pad output: a PNG data URI that is not blank (C-31)."""
+    return "data:image/png;base64," + base64.b64encode(png_signature()).decode()
 
 
 class QA:
@@ -262,7 +268,7 @@ class QA:
                    self.req("OWNER", "PATCH", f"/work-orders/{oid}", json={"priority": "LOW"}))
         self.check(F, "FIELD_TECHNICIAN", "firmar una OT COMPLETED", 409,
                    self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/signatures",
-                            json={"type": "TECHNICIAN", "signature": "data:image/png;base64,AAAA"}))
+                            json={"type": "TECHNICIAN", "signature": png_data_uri()}))
         if ev:
             r = self.check(F, "OWNER", "borrar una evidencia de una OT COMPLETED", 409,
                            self.req("OWNER", "DELETE", f"/work-orders/{oid}/evidences/{ev[0]['id']}"),
@@ -283,8 +289,8 @@ class QA:
         r = self.check("Ciclo OT", "FIELD_TECHNICIAN", f"iniciar la OT #{oid} (ASSIGNED -> IN_PROGRESS)", 200,
                        self.req("FIELD_TECHNICIAN", "PATCH", f"/work-orders/{oid}", json={"status": "IN_PROGRESS"}))
         self.check("Ciclo OT", "-", "start_date se fija al iniciar", 200, r, note=f"start_date={r.json().get('start_date')}")
-        tsig = {"type": "TECHNICIAN", "signature": "data:image/png;base64,iVBORw0KGgo="}
-        csig = {"type": "CLIENT", "signature": "data:image/png;base64,iVBORw0KGgo="}
+        tsig = {"type": "TECHNICIAN", "signature": png_data_uri()}
+        csig = {"type": "CLIENT", "signature": png_data_uri(), "signer_name": "Ana Ruiz", "signer_document": "12345678"}
         self.check(F, "FIELD_TECHNICIAN", "firma de técnico en su OT", 201,
                    self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/signatures", json=tsig))
         self.check(F, "SUPERVISOR", "firma de TÉCNICO en nombre de otro", 403,
@@ -294,21 +300,12 @@ class QA:
         self.check(F, "SUPERVISOR", "firma tipo SUPERVISOR por el endpoint genérico", 422,
                    self.req("SUPERVISOR", "POST", f"/work-orders/{oid}/signatures",
                             json={"type": "SUPERVISOR", "signature": "x"}))
-        r = self.check(F, "EXTERNAL_CLIENT", "firma de CLIENTE (recibido a satisfacción)", 201,
-                       self.req("EXTERNAL_CLIENT", "POST", f"/work-orders/{oid}/signatures", json=csig),
-                       note="el cliente externo es quien debería firmar la conformidad")
-        if r.status_code == 403:
-            self.observe("Media", "El cliente externo no puede firmar la conformidad",
-                         "EXTERNAL_CLIENT solo tiene SIGNATURES_READ, así que POST /signatures con type=CLIENT responde 403. "
-                         "Hoy la firma CLIENT solo la puede registrar un usuario interno con SIGNATURES:write.")
-        r = self.check(F, "FIELD_TECHNICIAN", "el técnico registra una firma tipo CLIENTE", [403],
-                       self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/signatures", json=csig),
-                       note="la firma de cliente no debería poder registrarla el técnico a su nombre")
-        if r.status_code == 201:
-            self.observe("Alta", "La firma 'CLIENT' la registra cualquier usuario interno",
-                         f"El técnico registró en la OT #{oid} una firma type=CLIENT con su propio user_id (HTTP 201). "
-                         "No hay comprobación de quién es el cliente ni de que el contenido sea una imagen de firma: "
-                         "acepta cualquier texto (p. ej. 'data:image/png;base64,iVBORw0KGgo=').")
+        self.check(F, "EXTERNAL_CLIENT", "firma de CLIENTE por el cliente externo (solo lectura)", 403,
+                   self.req("EXTERNAL_CLIENT", "POST", f"/work-orders/{oid}/signatures", json=csig),
+                   note="la firma del cliente se toma en el dispositivo del técnico asignado (C-30)")
+        self.check(F, "SUPERVISOR", "firma de CLIENTE en una OT que no es suya", 403,
+                   self.req("SUPERVISOR", "POST", f"/work-orders/{oid}/signatures", json=csig),
+                   note="solo el técnico asignado firma, con nombre y documento del cliente")
         r = self.check(F, "FIELD_TECHNICIAN", "firma con contenido arbitrario (no es imagen)", [422],
                        self.req("FIELD_TECHNICIAN", "POST", f"/work-orders/{oid}/signatures",
                                 json={"type": "TECHNICIAN", "signature": "hola"}))
@@ -398,7 +395,7 @@ class QA:
                                        "selfie": ("s.jpg", jpeg_with_exif(), "image/jpeg")}))
         cal2 = self.req("WORKSHOP_MANAGER", "GET", "/maintenance/calendar").json()
         done = next(c for c in cal2 if c["id"] == overdue["id"])
-        expected_next = (date.today() + timedelta(days=plan["frequency_days"])).isoformat()
+        expected_next = (datetime.now(UTC).date() + timedelta(days=plan["frequency_days"])).isoformat()
         nxt = [c for c in cal2 if c["plan_id"] == overdue["plan_id"] and c["scheduled_date"] == expected_next]
         ok = done["status"] == "COMPLETED" and len(nxt) == 1
         self.n += 1

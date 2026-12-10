@@ -14,9 +14,10 @@ import {
   WorkOrderReview,
   EvidenceStage,
   WorkOrderSignature,
-  SignatureType,
+  EvidenceSource,
   WorkOrderCreatePayload,
   WorkOrderUpdatePayload,
+  SignatureCreatePayload,
 } from '../../types/domain';
 import {
   Filter,
@@ -40,7 +41,6 @@ import { Spinner, ErrorState } from '../../components/ui/FeedbackStates';
 import { firstRejection, isForbidden, useApiErrorToast } from '../../lib/api/apiErrors';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
-import { SignaturePad } from '../../components/forms/SignaturePad';
 import { usePermissions } from '../../lib/auth/usePermissions';
 import { CameraEvidenceCapture } from './components/CameraEvidenceCapture';
 import { EvidenceGallery } from './components/EvidenceGallery';
@@ -49,7 +49,8 @@ import { useAuth } from '../../app/providers/AuthProvider';
 import { useToast } from '../../app/providers/ToastProvider';
 import { ReviewWorkOrderModal } from './components/ReviewWorkOrderModal';
 import { ClosureSummary } from './components/ClosureSummary';
-import { canCloseByException, canReviewOrder, isAssignedTechnician } from './reviewRules';
+import { canCloseByException, canDispatchOrders, canReviewOrder, canSignOrder, isAssignedTechnician } from './reviewRules';
+import { SignPanel, SignatureList } from './components/OrderSignatures';
 import { formatDate, enumLabel } from '../../lib/utils/formatters';
 import { useDirty } from '../../lib/ui/useDirty';
 import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
@@ -100,10 +101,12 @@ export const WorkOrdersPage: React.FC = () => {
   // One request at a time: double clicks and repeated Enter are ignored (C-23).
   const { busy, guard } = useSubmitGuard();
   const rowGuard = useRowGuard<number>();
-  const { canWrite, canDelete, canApprove, canRead, hasRole, canViewAudit } = usePermissions();
+  const { canWrite, canDelete, canApprove, canRead, hasRole, canViewAudit, isOwner } = usePermissions();
   const { user } = useAuth();
   const { success } = useToast();
   const canEdit = canWrite('WORK_ORDERS');
+  // The technician does not reassign, cancel or edit orders: the server answers 403 (C-30).
+  const isDispatcher = canDispatchOrders({ isOwner, hasRole });
   // Evidence and signatures belong to the SIGNATURES module on the server (C-07).
   const canSeeEvidence = canRead('SIGNATURES');
   const canAddEvidence = canWrite('SIGNATURES');
@@ -356,12 +359,12 @@ export const WorkOrdersPage: React.FC = () => {
 
   // Start/end photos (C-15): only the assigned technician, while the order is in progress.
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
-  const handleUploadEvidences = async (stage: EvidenceStage, files: Blob[]) => {
+  const handleUploadEvidences = async (stage: EvidenceStage, files: Blob[], source: EvidenceSource) => {
     if (!selectedWo) return;
     const orderId = selectedWo.id;
     try {
       setIsUploadingEvidence(true);
-      const fresh = await workOrdersApi.uploadEvidences(orderId, stage, files);
+      const fresh = await workOrdersApi.uploadEvidences(orderId, stage, files, source);
       // A late answer for an order that is no longer open must not land in this gallery.
       if (selectedOrderId.current === orderId) setEvidences((prev) => [...prev, ...fresh]);
     } catch (err) {
@@ -385,17 +388,12 @@ export const WorkOrdersPage: React.FC = () => {
     }
   });
 
-  const signatureType: 'TECHNICIAN' | 'CLIENT' = selectedWo && isAssignedTechnician(user, selectedWo) ? 'TECHNICIAN' : 'CLIENT';
-
   // Signature handlers
-  const handleSaveSignature = guard(async (sigBase64: string) => {
+  const handleSaveSignature = guard(async (payload: SignatureCreatePayload) => {
     if (!selectedWo) return;
     try {
       // The SUPERVISOR signature only comes from the approval (C-27).
-      const fresh = await workOrdersApi.addSignature(selectedWo.id, {
-        type: signatureType,
-        signature: sigBase64,
-      });
+      const fresh = await workOrdersApi.addSignature(selectedWo.id, payload);
       setSignatures([...signatures, fresh]);
       setIsSigning(false);
     } catch (err) {
@@ -576,20 +574,22 @@ export const WorkOrdersPage: React.FC = () => {
                             >
                               <Eye className="w-4 h-4" />
                             </button>
-                            <button
-                              onClick={() => {
-                                setRescheduleTarget(wo);
-                                setRescheduleDate(wo.scheduled_date ? wo.scheduled_date.split('T')[0] : '');
-                                setRescheduleTechId(wo.technician_id ? String(wo.technician_id) : '');
-                                setRescheduleReason(wo.notes || '');
-                                setRescheduleModalOpen(true);
-                              }}
-                              className="text-outline hover:text-blue-600 dark:hover:text-blue-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
-                              title={t('common.reschedule')}
-                            >
-                              <RefreshCw className="w-4 h-4" />
-                            </button>
-                            {canWrite('WORK_ORDERS') && wo.status !== 'COMPLETED' && (
+                            {isDispatcher && (
+                              <button
+                                onClick={() => {
+                                  setRescheduleTarget(wo);
+                                  setRescheduleDate(wo.scheduled_date ? wo.scheduled_date.split('T')[0] : '');
+                                  setRescheduleTechId(wo.technician_id ? String(wo.technician_id) : '');
+                                  setRescheduleReason(wo.notes || '');
+                                  setRescheduleModalOpen(true);
+                                }}
+                                className="text-outline hover:text-blue-600 dark:hover:text-blue-200 transition-colors p-1 rounded hover:bg-surface-container-low cursor-pointer"
+                                title={t('common.reschedule')}
+                              >
+                                <RefreshCw className="w-4 h-4" />
+                              </button>
+                            )}
+                            {isDispatcher && canWrite('WORK_ORDERS') && wo.status !== 'COMPLETED' && (
                               <button
                                 onClick={() => openEditModal(wo)}
                                 data-testid="wo-edit-btn"
@@ -599,7 +599,7 @@ export const WorkOrdersPage: React.FC = () => {
                                 <Edit className="w-4 h-4" />
                               </button>
                             )}
-                            {canDelete('WORK_ORDERS') && (
+                            {isDispatcher && canDelete('WORK_ORDERS') && (
                               <button
                                 onClick={() => handleToggleArchive(wo)}
                               disabled={rowGuard.isBusy(wo.id)}
@@ -691,19 +691,21 @@ export const WorkOrdersPage: React.FC = () => {
                               {tech ? `${tech.first_name} ${tech.last_name || ''}`.trim() : t('workOrders.unassigned')}
                             </span>
                             <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => {
-                                  setRescheduleTarget(wo);
-                                  setRescheduleDate(wo.scheduled_date ? wo.scheduled_date.split('T')[0] : '');
-                                  setRescheduleTechId(wo.technician_id ? String(wo.technician_id) : '');
-                                  setRescheduleReason(wo.notes || '');
-                                  setRescheduleModalOpen(true);
-                                }}
-                                className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-200 rounded"
-                                title={t('common.reschedule')}
-                              >
-                                <RefreshCw className="w-3.5 h-3.5" />
-                              </button>
+                              {isDispatcher && (
+                                <button
+                                  onClick={() => {
+                                    setRescheduleTarget(wo);
+                                    setRescheduleDate(wo.scheduled_date ? wo.scheduled_date.split('T')[0] : '');
+                                    setRescheduleTechId(wo.technician_id ? String(wo.technician_id) : '');
+                                    setRescheduleReason(wo.notes || '');
+                                    setRescheduleModalOpen(true);
+                                  }}
+                                  className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-200 rounded"
+                                  title={t('common.reschedule')}
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               <button
                                 onClick={() => openViewModal(wo)}
                                 className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-200 rounded"
@@ -716,7 +718,7 @@ export const WorkOrdersPage: React.FC = () => {
 
                           {/* Quick State Transition Actions */}
                           <div className="pt-1 flex gap-1">
-                            {col.status === 'OPEN' && canEdit && (
+                            {col.status === 'OPEN' && canEdit && isDispatcher && (
                               <button
                                 onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'ASSIGNED' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded"
@@ -724,7 +726,7 @@ export const WorkOrdersPage: React.FC = () => {
                                 {t('workOrders.actions.assign')}
                               </button>
                             )}
-                            {col.status === 'ASSIGNED' && canEdit && (
+                            {col.status === 'ASSIGNED' && canEdit && (isDispatcher || isAssignedTechnician(user, wo)) && (
                               <button
                                 onClick={() => runTransition(() => workOrdersApi.update(wo.id, { status: 'IN_PROGRESS' }))}
                                 className="w-full py-1 text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 rounded"
@@ -887,7 +889,7 @@ export const WorkOrdersPage: React.FC = () => {
                 }`}
               >
                 <ListTodo className="w-4 h-4" />
-                Actividades ({activities.length})
+                {t('workOrders.modal.tabActivities', { count: activities.length })}
               </button>
               {canSeeEvidence && (
                 <>
@@ -899,7 +901,7 @@ export const WorkOrdersPage: React.FC = () => {
                 }`}
               >
                 <Camera className="w-4 h-4" />
-                Evidencias ({evidences.length})
+                {t('workOrders.modal.tabEvidences', { count: evidences.length })}
               </button>
               <button
                 data-testid="wo-tab-signatures"
@@ -909,7 +911,7 @@ export const WorkOrdersPage: React.FC = () => {
                 }`}
               >
                 <PenTool className="w-4 h-4" />
-                Firmas ({signatures.length})
+                {t('workOrders.modal.tabSignatures', { count: signatures.length })}
               </button>
                 </>
               )}
@@ -1040,7 +1042,7 @@ export const WorkOrdersPage: React.FC = () => {
                     <div className="flex justify-between items-center">
                       <h4 className="font-bold text-on-surface">{t('workOrders.signatures.title')}</h4>
                       <div className="flex gap-2 items-center">
-                        {canAddEvidence && selectedWo.status !== 'COMPLETED' && (
+                        {canAddEvidence && canSignOrder(user, selectedWo) && (
                           <Button size="sm" variant="primary" onClick={() => setIsSigning(true)}>
                             {t('workOrders.signatures.sign')}
                           </Button>
@@ -1051,31 +1053,13 @@ export const WorkOrdersPage: React.FC = () => {
                     <ClosureSummary order={selectedWo} signatures={signatures} reviews={reviews} users={usersList} />
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
-                      {signatures.length === 0 ? (
-                        <p className="col-span-3 text-xs text-secondary text-center py-6 italic">{t('workOrders.signatures.empty')}</p>
-                      ) : (
-                        signatures.map((sig) => (
-                          <div key={sig.id} className="border border-border-light rounded-lg p-2.5 bg-surface text-center space-y-1">
-                            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary dark:text-brand-300">
-                              {enumLabel(sig.type)}
-                            </span>
-                            <div className="h-16 flex items-center justify-center border border-dashed border-border-light rounded bg-white">
-                              {sig.signature.startsWith('data:image') ? (
-                                <img src={sig.signature} alt={t('workOrders.signatures.imageAlt')} className="max-h-14 max-w-full" />
-                              ) : (
-                                <span className="font-mono text-[10px] text-secondary">{t('workOrders.signatures.validated')}</span>
-                              )}
-                            </div>
-                            <span className="text-[10px] text-secondary block">{sig.signed_at?.split('T')[0]}</span>
-                          </div>
-                        ))
-                      )}
+                      <SignatureList signatures={signatures} users={usersList} />
                     </div>
                   </>
                 ) : (
-                  <SignaturePad
-                    title={t(signatureType === 'TECHNICIAN' ? 'review.signatureTechnician' : 'review.signatureClient')}
-                    onSave={handleSaveSignature}
+                  <SignPanel
+                    hasClientSignature={signatures.some((sig) => sig.type === 'CLIENT')}
+                    onSubmit={handleSaveSignature}
                     onCancel={() => setIsSigning(false)}
                   />
                 )}
@@ -1086,9 +1070,11 @@ export const WorkOrdersPage: React.FC = () => {
               <Button variant="outline" onClick={() => setIsModalOpen(false)}>
                 {t('common.close')}
               </Button>
-              <Button variant="primary" onClick={() => openEditModal(selectedWo)}>
-                {t('workOrders.modal.editShort')}
-              </Button>
+              {isDispatcher && (
+                <Button variant="primary" onClick={() => openEditModal(selectedWo)} data-testid="wo-edit-detail-btn">
+                  {t('workOrders.modal.editShort')}
+                </Button>
+              )}
             </div>
           </div>
         ) : (

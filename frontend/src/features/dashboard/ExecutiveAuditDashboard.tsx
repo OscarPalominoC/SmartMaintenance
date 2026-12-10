@@ -16,6 +16,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { usePermissions } from '../../lib/auth/usePermissions';
 import { formatPercent, formatTime } from '../../lib/utils/formatters';
 
 interface ExecutiveAuditDashboardProps {
@@ -35,8 +36,11 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
   const showApiError = useApiErrorToast();
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [isExporting, setIsExporting] = useState(false);
+  // The trail and its package are for the owner or an ADMIN; other roles see the figures only.
+  const { canViewAudit } = usePermissions();
 
   useEffect(() => {
+    if (!canViewAudit) return;
     const loadAudit = async () => {
       try {
         // The latest 20 entries: one page (C-24).
@@ -46,7 +50,9 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
       }
     };
     loadAudit();
-  }, []);
+    // showApiError changes identity every render; the trail is loaded once per permission.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canViewAudit]);
 
   const handleExportPDF = async () => {
     setIsExporting(true);
@@ -77,16 +83,18 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
             <p className="text-purple-200 text-sm mt-1">{t('executiveAudit.subtitle')}</p>
           </div>
           <div className="flex items-center gap-3">
-            <Button
-              variant="primary"
-              onClick={handleExportPDF}
-              isLoading={isExporting}
-              data-testid="export-audit-btn"
-              className="bg-purple-600 hover:bg-purple-500"
-            >
-              <Download className="w-4 h-4 mr-2" />
-              {t('executiveAudit.exportAudit')}
-            </Button>
+            {canViewAudit && (
+              <Button
+                variant="primary"
+                onClick={handleExportPDF}
+                isLoading={isExporting}
+                data-testid="export-audit-btn"
+                className="bg-purple-600 hover:bg-purple-500"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                {t('executiveAudit.exportAudit')}
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -121,7 +129,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
       {/* Audit Log Trail & Evidence Inspection */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Traceability Audit Trail */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+        {canViewAudit && <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <h3 className="text-base font-semibold text-slate-900 dark:text-bone flex items-center gap-2 mb-4">
             <History className="w-4 h-4 text-purple-600 dark:text-purple-300" />
             {t('executiveAudit.trail')}
@@ -146,7 +154,7 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
               ))
             )}
           </div>
-        </div>
+        </div>}
 
         {/* Equipment Maintenance Life-cycle Preview */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
@@ -155,12 +163,12 @@ export const ExecutiveAuditDashboard: React.FC<ExecutiveAuditDashboardProps> = (
               <FileText className="w-4 h-4 text-blue-600 dark:text-blue-300" />
               {t('executiveAudit.assetRecords')}
             </h3>
-            <button
+            {canViewAudit && <button
               onClick={() => onNavigate('/audit')}
               className="text-xs text-purple-600 dark:text-purple-300 hover:text-purple-500 dark:hover:text-purple-200 font-medium"
             >
               {t('executiveAudit.viewAudit')}
-            </button>
+            </button>}
           </div>
 
           <div className="space-y-3">

@@ -11,7 +11,7 @@ import { Forbidden403Page } from '../components/common/Forbidden403Page';
 import { LandingPage } from '../features/landing/LandingPage';
 import { LoginPage, RegisterPage } from '../features/auth/AuthPages';
 import { PrivacyPage } from '../features/legal/PrivacyPage';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { RoleDashboard } from '../features/dashboard/RoleDashboard';
 import { EquipmentPage } from '../features/equipment/EquipmentPage';
 import { EquipmentHistoryPage } from '../features/equipment/EquipmentHistoryPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordRecoveryPages';
@@ -164,7 +164,7 @@ export const AppRouter: React.FC = () => {
         path="/dashboard"
         element={
           <ProtectedRoute>
-            <DashboardPage />
+            <RoleDashboard />
           </ProtectedRoute>
         }
       />

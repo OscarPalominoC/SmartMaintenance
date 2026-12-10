@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { maintenanceApi, equipmentApi, workOrdersApi } from '../../lib/api/services';
 import { usePermissions } from '../../lib/auth/usePermissions';
-import { CalendarEvent, MaintenancePlan, Equipment, MaintenanceType, CalendarStatus } from '../../types/domain';
+import { CalendarEvent, MaintenancePlan, Equipment, MaintenanceType } from '../../types/domain';
 import { useToast } from '../../app/providers/ToastProvider';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -20,19 +20,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  CheckCircle2,
+  CalendarClock,
+  SkipForward,
   AlertCircle,
   ClipboardList,
   Repeat
 } from 'lucide-react';
 import { useDirty } from '../../lib/ui/useDirty';
-import { useRowGuard, useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+import { useSubmitGuard } from '../../lib/ui/useSubmitGuard';
+
+/** Pending or overdue: the only states the server lets the user act on. */
+const isOpenOccurrence = (ev: CalendarEvent) => ev.status === 'PENDING' || ev.status === 'OVERDUE';
+
+const SKIP_REASON_MIN = 10;
+const SKIP_REASON_MAX = 500;
 
 export const CalendarPage: React.FC = () => {
   const { t } = useTranslation();
   // One request at a time: double clicks and repeated Enter are ignored (C-23).
   const { busy, guard } = useSubmitGuard();
-  const rowGuard = useRowGuard<string>();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [plans, setPlans] = useState<MaintenancePlan[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
@@ -42,6 +48,11 @@ export const CalendarPage: React.FC = () => {
   // Modals
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  // C-44: an occurrence is skipped (with a reason) or moved; it never completes from here.
+  const [skipTarget, setSkipTarget] = useState<CalendarEvent | null>(null);
+  const [skipReason, setSkipReason] = useState('');
+  const [moveTarget, setMoveTarget] = useState<CalendarEvent | null>(null);
+  const [moveDate, setMoveDate] = useState('');
 
   // Form states
   const [planForm, setPlanForm] = useState({
@@ -61,6 +72,7 @@ export const CalendarPage: React.FC = () => {
   const showApiError = useApiErrorToast();
   const navigate = useNavigate();
   const { canWrite } = usePermissions();
+  const canManageCalendar = canWrite('MAINTENANCE');
   const canCreateOrders = canWrite('WORK_ORDERS');
   const [creatingFor, setCreatingFor] = useState<number | null>(null);
   const creating = useRef(false);
@@ -147,17 +159,36 @@ export const CalendarPage: React.FC = () => {
     }
   });
 
-  const handleUpdateStatus = rowGuard.guard((eventId) => `status-${eventId}`, async (eventId: number, newStatus: CalendarStatus) => {
+  const replaceEvent = (updated: CalendarEvent) => setEvents(events.map((ev) => (ev.id === updated.id ? updated : ev)));
+
+  const handleSkip = guard(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!skipTarget || !skipReasonValid) return;
     try {
-      await maintenanceApi.updateCalendarStatus(eventId, newStatus);
-      setEvents(events.map((ev) => (ev.id === eventId ? { ...ev, status: newStatus } : ev)));
-      success(t('calendar.toast.statusUpdated'));
+      replaceEvent(await maintenanceApi.updateCalendar(skipTarget.id, { status: 'SKIPPED', reason: skipReason.trim() }));
+      setSkipTarget(null);
+      success(t('calendar.toast.skipped'));
     } catch (err) {
-      showApiError(err); // keep the modal/state as it was
+      showApiError(err); // 409 when an order is open: keep the modal so the reason is not lost
+    }
+  });
+
+  const handleMove = guard(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!moveTarget || !moveDate) return;
+    try {
+      replaceEvent(await maintenanceApi.updateCalendar(moveTarget.id, { scheduled_date: moveDate }));
+      setMoveTarget(null);
+      success(t('calendar.toast.rescheduled'));
+    } catch (err) {
+      showApiError(err); // 409: an open order or a date already taken
     }
   });
 
   // Closing a form with unsaved changes asks first (C-23).
+  const skipReasonValid = skipReason.trim().length >= SKIP_REASON_MIN && skipReason.trim().length <= SKIP_REASON_MAX;
+  const skipDirty = useDirty({ skipReason }, skipTarget !== null);
+  const moveDirty = useDirty({ moveDate }, moveTarget !== null);
   const planDirty = useDirty(planForm, isPlanModalOpen);
   const scheduleDirty = useDirty(scheduleForm, isScheduleModalOpen);
 
@@ -235,9 +266,14 @@ export const CalendarPage: React.FC = () => {
                           <p className="text-xs font-mono font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1">
                             <Clock className="w-3.5 h-3.5" /> {t('calendar.dueDate')}: {formatDate(ev.scheduled_date)}
                           </p>
+                          {ev.status === 'SKIPPED' && ev.skip_reason && (
+                            <p className="text-xs text-slate-600 dark:text-bone-300" data-testid={`calendar-skip-reason-${ev.id}`}>
+                              {t('calendar.skipReasonShown', { reason: ev.skip_reason })}
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          {ev.status !== 'COMPLETED' && plan && canCreateOrders && (
+                          {isOpenOccurrence(ev) && plan && canCreateOrders && (
                             <Button
                               variant="primary"
                               size="sm"
@@ -250,16 +286,33 @@ export const CalendarPage: React.FC = () => {
                               {t('calendar.createWorkOrder')}
                             </Button>
                           )}
-                          {ev.status !== 'COMPLETED' && (
-                            <Button
-                              variant="success"
-                              size="sm"
-                              onClick={() => handleUpdateStatus(ev.id, 'COMPLETED')}
-                              disabled={rowGuard.isBusy(`status-${ev.id}`)}
-                              leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                            >
-                              {t('calendar.complete')}
-                            </Button>
+                          {isOpenOccurrence(ev) && canManageCalendar && (
+                            <>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setMoveTarget(ev);
+                                  setMoveDate(ev.scheduled_date);
+                                }}
+                                leftIcon={<CalendarClock className="w-3.5 h-3.5" />}
+                                data-testid={`calendar-move-${ev.id}`}
+                              >
+                                {t('calendar.reschedule')}
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setSkipTarget(ev);
+                                  setSkipReason('');
+                                }}
+                                leftIcon={<SkipForward className="w-3.5 h-3.5" />}
+                                data-testid={`calendar-skip-${ev.id}`}
+                              >
+                                {t('calendar.skip')}
+                              </Button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -304,6 +357,72 @@ export const CalendarPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Modal Omitir ocurrencia */}
+      <Modal
+        isOpen={skipTarget !== null}
+        dirty={skipDirty}
+        onClose={() => setSkipTarget(null)}
+        title={t('calendar.skipForm.title')}
+      >
+        <form onSubmit={handleSkip} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="skip-reason" className="block text-xs font-semibold text-slate-700 dark:text-bone-300">
+              {t('calendar.skipForm.reason')} *
+            </label>
+            <textarea
+              id="skip-reason"
+              required
+              rows={4}
+              maxLength={SKIP_REASON_MAX}
+              value={skipReason}
+              onChange={(e) => setSkipReason(e.target.value)}
+              aria-describedby="skip-reason-help"
+              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-bone focus:outline-none focus:ring-2 focus:ring-brand-500"
+              data-testid="skip-reason"
+            />
+            <p id="skip-reason-help" className="text-xs text-slate-500 dark:text-bone-400">
+              {t('calendar.skipForm.help', { min: SKIP_REASON_MIN, max: SKIP_REASON_MAX })}
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" type="button" onClick={() => setSkipTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant="primary" type="submit" isLoading={busy} disabled={!skipReasonValid} data-testid="skip-confirm">
+              {t('calendar.skipForm.submit')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Reprogramar ocurrencia */}
+      <Modal
+        isOpen={moveTarget !== null}
+        dirty={moveDirty}
+        onClose={() => setMoveTarget(null)}
+        title={t('calendar.moveForm.title')}
+      >
+        <form onSubmit={handleMove} className="space-y-4">
+          <Input
+            id="move-date"
+            label={`${t('calendar.moveForm.date')} *`}
+            type="date"
+            required
+            value={moveDate}
+            onChange={(e) => setMoveDate(e.target.value)}
+            data-testid="move-date"
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" type="button" onClick={() => setMoveTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant="primary" type="submit" isLoading={busy} disabled={!moveDate} data-testid="move-confirm">
+              {t('calendar.moveForm.submit')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Modal Crear Plan */}
       <Modal

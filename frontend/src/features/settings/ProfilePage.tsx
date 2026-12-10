@@ -114,7 +114,7 @@ export const ProfilePage: React.FC = () => {
         {/* Profile Details Form */}
         <div className="md:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
           <h3 className="text-base font-bold text-slate-900 dark:text-bone mb-4 flex items-center gap-2">
-            <User className="w-4 h-4 text-blue-600 dark:text-blue-300" /> Información Personal
+            <User className="w-4 h-4 text-blue-600 dark:text-blue-300" /> {t('profile.personalInfo')}
           </h3>
 
           <form onSubmit={handleUpdateProfile} className="space-y-4">

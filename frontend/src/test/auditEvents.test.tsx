@@ -8,6 +8,8 @@ import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import i18n from '../lib/i18n';
 import { ToastProvider } from '../app/providers/ToastProvider';
+import { AuthProvider } from '../app/providers/AuthProvider';
+import { mockOwnerSession } from './fixtures/authSession';
 import { AuditPage } from '../features/audit/AuditPage';
 import { auditApi, reportsApi } from '../lib/api/services';
 import type { AuditLog } from '../types/domain';
@@ -106,10 +108,13 @@ describe('C-08: executive audit dashboard', () => {
 
   const renderDashboard = async () => {
     const { ExecutiveAuditDashboard } = await import('../features/dashboard/ExecutiveAuditDashboard');
+    mockOwnerSession();
     return render(
-      <ToastProvider>
-        <ExecutiveAuditDashboard metrics={metrics} equipments={[]} workOrders={[]} onNavigate={() => undefined} />
-      </ToastProvider>,
+      <AuthProvider>
+        <ToastProvider>
+          <ExecutiveAuditDashboard metrics={metrics} equipments={[]} workOrders={[]} onNavigate={() => undefined} />
+        </ToastProvider>
+      </AuthProvider>,
     );
   };
 

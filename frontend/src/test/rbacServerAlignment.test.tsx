@@ -63,7 +63,7 @@ describe('Dashboard without REPORTS:read', () => {
   it('hides the KPI block silently (no error state, no "forbidden" toast)', async () => {
     mockSampleApi();
     vi.mocked(reportsApi.getDashboardMetrics).mockRejectedValue(new ApiError(403, 'Forbidden'));
-    sessionAs({ roles: [role('OPERATOR')] as never });
+    sessionAs({ roles: [role('ADMIN')] as never });
     await renderApp('/dashboard');
     await screen.findByTestId('dashboard-page');
     await new Promise((r) => setTimeout(r, 30));
@@ -110,7 +110,7 @@ describe('C-07 code review follow-ups (frontend)', () => {
   it('while incidents load the urgent badge never claims zero (C-23)', async () => {
     mockSampleApi();
     vi.mocked(incidentsApi.getAll).mockReturnValue(new Promise(() => undefined) as never);
-    sessionAs({ roles: [role('OPERATOR')] as never });
+    sessionAs({ roles: [role('ADMIN')] as never });
     await renderApp('/dashboard');
     await screen.findByTestId('dashboard-page');
     await new Promise((r) => setTimeout(r, 30));
@@ -122,7 +122,7 @@ describe('C-07 code review follow-ups (frontend)', () => {
   it('when incidents fail the alerts say so instead of "no critical alerts" (C-23)', async () => {
     mockSampleApi();
     vi.mocked(incidentsApi.getAll).mockRejectedValue(new ApiError(500, 'boom'));
-    sessionAs({ roles: [role('OPERATOR')] as never });
+    sessionAs({ roles: [role('ADMIN')] as never });
     await renderApp('/dashboard');
     expect(await screen.findByText(i18n.t('dashboard.alertsUnavailable'))).toBeInTheDocument();
     expect(screen.queryByText(`0 ${i18n.t('dashboard.urgent')}`)).not.toBeInTheDocument();
@@ -132,7 +132,7 @@ describe('C-07 code review follow-ups (frontend)', () => {
   it('without REPORTS:read the dashboard hides charts and counts urgent alerts from real incidents', async () => {
     mockSampleApi();
     vi.mocked(reportsApi.getDashboardMetrics).mockRejectedValue(new ApiError(403, 'Forbidden'));
-    sessionAs({ roles: [role('OPERATOR')] as never });
+    sessionAs({ roles: [role('ADMIN')] as never });
     await renderApp('/dashboard');
     await screen.findByTestId('dashboard-page');
     await new Promise((r) => setTimeout(r, 30));

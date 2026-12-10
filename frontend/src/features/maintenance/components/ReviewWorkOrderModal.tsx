@@ -25,6 +25,7 @@ import { canCloseByException, canReviewOrder } from '../reviewRules';
 const REASON_MIN = 10;
 const REASON_MAX = 500;
 const JUSTIFICATION_MIN = 20;
+const STALE_PHOTO_MINUTES = 1440;
 
 type Mode = 'summary' | 'approve' | 'reject' | 'exception';
 
@@ -138,6 +139,9 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
     </div>
   );
 
+  // Photos from the device picker, or taken more than a day before the upload, deserve a second look (C-40).
+  const needsPhotoWarning = evidences.some((e) => e.source === 'FALLBACK' || (e.exif_age_minutes ?? 0) > STALE_PHOTO_MINUTES);
+
   return (
     <Modal
       isOpen
@@ -150,6 +154,16 @@ export const ReviewWorkOrderModal: React.FC<ReviewWorkOrderModalProps> = ({ orde
       <div className="space-y-5 text-xs">
         <section className="space-y-2">
           <h4 className="font-bold text-slate-700 dark:text-bone-300 uppercase tracking-wider">{t('review.evidences')}</h4>
+          {needsPhotoWarning && (
+            <p
+              role="status"
+              className="flex gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300"
+              data-testid="review-photo-warning"
+            >
+              <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {t('review.photoWarning')}
+            </p>
+          )}
           <EvidenceGallery evidences={evidences} />
         </section>
 
